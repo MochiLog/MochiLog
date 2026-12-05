@@ -57,7 +57,7 @@ struct LicenseView: View {
     LicenseInfo(
       name: "ZIPFoundation",
       licenseType: "MIT License",
-      copyright: "Copyright (c) 2017-2025 Thomas Zoechling (https://www.peakstep.com)",
+      copyright: "Copyright (c) 2017-2026 Thomas Zoechling (https://www.peakstep.com)",
       licenseText: """
         Permission is hereby granted, free of charge, to any person obtaining a copy
         of this software and associated documentation files (the "Software"), to deal
