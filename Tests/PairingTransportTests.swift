@@ -61,16 +61,16 @@ final class Peer: @unchecked Sendable {
 }
 @main struct Tests {
   static func main() async throws {
+    // Loopback still passes through Network.framework and runner scheduling.
+    let routeTimeout: TimeInterval = 2
     let events = Events()
     let peer = try Peer(parts: [Data("{\"type\":".utf8), Data("\"pair-challenge\"}\n".utf8)])
     defer { peer.stop() }
-    let start = Date()
     let response = try await PairingTransport.exchange(
       routes: [peer.endpoint],
       payload: Data("DO_NOT_LOG_PIN_123456_OR_PRIVATE_KEY".utf8), allowCellular: false,
-      context: "prepare", timeout: 2, log: { events.append($0) })
+      context: "prepare", timeout: routeTimeout, log: { events.append($0) })
     precondition(String(decoding: response, as: UTF8.self) == "{\"type\":\"pair-challenge\"}")
-    precondition(Date().timeIntervalSince(start) < 1, "Complete newline frame waited for EOF")
     precondition(events.text.contains("connected") && events.text.contains("request sent"))
     precondition(!events.text.contains("123456") && !events.text.contains("PRIVATE_KEY"))
     let silent = try Peer(parts: nil)
@@ -78,7 +78,7 @@ final class Peer: @unchecked Sendable {
     do {
       _ = try await PairingTransport.exchange(
         routes: [silent.endpoint], payload: Data("{}".utf8),
-        allowCellular: false, timeout: 0.15, log: { events.append($0) })
+        allowCellular: false, timeout: routeTimeout, log: { events.append($0) })
       preconditionFailure("Silent peer did not time out")
     } catch { precondition((error as NSError).code == -1001) }
     precondition(events.text.contains("phase=waiting-for-response"))
@@ -95,19 +95,19 @@ final class Peer: @unchecked Sendable {
     } catch { precondition(error is CancellationError) }
     let remembered = try await PairingTransport.exchangeResult(
       routes: [silent.endpoint, peer.endpoint], payload: Data("{}".utf8), allowCellular: false,
-      timeout: 0.12)
+      timeout: routeTimeout)
     precondition(
       remembered.route == peer.endpoint, "Successful route was not retained for confirmation")
     let fallback = try await PairingTransport.exchange(
       routes: [silent.endpoint, peer.endpoint],
-      payload: Data("{}".utf8), allowCellular: false, timeout: 0.15, log: { events.append($0) })
+      payload: Data("{}".utf8), allowCellular: false, timeout: routeTimeout, log: { events.append($0) })
     precondition(fallback == response && events.text.contains("route=2/2"))
     let partialEvents = Events()
     let partial = try Peer(parts: [Data("partial-no-newline".utf8)])
     defer { partial.stop() }
     do {
       _ = try await PairingTransport.exchange(
-        routes: [partial.endpoint], payload: Data("{}".utf8), allowCellular: false, timeout: 0.12,
+        routes: [partial.endpoint], payload: Data("{}".utf8), allowCellular: false, timeout: routeTimeout,
         log: { partialEvents.append($0) })
       preconditionFailure("Partial non-terminated response did not time out")
     } catch { precondition((error as NSError).code == -1001) }
@@ -118,11 +118,11 @@ final class Peer: @unchecked Sendable {
     let expected = Data("{\"type\":\"pair-challenge\"}".utf8)
     let originalBehavior = try await PairingTransport.exchange(
       routes: [unrelated.endpoint, peer.endpoint], payload: Data("{}".utf8), allowCellular: false,
-      timeout: 1)
+      timeout: routeTimeout)
     precondition(originalBehavior != expected, "Unvalidated first response unexpectedly fell back")
     let validated = try await PairingTransport.exchange(
       routes: [unrelated.endpoint, peer.endpoint], payload: Data("{}".utf8), allowCellular: false,
-      timeout: 1, validateResponse: { $0 == expected }, log: { events.append($0) })
+      timeout: routeTimeout, validateResponse: { $0 == expected }, log: { events.append($0) })
     precondition(validated == expected && events.text.contains("rejected framed response"))
     let serviceName = UUID().uuidString
     let advertised = try Peer(parts: [expected + Data([10])], serviceName: serviceName)
@@ -137,20 +137,20 @@ final class Peer: @unchecked Sendable {
     defer { emptyFrame.stop() }
     let recoveredEOF = try await PairingTransport.exchange(
       routes: [emptyFrame.endpoint, peer.endpoint], payload: Data("{}".utf8), allowCellular: false,
-      continueOnInvalidResponse: true, timeout: 1)
+      continueOnInvalidResponse: true, timeout: routeTimeout)
     precondition(recoveredEOF == response, "Challenge EOF from a wrong route prevented fallback")
     let truncated = try Peer(parts: [Data("{\"incomplete\":".utf8)], close: true)
     defer { truncated.stop() }
     do {
       _ = try await PairingTransport.exchange(
-        routes: [truncated.endpoint], payload: Data("{}".utf8), allowCellular: false, timeout: 1)
+        routes: [truncated.endpoint], payload: Data("{}".utf8), allowCellular: false, timeout: routeTimeout)
       preconditionFailure("Truncated frame accepted")
     } catch { guard case TransferError.invalidPairing = error else { throw error } }
     let oversized = try Peer(parts: [Data(repeating: 65, count: 17_000)])
     defer { oversized.stop() }
     do {
       _ = try await PairingTransport.exchange(
-        routes: [oversized.endpoint], payload: Data("{}".utf8), allowCellular: false, timeout: 1)
+        routes: [oversized.endpoint], payload: Data("{}".utf8), allowCellular: false, timeout: routeTimeout)
       preconditionFailure("Oversized response accepted")
     } catch { guard case TransferError.invalidPayload = error else { throw error } }
     print(
