@@ -1,6 +1,6 @@
-MochiLog 4.1.1 — App Review guide
+MochiLog 4.1.2 — App Review guide
 
-This patch fixes a crash when an installation updated from an earlier version switches to the background. It preserves access to existing records and the current log import, sharing and collection features. Please check Home, record details and sharing, then switch apps and return to MochiLog.
+This update includes the Apple Watch battery-record synchronization fix first tested in build 1075. Build 1076 also updates the libraries used to load device data and export support ZIP archives. To verify the Watch change, import a battery record on the iPhone and confirm that the latest record and sync time update together on Apple Watch. Reopen the Watch app and check that it still shows the latest record.
 
 No account or login is required. On a fresh installation, open Sample Mode on Home to load sample records and inspect Home, Details, charts, settings, and the Watch companion. The main app supports iOS/iPadOS 16+, and optional iCloud synchronization requires 17+. Existing manual analytics-file import remains available without a computer or VPN.
 
@@ -15,7 +15,3 @@ Mac: https://github.com/MochiLog/MochiLog-Mac/releases
 Windows: https://github.com/MochiLog/MochiLog-Windows/releases
 
 日本語: 初回はホームのサンプルモードで記録・詳細・分析・設定を確認できます。アカウントは不要です。新しいPC連携・端末内取得・現在のバッテリー表示は任意で、初期状態はオフです。従来の手動読み込みはPCやVPNなしで利用できます。PC連携はiOS/iPadOS 27以降、端末内取得は17以降に対応します。27以降の端末内初回ペアリングにはDeveloper Modeの有効化・再起動・OSの承認が必要です。日次ログの取得には解析データの生成と端末のロック解除が必要です。すべてアプリ内に手順と条件を記載しています。
-
-4.1.1 (1072) replaces build 1071. It retains the update/scene restoration fix and also fixes crashes caused by out-of-range optional log metadata and Watch display values, plus a large-text sample banner layout issue. Existing data and pairing formats are unchanged.
-
-4.1.1 (1073) supersedes 1072 with localized setup guidance for automatic collection. Enabling an unconfigured method offers setup or cancellation; cancellation turns that method back off. Pairing-file controls explain why they are unavailable.
