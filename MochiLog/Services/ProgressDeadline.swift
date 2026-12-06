@@ -25,11 +25,14 @@ final class ProgressDeadline: @unchecked Sendable {
 
   func progress() {
     let now = ProcessInfo.processInfo.systemUptime
-    queue.async { [self] in if !stopped { lastProgress = max(lastProgress, now) } }
+    queue.async { [weak self] in
+      guard let self, !self.stopped else { return }
+      self.lastProgress = max(self.lastProgress, now)
+    }
   }
 
   func cancel() {
-    queue.async { [self] in stop() }
+    queue.async { [weak self] in self?.stop() }
   }
 
   private func stop() {

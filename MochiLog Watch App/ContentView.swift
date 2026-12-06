@@ -49,7 +49,7 @@ struct ContentView: View {
         .listRowBackground(Color.clear)
       }
 
-      ForEach(groupedDevices, id: \.name) { device in
+      ForEach(connectivityManager.groupedDevices, id: \.name) { device in
         NavigationLink(
           destination: RecordListView(deviceName: device.name, records: device.records)
         ) {
@@ -179,22 +179,7 @@ struct ContentView: View {
     }
   }
 
-  // MARK: - データ処理
-
-  /// デバイスごとにグループ化されたレコード
-  private var groupedDevices: [DeviceGroup] {
-    let grouped = Dictionary(grouping: connectivityManager.records) { $0.deviceName }
-    return grouped.map { name, records in
-      let sortedRecords = records.sorted { $0.logDate > $1.logDate }
-      let latestRecord = sortedRecords.first!
-      return DeviceGroup(
-        name: name,
-        latestHealth: latestRecord.displayedHealthPercent,
-        latestCycleCount: latestRecord.cycleCount,
-        records: sortedRecords
-      )
-    }.sorted { $0.name < $1.name }
-  }
+  // MARK: - データ処理（グループ化は WatchConnectivityManager 側で更新時1回のみ実行）
 }
 
 // MARK: - デバイスグループ

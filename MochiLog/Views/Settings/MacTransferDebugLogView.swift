@@ -114,13 +114,18 @@ struct MacTransferDebugLogView: View {
     return "\(platform)\(suffix)"
   }
 
-  fileprivate static func displayDate(_ day: String) -> String {
+  /// 日付文字列（yyyy-MM-dd）パース用の共有フォーマッタ
+  private static let dayParser: DateFormatter = {
     let parser = DateFormatter()
     parser.calendar = Calendar(identifier: .gregorian)
     parser.locale = Locale(identifier: "en_US_POSIX")
-    parser.timeZone = .current
+    parser.timeZone = .autoupdatingCurrent
     parser.dateFormat = "yyyy-MM-dd"
-    guard let date = parser.date(from: day) else { return day }
+    return parser
+  }()
+
+  fileprivate static func displayDate(_ day: String) -> String {
+    guard let date = dayParser.date(from: day) else { return day }
     return date.formatted(.dateTime.year().month().day())
   }
 }
@@ -202,15 +207,14 @@ private struct MacTransferLogDayView: View {
       let selectedDay = day; let selectedCategory = category
       let snapshot = await Task.detached(priority: .userInitiated) {
         do {
-          guard let selectedDay,
-            selectedDay.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression)
-              != nil
-          else { return ([String](), "", [String](), Optional<String>.none) }
+          guard let selectedDay, DiagnosticLogArchive.isValidDay(selectedDay) else {
+            return ([String](), "", [String](), Optional<String>.none)
+          }
           let raw = try String(
             contentsOf: root.appendingPathComponent(selectedDay + ".log"), encoding: .utf8)
-          let text = DiagnosticLogViewer.text(raw, category: selectedCategory)
+          let inspected = DiagnosticLogViewer.inspect(raw, category: selectedCategory)
           return (
-            DiagnosticLogViewer.categories(in: raw), text, DiagnosticLogViewer.pages(text),
+            inspected.categories, inspected.text, DiagnosticLogViewer.pages(inspected.text),
             Optional<String>.none
           )
         } catch { return ([String](), "", [String](), Optional(error.localizedDescription)) }

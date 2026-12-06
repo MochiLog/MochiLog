@@ -178,13 +178,12 @@ final class BatteryRecord: Identifiable, Hashable {
   // 分析基準に応じた動的な診断結果を返す
   // AppSettings.analysisDataSource の設定に基づいて公称/実測のどちらで計算するか切り替える
   var dynamicDiagnosticResult: String {
-    let health: Double
-    if AppSettings.shared.analysisDataSource == .nominal {
-      health = nominalHealthPercent
-    } else {
-      health = healthPercent
-    }
+    diagnosticResult(useNominal: AppSettings.shared.analysisDataSource == .nominal)
+  }
 
+  /// 指定された分析基準に基づいて診断結果テキストを返す
+  func diagnosticResult(useNominal: Bool) -> String {
+    let health = useNominal ? nominalHealthPercent : healthPercent
     if health < 80.0 {
       return L10n.string("diag_replace_recommended", table: "Records")
     } else if health < 90.0 {
@@ -236,7 +235,7 @@ final class BatteryRecord: Identifiable, Hashable {
     }
     let s = raw.replacingOccurrences(of: " ", with: "")
     let lower = s.lowercased()
-    if lower.contains("tb") { return s.replacingOccurrences(of: " ", with: " ") }
+    if lower.contains("tb") { return s }
 
     // Remove "gb" and parse
     let numberPart = lower.replacingOccurrences(of: "gb", with: "")

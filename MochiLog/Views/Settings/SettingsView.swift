@@ -56,6 +56,8 @@ struct SettingsView: View {
 
   // エクスポート/インポート関連
   @State private var showingExportSheet = false
+  @State private var exportDocument: YAMLDocument?
+  @State private var exportFilename = ""
   @State private var showingImportSheet = false
   @State private var showingImportAlert = false
   @State private var importResultMessage = ""
@@ -91,8 +93,10 @@ struct SettingsView: View {
         }
       }
     }
-    .onAppear {
-      setupShortcutNotification()
+    .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ShortcutNotFound"))) {
+      _ in
+      // ショートカットが見つからない場合はセットアップ誘導アラートを表示
+      showingShortcutSetupPrompt = true
     }
     .task { _ = await donationManager.checkDistribution() }
     .sheet(isPresented: $showingWatchPicker) {
@@ -200,11 +204,12 @@ struct SettingsView: View {
     }
     .fileExporter(
       isPresented: $showingExportSheet,
-      document: YAMLDocument(yaml: generateExportYAML()),
+      document: exportDocument,
       contentType: .yaml,
-      defaultFilename: DataExportService.generateFileName()
+      defaultFilename: exportFilename
     ) { result in
       print("[SettingsView] fileExporter callback called")
+      exportDocument = nil
       handleExportResult(result)
     }
     .onChange(of: showingExportSheet) { _ in
@@ -258,7 +263,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
           Divider()  // ヘッダーとの境界線
           ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: 12) {
               ForEach(
                 SettingsCategory.allCases.filter { category in
                   if category == .iCloud { return false }
@@ -283,7 +288,7 @@ struct SettingsView: View {
               }
 
             }
-            .padding()
+            .padding(14)
           }
         }
         .frame(width: min(260, availableWidth * 0.32))
@@ -342,7 +347,16 @@ struct SettingsView: View {
                         availableDevices: availableDevices,
                         records: records,
                         dataStore: dataStore,
-                        showingExportSheet: $showingExportSheet,
+                        showingExportSheet: Binding(
+                          get: { showingExportSheet },
+                          set: { newValue in
+                            if newValue {
+                              startExport()
+                            } else {
+                              showingExportSheet = false
+                            }
+                          }
+                        ),
                         showingImportSheet: $showingImportSheet,
                         showingImportAlert: $showingImportAlert,
                         importResultMessage: $importResultMessage,
@@ -403,20 +417,22 @@ struct SettingsView: View {
           appSettings.showingICloudSettings = true
         } label: {
           HStack {
-            HStack(spacing: 12) {
-              Image(systemName: "icloud.fill")
-                .foregroundColor(appSettings.accentColor.color)
+            Label {
               Text(
                 L10n.string("icloud_sync_settings", defaultValue: "iCloud同期設定", table: "Settings")
               )
               .foregroundColor(.primary)
+            } icon: {
+              Image(systemName: "icloud.fill")
+                .foregroundColor(appSettings.accentColor.color)
             }
 
             Spacer()
 
             Image(systemName: "chevron.right")
-              .font(.system(size: 14, weight: .semibold))
+              .font(.system(size: 13, weight: .semibold))
               .foregroundColor(Color(UIColor.tertiaryLabel))
+              .accessibilityHidden(true)
           }
         }
       }
@@ -509,7 +525,7 @@ struct SettingsView: View {
     Section(L10n.string("data_management", table: "Settings")) {
       // エクスポート
       Button {
-        showingExportSheet = true
+        startExport()
       } label: {
         Label {
           Text(L10n.string("export_data", table: "Settings"))
@@ -735,25 +751,20 @@ struct SettingsView: View {
 
   private func deleteRecordsForDevice(_ deviceName: String) {
     dataStore.deleteRecords(for: deviceName)
-    dataStore.save()
 
     // Notify other components (HomeView etc.) to clear transient UI state
     NotificationCenter.default.post(
       name: NSNotification.Name("DeleteAllDataPerformed"), object: nil)
   }
 
-  private func setupShortcutNotification() {
-    NotificationCenter.default.addObserver(
-      forName: NSNotification.Name("ShortcutNotFound"),
-      object: nil,
-      queue: .main
-    ) { _ in
-      // ショートカットが見つからない場合はセットアップ誘導アラートを表示
-      showingShortcutSetupPrompt = true
-    }
-  }
-
   // MARK: - エクスポート/インポート処理
+
+  /// エクスポート開始時にのみ YAML ドキュメントとファイル名を生成する
+  private func startExport() {
+    exportDocument = YAMLDocument(yaml: generateExportYAML())
+    exportFilename = DataExportService.generateFileName()
+    showingExportSheet = true
+  }
 
   /// エクスポート用YAMLを生成
   private func generateExportYAML() -> String {
@@ -921,9 +932,12 @@ private struct SettingsRowLabelStyle: LabelStyle {
   func makeBody(configuration: Configuration) -> some View {
     HStack(spacing: 12) {
       configuration.icon
-        .font(.system(size: 17, weight: .medium))
+        .font(.system(size: 16, weight: .semibold))
         .frame(width: 32, height: 32)
-        .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+        .background(
+          color.opacity(0.11),
+          in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+        )
       configuration.title
         .fixedSize(horizontal: false, vertical: true)
     }

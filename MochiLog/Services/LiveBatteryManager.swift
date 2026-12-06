@@ -11,18 +11,39 @@ nonisolated struct RawBatteryField: Codable, Equatable {
   var group: String { path.count > 1 ? path[0] : "" }
   var label: String { (path.count > 1 ? Array(path.dropFirst()) : path).joined(separator: " › ") }
   enum Failure: Error { case invalid }
+  private static let allowedKinds: Set<String> = [
+    "null", "boolean", "number", "string", "data", "date", "dictionary", "array",
+  ]
+  private static let hexDigits: [UInt8] = Array("0123456789abcdef".utf8)
+
+  /// 64文字小文字16進 SHA-256 ダイジェストの高速 ASCII 検証
+  static func isValidHex64(_ value: String) -> Bool {
+    value.utf8.count == 64
+      && value.utf8.allSatisfy { ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) }
+  }
+
+  /// SHA-256 バイト列をルックアップテーブルで高速に16進文字列化する
+  static func hexString<S: Sequence>(_ bytes: S) -> String where S.Element == UInt8 {
+    var output: [UInt8] = []
+    output.reserveCapacity(64)
+    for byte in bytes {
+      output.append(hexDigits[Int(byte >> 4)])
+      output.append(hexDigits[Int(byte & 0x0F)])
+    }
+    return String(decoding: output, as: UTF8.self)
+  }
+
   static func decode(_ text: String, revision: String) throws -> [RawBatteryField] {
     let data = Data(text.utf8)
     guard data.count <= 262144,
-      revision.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
-      SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == revision
+      isValidHex64(revision),
+      hexString(SHA256.hash(data: data)) == revision
     else { throw Failure.invalid }
     let fields = try JSONDecoder().decode([RawBatteryField].self, from: data)
     guard !fields.isEmpty, fields.count <= 10000,
       fields.allSatisfy({
         !$0.path.isEmpty && $0.path.count <= 32 && $0.path.allSatisfy({ $0.count <= 512 })
-          && ["null", "boolean", "number", "string", "data", "date", "dictionary", "array"]
-            .contains($0.kind)
+          && allowedKinds.contains($0.kind)
           && $0.value.utf8.count <= 524288
       })
     else { throw Failure.invalid }
@@ -79,8 +100,14 @@ enum BatteryPresentation {
   static func summary(values: [String: Int], charging: Bool?, fields: [RawBatteryField])
     -> [BatterySummaryRow]
   {
+    // ルート直下（path.count == 1）の初回出現のみを1パスで辞書化し、O(K×F) 走査を O(F) に削減
+    var rootFields: [String: RawBatteryField] = [:]
+    for field in fields where field.path.count == 1 {
+      let key = field.path[0]
+      if rootFields[key] == nil { rootFields[key] = field }
+    }
     var rows = primaryKeys.map { key in
-      if let field = fields.first(where: { $0.path == [key] }), let row = primary(field) {
+      if let field = rootFields[key], let row = primary(field) {
         return row
       }
       // Old helpers attest a root CycleCount, but their capacity fields have no provenance.
@@ -93,7 +120,7 @@ enum BatteryPresentation {
       if key == "IsCharging", let charging {
         rows.append(
           BatterySummaryRow(key: key, value: charging ? "true" : "false", kind: "boolean"))
-      } else if let field = fields.first(where: { $0.path == [key] }), let row = extra(field) {
+      } else if let field = rootFields[key], let row = extra(field) {
         rows.append(row)
       }
     }
@@ -118,11 +145,60 @@ nonisolated struct LiveBatteryReading: Equatable {
   let charging: Bool?
   let revision: String
   let acquiredAt: Date
-  var detailsJSON: String? = nil
-  var detailsRevision: String? = nil
-  var fields: [RawBatteryField] {
-    guard let detailsJSON, let detailsRevision else { return [] }
-    return (try? RawBatteryField.decode(detailsJSON, revision: detailsRevision)) ?? []
+  var detailsJSON: String? {
+    didSet { decodedFields = Self.decodeFields(detailsJSON, revision: detailsRevision) }
+  }
+  var detailsRevision: String? {
+    didSet { decodedFields = Self.decodeFields(detailsJSON, revision: detailsRevision) }
+  }
+  private var decodedFields: [RawBatteryField]
+  var fields: [RawBatteryField] { decodedFields }
+
+  init(
+    values: [String: Int],
+    charging: Bool?,
+    revision: String,
+    acquiredAt: Date,
+    detailsJSON: String? = nil,
+    detailsRevision: String? = nil
+  ) {
+    self.values = values
+    self.charging = charging
+    self.revision = revision
+    self.acquiredAt = acquiredAt
+    self.detailsJSON = detailsJSON
+    self.detailsRevision = detailsRevision
+    self.decodedFields = Self.decodeFields(detailsJSON, revision: detailsRevision)
+  }
+
+  /// 既に検証・デコード済みのフィールドを引き継ぎ、二重デコードを回避する内部イニシャライザ
+  init(
+    values: [String: Int],
+    charging: Bool?,
+    revision: String,
+    acquiredAt: Date,
+    detailsJSON: String?,
+    detailsRevision: String?,
+    predecodedFields: [RawBatteryField]
+  ) {
+    self.values = values
+    self.charging = charging
+    self.revision = revision
+    self.acquiredAt = acquiredAt
+    self.detailsJSON = detailsJSON
+    self.detailsRevision = detailsRevision
+    self.decodedFields = predecodedFields
+  }
+
+  private static func decodeFields(_ json: String?, revision: String?) -> [RawBatteryField] {
+    guard let json, let revision else { return [] }
+    return (try? RawBatteryField.decode(json, revision: revision)) ?? []
+  }
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.values == rhs.values && lhs.charging == rhs.charging && lhs.revision == rhs.revision
+      && lhs.acquiredAt == rhs.acquiredAt && lhs.detailsJSON == rhs.detailsJSON
+      && lhs.detailsRevision == rhs.detailsRevision
   }
 }
 
@@ -132,7 +208,7 @@ nonisolated struct LiveBatteryReading: Equatable {
 final class LiveBatteryManager: ObservableObject {
   static let shared = LiveBatteryManager()
   @Published private(set) var readings: [UUID: LiveBatteryReading] = [:]
-  struct SharedSource {
+  struct SharedSource: Equatable {
     let model: String
     let scope: String
     var reading: LiveBatteryReading?
@@ -142,6 +218,8 @@ final class LiveBatteryManager: ObservableObject {
   private var cloudObserver: AnyCancellable?
   @Published private(set) var states: [UUID: String] = [:]
   @Published private(set) var busy = false
+  /// ペアリング一覧が変更された際に LiveBatteryView へ更新を伝えるためのリビジョン
+  @Published private(set) var pairingRevision = 0
   private var browser: NWBrowser?
   private var monitor: NWPathMonitor?
   private var discovered: [UUID: [NWEndpoint]] = [:]
@@ -184,16 +262,21 @@ final class LiveBatteryManager: ObservableObject {
     cloudObserver = CloudLogSharingState.shared.$scope.sink { [weak self] scope in
       Task { @MainActor in
         guard let self else { return }
-        self.sharedSources = self.sharedSources.mapValues { $0.filter { $0.value.scope == scope } }
+        let updated = self.sharedSources.mapValues { $0.filter { $0.value.scope == scope } }
+        if self.sharedSources != updated { self.sharedSources = updated }
       }
     }
-    pairingObserver = MacTransferManager.shared.$pairings.sink { [weak self] pairings in
+    pairingObserver = MacTransferManager.shared.$pairings.sink { [weak self] _ in
       Task { @MainActor in
         guard let self else { return }
         let hosts = Set(self.activePairings.map(\.hostID))
-        self.readings = self.readings.filter { hosts.contains($0.key) }
-        self.states = self.states.filter { hosts.contains($0.key) }
-        self.sharedSources = self.sharedSources.filter { hosts.contains($0.key) }
+        let nextReadings = self.readings.filter { hosts.contains($0.key) }
+        if self.readings != nextReadings { self.readings = nextReadings }
+        let nextStates = self.states.filter { hosts.contains($0.key) }
+        if self.states != nextStates { self.states = nextStates }
+        let nextShared = self.sharedSources.filter { hosts.contains($0.key) }
+        if self.sharedSources != nextShared { self.sharedSources = nextShared }
+        self.pairingRevision &+= 1
       }
     }
   }
@@ -298,10 +381,16 @@ final class LiveBatteryManager: ObservableObject {
   func stop() {
     active = false
     task?.cancel(); task = nil
+    browser?.browseResultsChangedHandler = nil
     browser?.cancel(); browser = nil
+    monitor?.pathUpdateHandler = nil
     monitor?.cancel(); monitor = nil
     discovered = [:]
-    if !AppSettings.shared.liveBatteryEnabled { readings = [:]; states = [:]; sharedSources = [:] }
+    if !AppSettings.shared.liveBatteryEnabled {
+      if !readings.isEmpty { readings = [:] }
+      if !states.isEmpty { states = [:] }
+      if !sharedSources.isEmpty { sharedSources = [:] }
+    }
   }
 
   static func isTailnet(_ address: String) -> Bool {
@@ -346,7 +435,11 @@ final class LiveBatteryManager: ObservableObject {
     for pairing in pairings {
       guard !Task.isCancelled, active else { return }
       let candidates = routes(for: pairing)
-      if candidates.isEmpty { states[pairing.hostID] = "network"; continue }
+      if candidates.isEmpty {
+        if states[pairing.hostID] != "network" { states[pairing.hostID] = "network" }
+        continue
+      }
+      let symmetricKey = SymmetricKey(data: pairing.secret)
       var sourceIDs = [pairing.physicalDeviceID]
       var sourceIndex = 0
       while sourceIndex < sourceIDs.count {
@@ -364,10 +457,8 @@ final class LiveBatteryManager: ObservableObject {
             let nonce = UUID()
             let message =
               "v2|\(pairing.hostID.uuidString)|\(pairing.physicalDeviceID.uuidString)|\(nonce.uuidString)|"
-            let mac = HMAC<SHA256>.authenticationCode(
-              for: Data(message.utf8),
-              using: SymmetricKey(data: pairing.secret)
-            ).map { String(format: "%02x", $0) }.joined()
+            let mac = RawBatteryField.hexString(
+              HMAC<SHA256>.authenticationCode(for: Data(message.utf8), using: symmetricKey))
             let request: [String: String] = [
               "hostID": pairing.hostID.uuidString,
               "physicalDeviceID": pairing.physicalDeviceID.uuidString, "nonce": nonce.uuidString,
@@ -385,24 +476,23 @@ final class LiveBatteryManager: ObservableObject {
             let inner = try JSONSerialization.data(
               withJSONObject:
                 LocalPairingAddressPolicy.addingDiagnosticRouteHints(to: request))
-            let box = try AES.GCM.seal(
-              inner, using: SymmetricKey(data: pairing.secret), authenticating: aad)
-            let payload =
-              try JSONSerialization.data(
-                withJSONObject: [
-                  "version": "3",
-                  "hostID": pairing.hostID.uuidString,
-                  "physicalDeviceID": pairing.physicalDeviceID.uuidString,
-                  "nonce": nonce.uuidString, "issuedAt": issuedAt,
-                  "box": box.combined!.base64EncodedString(),
-                ] as [String: Any]) + Data([10])
+            let box = try AES.GCM.seal(inner, using: symmetricKey, authenticating: aad)
+            var payload = try JSONSerialization.data(
+              withJSONObject: [
+                "version": "3",
+                "hostID": pairing.hostID.uuidString,
+                "physicalDeviceID": pairing.physicalDeviceID.uuidString,
+                "nonce": nonce.uuidString, "issuedAt": issuedAt,
+                "box": box.combined!.base64EncodedString(),
+              ] as [String: Any])
+            payload.append(10)
             let encrypted = try await LiveBatteryTransport.exchange(route, payload: payload)
             let responseAAD = Data(
               "v2|response|\(pairing.hostID.uuidString)|\(pairing.physicalDeviceID.uuidString)|\(nonce.uuidString)"
                 .utf8)
             let plain = try AES.GCM.open(
               AES.GCM.SealedBox(combined: encrypted),
-              using: SymmetricKey(data: pairing.secret), authenticating: responseAAD)
+              using: symmetricKey, authenticating: responseAAD)
             guard plain.count >= 2, plain[0] == 0, plain[1] == 0 else {
               throw LiveBatteryTransport.Failure.unsupported
             }
@@ -443,42 +533,50 @@ final class LiveBatteryManager: ObservableObject {
                     if !sourceIDs.contains(id) { sourceIDs.append(id) }
                   }
                 }
-                sharedSources[pairing.hostID] = accepted
+                if sharedSources[pairing.hostID] != accepted {
+                  sharedSources[pairing.hostID] = accepted
+                }
               }
             } else if !own {
               throw LiveBatteryTransport.Failure.unsupported
             } else {
-              sharedSources[pairing.hostID] = [:]
+              if sharedSources[pairing.hostID] != [:] {
+                sharedSources[pairing.hostID] = [:]
+              }
             }
             let reading = try Self.reading(json, previous: previous)
             if own {
-              if let reading { readings[pairing.hostID] = reading }
-              states[pairing.hostID] = state
-            } else {
-              sharedSources[pairing.hostID]?[sourceID]?.reading = reading ?? previous
-              sharedSources[pairing.hostID]?[sourceID]?.state = state
+              if let reading, readings[pairing.hostID] != reading { readings[pairing.hostID] = reading }
+              if states[pairing.hostID] != state { states[pairing.hostID] = state }
+            } else if var source = sharedSources[pairing.hostID]?[sourceID] {
+              let nextReading = reading ?? previous
+              if source.reading != nextReading || source.state != state {
+                source.reading = nextReading
+                source.state = state
+                sharedSources[pairing.hostID]?[sourceID] = source
+              }
             }
             received = true
             break
           } catch LiveBatteryTransport.Failure.unsupported {
             if own {
-              states[pairing.hostID] = "update"
-            } else {
+              if states[pairing.hostID] != "update" { states[pairing.hostID] = "update" }
+            } else if sharedSources[pairing.hostID]?[sourceID]?.state != "update" {
               sharedSources[pairing.hostID]?[sourceID]?.state = "update"
             }
             received = true; break
           } catch {
             if own {
-              states[pairing.hostID] = "offline"
-            } else {
+              if states[pairing.hostID] != "offline" { states[pairing.hostID] = "offline" }
+            } else if sharedSources[pairing.hostID]?[sourceID]?.state != "offline" {
               sharedSources[pairing.hostID]?[sourceID]?.state = "offline"
             }
           }
         }
         if !received {
           if own {
-            states[pairing.hostID] = "offline"
-          } else {
+            if states[pairing.hostID] != "offline" { states[pairing.hostID] = "offline" }
+          } else if sharedSources[pairing.hostID]?[sourceID]?.state != "offline" {
             sharedSources[pairing.hostID]?[sourceID]?.state = "offline"
           }
         }
@@ -486,22 +584,35 @@ final class LiveBatteryManager: ObservableObject {
     }
   }
 
+  private static let valueLimits: [String: ClosedRange<Int>] = [
+    "CycleCount": 0...100000, "DesignCapacity": 1...200000,
+    "FullChargeCapacity": 1...200000, "NominalChargeCapacity": 1...200000,
+    "AppleRawMaxCapacity": 1...200000, "CurrentCapacity": 0...100,
+  ]
+  private static let fractionalISOFormatter: ISO8601DateFormatter = {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter
+  }()
+  private static let standardISOFormatter = ISO8601DateFormatter()
+
   static func reading(_ object: [String: Any], previous: LiveBatteryReading?) throws
     -> LiveBatteryReading?
   {
     guard let revision = object["revision"] as? String else { return nil }
-    guard revision.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
+    guard RawBatteryField.isValidHex64(revision),
       let timestamp = object["acquiredAt"] as? String,
       let date = Self.date(timestamp)
     else { throw LiveBatteryTransport.Failure.invalid }
     var details = previous?.detailsJSON
     var detailsRevision = previous?.detailsRevision
+    var predecodedFields = previous?.fields ?? []
     if let advertised = object["detailsRevision"] as? String {
       guard object["detailsVersion"] as? Int == 1 else {
         throw LiveBatteryTransport.Failure.invalid
       }
       if let fresh = object["detailsJSON"] as? String {
-        _ = try RawBatteryField.decode(fresh, revision: advertised)
+        predecodedFields = try RawBatteryField.decode(fresh, revision: advertised)
         details = fresh; detailsRevision = advertised
       } else {
         guard advertised == detailsRevision, details != nil else {
@@ -509,7 +620,7 @@ final class LiveBatteryManager: ObservableObject {
         }
       }
     } else {
-      details = nil; detailsRevision = nil
+      details = nil; detailsRevision = nil; predecodedFields = []
     }
     guard let raw = object["values"] as? [String: Any] else {
       guard let previous, previous.revision == revision else {
@@ -517,16 +628,12 @@ final class LiveBatteryManager: ObservableObject {
       }
       return LiveBatteryReading(
         values: previous.values, charging: previous.charging,
-        revision: revision, acquiredAt: date, detailsJSON: details, detailsRevision: detailsRevision
+        revision: revision, acquiredAt: date, detailsJSON: details,
+        detailsRevision: detailsRevision, predecodedFields: predecodedFields
       )
     }
-    let limits = [
-      "CycleCount": 0...100000, "DesignCapacity": 1...200000,
-      "FullChargeCapacity": 1...200000, "NominalChargeCapacity": 1...200000,
-      "AppleRawMaxCapacity": 1...200000, "CurrentCapacity": 0...100,
-    ]
     var values: [String: Int] = [:]
-    for (key, range) in limits {
+    for (key, range) in valueLimits {
       if let number = raw[key] as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
         number.doubleValue.isFinite, number.doubleValue == Double(number.intValue),
         range.contains(number.intValue)
@@ -534,7 +641,7 @@ final class LiveBatteryManager: ObservableObject {
         values[key] = number.intValue
       }
     }
-    guard !values.filter({ $0.key != "CurrentCapacity" }).isEmpty || details != nil else {
+    guard values.contains(where: { $0.key != "CurrentCapacity" }) || details != nil else {
       throw LiveBatteryTransport.Failure.invalid
     }
     let charging = (object["charging"] as? NSNumber).flatMap {
@@ -542,30 +649,32 @@ final class LiveBatteryManager: ObservableObject {
     }
     var canonical: [String: Any] = values
     if let charging { canonical["IsCharging"] = charging }
-    let digest = SHA256.hash(
-      data: try JSONSerialization.data(withJSONObject: canonical, options: [.sortedKeys])
-    )
-    .map { String(format: "%02x", $0) }.joined()
+    let digest = RawBatteryField.hexString(
+      SHA256.hash(
+        data: try JSONSerialization.data(withJSONObject: canonical, options: [.sortedKeys])
+      ))
     guard digest == revision else { throw LiveBatteryTransport.Failure.invalid }
     return LiveBatteryReading(
       values: values, charging: charging, revision: revision, acquiredAt: date,
-      detailsJSON: details, detailsRevision: detailsRevision)
+      detailsJSON: details, detailsRevision: detailsRevision, predecodedFields: predecodedFields)
   }
 
   static func date(_ text: String) -> Date? {
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    return formatter.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+    fractionalISOFormatter.date(from: text) ?? standardISOFormatter.date(from: text)
   }
 }
 
 @available(iOS 17, *)
 final class LiveBatteryTransport: @unchecked Sendable {
   enum Failure: Error { case unavailable, invalid, unsupported }
+  private static let sharedTargetQueue = DispatchQueue(
+    label: "net.ryuya-dev.MochiLog.live-battery-target", qos: .utility)
   private let connection: NWConnection
-  private let queue = DispatchQueue(label: "net.ryuya-dev.MochiLog.live-battery")
+  private let queue = DispatchQueue(
+    label: "net.ryuya-dev.MochiLog.live-battery", target: sharedTargetQueue)
   private var completion: CheckedContinuation<Data, Error>?
   private var buffer = Data()
+  private var expectedLength: Int?
   private var timeout: DispatchWorkItem?
   private init(_ endpoint: NWEndpoint, allowsCellular: Bool) {
     let parameters = NWParameters.tcp
@@ -600,7 +709,8 @@ final class LiveBatteryTransport: @unchecked Sendable {
       case .ready:
         self.connection.send(
           content: payload,
-          completion: .contentProcessed { error in
+          completion: .contentProcessed { [weak self] error in
+            guard let self else { return }
             if let error { self.finish(.failure(error)) } else { self.receive() }
           })
       case .failed(let error): self.finish(.failure(error))
@@ -616,11 +726,17 @@ final class LiveBatteryTransport: @unchecked Sendable {
       guard let self, self.completion != nil else { return }
       if let data { self.buffer.append(data) }
       guard self.buffer.count <= 1048580 else { self.finish(.failure(Failure.unsupported)); return }
-      if self.buffer.count >= 4 {
+      if self.expectedLength == nil, self.buffer.count >= 4 {
         let length = self.buffer.prefix(4).reduce(0) { ($0 << 8) | Int($1) }
         guard (28...1048576).contains(length) else {
           self.finish(.failure(Failure.unsupported)); return
         }
+        self.expectedLength = length
+        if self.buffer.count < length + 4 {
+          self.buffer.reserveCapacity(length + 4)
+        }
+      }
+      if let length = self.expectedLength {
         if self.buffer.count == length + 4 {
           self.finish(.success(self.buffer.dropFirst(4))); return
         }
@@ -639,6 +755,7 @@ final class LiveBatteryTransport: @unchecked Sendable {
     guard let completion else { return }
     self.completion = nil
     timeout?.cancel(); timeout = nil
+    connection.stateUpdateHandler = nil
     connection.cancel()
     completion.resume(with: result)
   }

@@ -466,6 +466,7 @@ final class AppSettings: ObservableObject {
 
   private func setupObservers() {
     $registeredWatches
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.registeredWatches)
@@ -473,6 +474,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $hasCompletedTutorial
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.hasCompletedTutorial)
@@ -480,6 +482,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $enableCapacityValidation
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.enableCapacityValidation)
@@ -487,6 +490,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $capacityValidationThreshold
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.capacityValidationThreshold)
@@ -494,6 +498,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $mismatchBehavior
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value.rawValue, forKey: Keys.mismatchBehavior)
@@ -502,6 +507,7 @@ final class AppSettings: ObservableObject {
 
     // 新規: チャート単位の永続化
     $defaultChartUnit
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value.rawValue, forKey: Keys.defaultChartUnit)
@@ -510,6 +516,7 @@ final class AppSettings: ObservableObject {
 
     // 新規: iCloud 同期設定の永続化・検証
     $iCloudSyncEnabled
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.iCloudSyncEnabled)
@@ -520,6 +527,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $iCloudStorageThresholdMB
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.iCloudStorageThresholdMB)
@@ -527,6 +535,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $lastICloudSyncDate
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.lastICloudSyncDate)
@@ -535,6 +544,7 @@ final class AppSettings: ObservableObject {
 
     // Persist show popup on load setting
     $showPopupOnLoad
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.showPopupOnLoad)
@@ -543,6 +553,7 @@ final class AppSettings: ObservableObject {
 
     // Persist 'open app after share import' setting
     $openAppAfterShareImport
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.openAppAfterShareImport)
@@ -551,6 +562,7 @@ final class AppSettings: ObservableObject {
 
     // Persist accent color changes
     $accentColor
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value.rawValue, forKey: Keys.accentColor)
@@ -558,6 +570,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $deviceSortOrder
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.deviceSortOrder)
@@ -565,6 +578,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $analysisDataSource
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value.rawValue, forKey: Keys.analysisDataSource)
@@ -572,6 +586,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $allowDuplicateRecords
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.allowDuplicateRecords)
@@ -579,6 +594,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $selectedChartRange
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.selectedChartRange)
@@ -586,6 +602,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $isShortcutInstalled
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.isShortcutInstalled)
@@ -593,6 +610,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $lastSeenVersion
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.lastSeenVersion)
@@ -600,6 +618,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $showingDeveloperOptions
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.showingDeveloperOptions)
@@ -607,6 +626,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $deviceSelectionMode
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value.rawValue, forKey: Keys.deviceSelectionMode)
@@ -614,6 +634,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $registeredDevices
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.registeredDevices)
@@ -621,6 +642,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $autoSelectMagSafeBattery
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.autoSelectMagSafeBattery)
@@ -628,6 +650,7 @@ final class AppSettings: ObservableObject {
       .store(in: &cancellables)
 
     $overrideLocalModelIdentifier
+      .removeDuplicates()
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value, forKey: Keys.overrideLocalModelIdentifier)
@@ -680,14 +703,18 @@ final class AppSettings: ObservableObject {
 
   /// チュートリアル完了を記録
   func completeTutorial() {
-    hasCompletedTutorial = true
+    if !hasCompletedTutorial {
+      hasCompletedTutorial = true
+    }
   }
 
   /// 利用可能なApple Watchモデル一覧を取得
   func availableWatchModels() -> [String] {
-    return Array(Set(DeviceLibrary.deviceNames.values))
-      .filter { $0.contains("Apple Watch") }
-      .sorted()
+    var models = Set<String>()
+    for name in DeviceLibrary.deviceNames.values where name.contains("Apple Watch") {
+      models.insert(name)
+    }
+    return models.sorted()
   }
 
   /// デバイス情報を取得（サポート問い合わせ用）

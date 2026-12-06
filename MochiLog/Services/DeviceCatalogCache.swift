@@ -16,8 +16,11 @@ struct DeviceCatalogCache {
     return catalog.revision >= DeviceCatalog.bundledRevision ? catalog : nil
   }
 
-  func save(_ data: Data, current: DeviceCatalog?, publicKey: Data? = nil) throws -> DeviceCatalog {
-    let incoming = try DeviceCatalog.verified(data, publicKey: publicKey)
+  func save(
+    _ data: Data, verified preverified: DeviceCatalog? = nil, current: DeviceCatalog?,
+    publicKey: Data? = nil
+  ) throws -> DeviceCatalog {
+    let incoming = try preverified ?? DeviceCatalog.verified(data, publicKey: publicKey)
     let minimum = max(DeviceCatalog.bundledRevision, current?.revision ?? 0)
     guard incoming.revision >= minimum else { throw DeviceCatalog.CatalogError.rollback }
     if let current, incoming.revision == current.revision, incoming != current {

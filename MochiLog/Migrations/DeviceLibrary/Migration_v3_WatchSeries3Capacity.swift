@@ -9,15 +9,15 @@ struct Migration_v3_WatchSeries3Capacity {
   static let coreDataKey = "CoreDataMigration_Completed_" + version
   private enum Failure: Error { case saveFailed }
 
+  private static let corrections: [String: (previous: Int, corrected: Int)] = [
+    "Apple Watch 3 (42mm) Cellular": (previous: 279, corrected: 352),
+    "Apple Watch 3 (38mm) Cellular": (previous: 262, corrected: 279),
+  ]
+
   static func correctedDesignCapacity(
     for name: String, storedCapacity: Int, profiles: DeviceProfileStore = .shared
   ) -> Int? {
-    let corrections = [
-      "Apple Watch 3 (42mm) Cellular": (previous: 279, corrected: 352),
-      "Apple Watch 3 (38mm) Cellular": (previous: 262, corrected: 279),
-    ]
-    // Match the saved name. An old manual selection may have assigned an
-    // incorrect model code, which cannot safely identify a historical Watch.
+    // 保存済み機種名と一致するレコードのみを補正対象とする
     guard let correction = corrections[name], storedCapacity == correction.previous,
       profiles.capacity(name) == correction.corrected,
       !profiles.entries.contains(where: {

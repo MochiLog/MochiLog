@@ -46,6 +46,7 @@ struct DeviceProfilesView: View {
           }
         }
       }
+      let customizedIDs = Set(store.entries.map(\.id))
       let grouped = Dictionary(
         grouping: store.profiles.filter {
           search.isEmpty
@@ -77,7 +78,7 @@ struct DeviceProfilesView: View {
                       Text(profile.identifiers.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)
                     }
-                    if store.entry(for: profile.id) != nil {
+                    if customizedIDs.contains(profile.id) {
                       Text(profileText("profile_customized")).font(.caption).foregroundStyle(.tint)
                     }
                   }

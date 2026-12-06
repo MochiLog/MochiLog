@@ -20,7 +20,7 @@ struct DataExportService {
   }
 
   /// エクスポートデータの構造体
-  struct ExportData: Codable {
+  nonisolated struct ExportData: Codable, Sendable {
     let exportFormatVersion: String  // ファイル形式のバージョン（例: "1.0"）
     let exportDate: String
     let appVersion: String
@@ -29,7 +29,7 @@ struct DataExportService {
   }
 
   /// エクスポート用のレコード構造体
-  struct ExportRecord: Codable {
+  nonisolated struct ExportRecord: Codable, Sendable {
     // 基本情報
     let logDate: String
     let deviceName: String
@@ -68,10 +68,14 @@ struct DataExportService {
     let createdAt: String
 
     /// BatteryRecordから変換
-    init(from record: BatteryRecord) {
+    @MainActor init(from record: BatteryRecord) {
       let formatter = ISO8601DateFormatter()
       formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+      self.init(from: record, formatter: formatter)
+    }
 
+    /// 共有フォーマッタを使用して BatteryRecord から変換
+    @MainActor init(from record: BatteryRecord, formatter: ISO8601DateFormatter) {
       self.logDate = formatter.string(from: record.logDate)
       self.deviceName = record.deviceName
       self.deviceModelCode = record.deviceModelCode
@@ -118,7 +122,7 @@ struct DataExportService {
       Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
     let exportDate = formatter.string(from: Date())
 
-    let exportRecords = records.map { ExportRecord(from: $0) }
+    let exportRecords = records.map { ExportRecord(from: $0, formatter: formatter) }
 
     let exportData = ExportData(
       exportFormatVersion: "1.1",

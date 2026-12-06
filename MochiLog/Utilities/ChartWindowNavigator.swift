@@ -25,8 +25,7 @@ struct ChartWindowNavigator {
   static func effectiveRange(for recordDates: [Date], range: RangePreset) -> RangePreset {
     guard range == .auto else { return range }
     let now = Date()
-    let pastDates = recordDates.filter { $0 <= now }
-    return autoRange(forDates: pastDates)
+    return autoRange(forDatesUpTo: now, in: recordDates)
   }
 
   /// レンジに応じた実効終了日を決定（autoの場合のみ、未来日を回避）
@@ -37,8 +36,16 @@ struct ChartWindowNavigator {
   ) -> Date {
     guard range == .auto else { return windowEnd }
     let now = Date()
-    // Auto always follows the latest eligible log, including newly synced records.
-    return recordDates.filter { $0 <= now }.max() ?? now
+    // Auto は同期された最新レコードを含む現在以前の日付に追従する
+    var latest: Date?
+    for date in recordDates where date <= now {
+      if let current = latest {
+        if date > current { latest = date }
+      } else {
+        latest = date
+      }
+    }
+    return latest ?? now
   }
 
   /// recordDatesに基づいてウィンドウ開始・終了日と表示単位を計算
@@ -48,20 +55,76 @@ struct ChartWindowNavigator {
     range: RangePreset
   ) -> (startDay: Date, endDay: Date, unit: AppSettings.ChartUnit) {
     let calendar = Calendar.current
-    let effectiveRange = effectiveRange(for: recordDates, range: range)
-    let effectiveEnd = effectiveEndDate(for: recordDates, windowEnd: windowEnd, range: range)
-    let startDate = windowStart(for: effectiveEnd, range: effectiveRange, allRecords: [])
-    let automaticStart = recordDates.filter { $0 <= effectiveEnd }.min() ?? startDate
-    let startDay = calendar.startOfDay(
-      for: range == .auto ? min(startDate, automaticStart) : startDate)
-    let endDay = calendar.startOfDay(for: effectiveEnd)
-
-    let visibleDates = recordDates.filter {
-      let d = calendar.startOfDay(for: $0)
-      return d >= startDay && d <= endDay
+    let effectiveRange: RangePreset
+    let effectiveEnd: Date
+    if range == .auto {
+      let now = Date()
+      var minPast: Date?
+      var maxPast: Date?
+      for date in recordDates where date <= now {
+        if let curMin = minPast {
+          if date < curMin { minPast = date }
+        } else {
+          minPast = date
+        }
+        if let curMax = maxPast {
+          if date > curMax { maxPast = date }
+        } else {
+          maxPast = date
+        }
+      }
+      effectiveRange = autoRange(first: minPast, last: maxPast, calendar: calendar)
+      effectiveEnd = maxPast ?? now
+    } else {
+      effectiveRange = range
+      effectiveEnd = windowEnd
     }
 
-    let unit = autoUnit(forDates: visibleDates, startDay: startDay, endDay: endDay)
+    let startDate = windowStart(for: effectiveEnd, range: effectiveRange, allRecords: [])
+    let resolvedStart: Date
+    if range == .auto {
+      var automaticStart: Date?
+      for date in recordDates where date <= effectiveEnd {
+        if let curMin = automaticStart {
+          if date < curMin { automaticStart = date }
+        } else {
+          automaticStart = date
+        }
+      }
+      resolvedStart = min(startDate, automaticStart ?? startDate)
+    } else {
+      resolvedStart = startDate
+    }
+
+    let startDay = calendar.startOfDay(for: resolvedStart)
+    let endDay = calendar.startOfDay(for: effectiveEnd)
+    let days = calendar.dateComponents([.day], from: startDay, to: endDay).day ?? 0
+
+    let unit: AppSettings.ChartUnit
+    if days <= 2 {
+      let nextDayAfterEnd = calendar.date(byAdding: .day, value: 1, to: endDay)
+      var visibleCount = 0
+      for date in recordDates {
+        let inWindow: Bool
+        if let nextDayAfterEnd {
+          inWindow = date >= startDay && date < nextDayAfterEnd
+        } else {
+          let d = calendar.startOfDay(for: date)
+          inWindow = d >= startDay && d <= endDay
+        }
+        if inWindow {
+          visibleCount += 1
+          if visibleCount > 24 { break }
+        }
+      }
+      unit = visibleCount > 24 ? .hour : .day
+    } else if days <= 120 {
+      unit = .day
+    } else if days <= 730 {
+      unit = .week
+    } else {
+      unit = .month
+    }
     return (startDay, endDay, unit)
   }
 
@@ -181,6 +244,9 @@ struct ChartWindowNavigator {
     let cal = Calendar.current
     let startDay = cal.startOfDay(for: start)
     let endDay = cal.startOfDay(for: end)
+    if let nextDayAfterEnd = cal.date(byAdding: .day, value: 1, to: endDay) {
+      return records.contains { $0.logDate >= startDay && $0.logDate < nextDayAfterEnd }
+    }
     return records.contains {
       let d = cal.startOfDay(for: $0.logDate)
       return d >= startDay && d <= endDay
@@ -194,38 +260,58 @@ struct ChartWindowNavigator {
     start: Date,
     end: Date
   ) -> [BatteryRecord] {
+    guard !records.isEmpty else { return [] }
     let cal = Calendar.current
     let startDay = cal.startOfDay(for: start)
     let endDay = cal.startOfDay(for: end)
+    let nextDayAfterEnd = cal.date(byAdding: .day, value: 1, to: endDay)
 
     // デバイスごとにグループ化
     let deviceGroups = Dictionary(grouping: records) { $0.deviceName }
     var result: [BatteryRecord] = []
 
     for (_, unsortedRecords) in deviceGroups {
-      let deviceRecords = unsortedRecords.sorted { $0.logDate < $1.logDate }
-      // このデバイスのウィンドウ内のレコード
-      let visibleRecords = deviceRecords.filter {
-        let d = cal.startOfDay(for: $0.logDate)
-        return d >= startDay && d <= endDay
+      // 既に昇順済みならソートを省略する
+      var isSortedAscending = true
+      if unsortedRecords.count > 1 {
+        for i in 1..<unsortedRecords.count {
+          if unsortedRecords[i - 1].logDate > unsortedRecords[i].logDate {
+            isSortedAscending = false
+            break
+          }
+        }
+      }
+      let deviceRecords =
+        isSortedAscending ? unsortedRecords : unsortedRecords.sorted { $0.logDate < $1.logDate }
+
+      var beforeRecord: BatteryRecord?
+      var afterRecord: BatteryRecord?
+
+      for record in deviceRecords {
+        if let nextDayAfterEnd {
+          if record.logDate < startDay {
+            beforeRecord = record
+          } else if record.logDate < nextDayAfterEnd {
+            result.append(record)
+          } else if afterRecord == nil {
+            afterRecord = record
+            break
+          }
+        } else {
+          let d = cal.startOfDay(for: record.logDate)
+          if d < startDay {
+            beforeRecord = record
+          } else if d <= endDay {
+            result.append(record)
+          } else if afterRecord == nil {
+            afterRecord = record
+            break
+          }
+        }
       }
 
-      // ウィンドウ内のレコードを追加
-      result.append(contentsOf: visibleRecords)
-
-      // このデバイスのウィンドウ前の最寄りデータ
-      if let beforeRecord = deviceRecords.last(where: {
-        cal.startOfDay(for: $0.logDate) < startDay
-      }) {
-        result.append(beforeRecord)
-      }
-
-      // このデバイスのウィンドウ後の最寄りデータ
-      if let afterRecord = deviceRecords.first(where: {
-        cal.startOfDay(for: $0.logDate) > endDay
-      }) {
-        result.append(afterRecord)
-      }
+      if let beforeRecord { result.append(beforeRecord) }
+      if let afterRecord { result.append(afterRecord) }
     }
 
     return result.sorted { $0.logDate < $1.logDate }
@@ -323,10 +409,26 @@ struct ChartWindowNavigator {
   ) -> Date? {
     let cal = Calendar.current
     let currentEndDay = cal.startOfDay(for: currentEnd)
+    let nextDayAfterCurrentEnd = cal.date(byAdding: .day, value: 1, to: currentEndDay)
 
-    // 現在のウィンドウより先にデータがあるか確認
-    let futureRecords = records.filter { cal.startOfDay(for: $0.logDate) > currentEndDay }
-    guard !futureRecords.isEmpty else { return nil }
+    // 現在のウィンドウより先にデータがあるか確認しつつ、最寄り未来日も1パスで取得する
+    var earliestFutureDate: Date?
+    for record in records {
+      let isFuture: Bool
+      if let nextDayAfterCurrentEnd {
+        isFuture = record.logDate >= nextDayAfterCurrentEnd
+      } else {
+        isFuture = cal.startOfDay(for: record.logDate) > currentEndDay
+      }
+      if isFuture {
+        if let existing = earliestFutureDate {
+          if record.logDate < existing { earliestFutureDate = record.logDate }
+        } else {
+          earliestFutureDate = record.logDate
+        }
+      }
+    }
+    guard let nextDataDate = earliestFutureDate else { return nil }
 
     // ステップ1: 1期間分先のウィンドウ終了日を計算
     let steppedEnd: Date?
@@ -380,10 +482,6 @@ struct ChartWindowNavigator {
     }
 
     // ステップ3: データがない場合、最寄りの未来データにジャンプ
-    guard let nextDataDate = futureRecords.min(by: { $0.logDate < $1.logDate })?.logDate else {
-      return nil
-    }
-
     // 未来データを含むウィンドウの終了日を決定
     switch range {
     case .oneMonth: return endOfMonth(for: nextDataDate)
@@ -467,8 +565,15 @@ struct ChartWindowNavigator {
     // ステップ3: データがない場合、最寄りの過去データにジャンプ
     let currentStart = windowStart(for: currentEnd, range: range, allRecords: records)
     let currentStartDay = cal.startOfDay(for: currentStart)
-    let pastRecords = records.filter { cal.startOfDay(for: $0.logDate) < currentStartDay }
-    guard let prevDataDate = pastRecords.max(by: { $0.logDate < $1.logDate })?.logDate else {
+    var latestPastDate: Date?
+    for record in records where record.logDate < currentStartDay {
+      if let existing = latestPastDate {
+        if record.logDate > existing { latestPastDate = record.logDate }
+      } else {
+        latestPastDate = record.logDate
+      }
+    }
+    guard let prevDataDate = latestPastDate else {
       return nil
     }
 
@@ -504,14 +609,24 @@ struct ChartWindowNavigator {
 
   /// 次へ移動可能かどうか
   static func canMoveNext(currentEnd: Date, range: RangePreset, records: [BatteryRecord]) -> Bool {
-    findNextWindowEnd(currentEnd: currentEnd, range: range, records: records) != nil
+    guard range != .auto, !records.isEmpty else { return false }
+    let cal = Calendar.current
+    let currentEndDay = cal.startOfDay(for: currentEnd)
+    if let nextDay = cal.date(byAdding: .day, value: 1, to: currentEndDay) {
+      return records.contains { $0.logDate >= nextDay }
+    }
+    return findNextWindowEnd(currentEnd: currentEnd, range: range, records: records) != nil
   }
 
   /// 前へ移動可能かどうか
   static func canMovePrevious(currentEnd: Date, range: RangePreset, records: [BatteryRecord])
     -> Bool
   {
-    findPreviousWindowEnd(currentEnd: currentEnd, range: range, records: records) != nil
+    guard range != .auto, !records.isEmpty else { return false }
+    let cal = Calendar.current
+    let currentStart = windowStart(for: currentEnd, range: range, allRecords: records)
+    let currentStartDay = cal.startOfDay(for: currentStart)
+    return records.contains { $0.logDate < currentStartDay }
   }
 
   /// 最もデータが密集しているウィンドウを探索する
@@ -566,8 +681,45 @@ struct ChartWindowNavigator {
 
   /// 日付配列に基づいて初期レンジを決定
   static func autoRange(forDates recordDates: [Date]) -> RangePreset {
-    guard let first = recordDates.min(), let last = recordDates.max() else { return .oneMonth }
-    let calendar = Calendar.current
+    var first: Date?
+    var last: Date?
+    for date in recordDates {
+      if let curMin = first {
+        if date < curMin { first = date }
+      } else {
+        first = date
+      }
+      if let curMax = last {
+        if date > curMax { last = date }
+      } else {
+        last = date
+      }
+    }
+    return autoRange(first: first, last: last, calendar: Calendar.current)
+  }
+
+  private static func autoRange(forDatesUpTo upperBound: Date, in recordDates: [Date])
+    -> RangePreset
+  {
+    var first: Date?
+    var last: Date?
+    for date in recordDates where date <= upperBound {
+      if let curMin = first {
+        if date < curMin { first = date }
+      } else {
+        first = date
+      }
+      if let curMax = last {
+        if date > curMax { last = date }
+      } else {
+        last = date
+      }
+    }
+    return autoRange(first: first, last: last, calendar: Calendar.current)
+  }
+
+  private static func autoRange(first: Date?, last: Date?, calendar: Calendar) -> RangePreset {
+    guard let first, let last else { return .oneMonth }
     let days =
       calendar.dateComponents(
         [.day], from: calendar.startOfDay(for: first),

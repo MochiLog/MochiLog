@@ -10,6 +10,8 @@ final class DeviceCatalogUpdater: ObservableObject {
     string:
       "https://raw.githubusercontent.com/MochiLog/MochiLog/main/device-catalog/catalog.signed.json")!
   private static let logger = Logger(subsystem: "net.ryuya-dev.MochiLog", category: "DeviceCatalog")
+  private static let modelIdentifierRegex = try! NSRegularExpression(
+    pattern: "^(iPhone|iPad|Watch|iPod)[0-9]+,[0-9]+$")
 
   @Published private(set) var isChecking = false
   @Published private(set) var messageKey: String?
@@ -35,12 +37,18 @@ final class DeviceCatalogUpdater: ObservableObject {
       DeviceCatalogDownload.fetch
   ) {
     self.defaults = defaults
+    let isDefaultShared = (store == nil && cache == nil && publicKey == nil)
     self.store = store ?? .shared
     self.cache = cache ?? .standard
     self.publicKey = publicKey
     self.download = download
-    current = (try? self.cache.load(publicKey: publicKey)).flatMap { candidate in
-      (try? candidate.standards(over: DeviceProfileStore.bundled)) == nil ? nil : candidate
+    if isDefaultShared {
+      // DeviceProfileStore.shared が既にロード・検証済みのカタログを再利用し、起動時の重複検証を回避する
+      current = self.store.loadedCatalog
+    } else {
+      current = (try? self.cache.load(publicKey: publicKey)).flatMap { candidate in
+        (try? candidate.standards(over: DeviceProfileStore.bundled)) == nil ? nil : candidate
+      }
     }
     dataRevision = current?.revision ?? DeviceCatalog.bundledRevision
     lastChecked = defaults.object(forKey: "deviceCatalog.lastChecked") as? Date
@@ -60,9 +68,9 @@ final class DeviceCatalogUpdater: ObservableObject {
 
   func checkForUnknownModel(_ identifier: String) async -> Bool {
     guard automaticUpdates,
-      identifier.range(of: "^(iPhone|iPad|Watch|iPod)[0-9]+,[0-9]+$", options: .regularExpression)
-        != nil,
-      store.names[identifier] == nil
+      Self.modelIdentifierRegex.firstMatch(
+        in: identifier, range: NSRange(identifier.startIndex..., in: identifier)) != nil,
+      store.name(for: identifier) == nil
     else { return false }
     if let requestTask {
       markUnknownAttempt()
@@ -104,11 +112,12 @@ final class DeviceCatalogUpdater: ObservableObject {
         current == nil ? nil : defaults.string(forKey: "deviceCatalog.etag"))
       if let bytes = data.bytes {
         let verified = try DeviceCatalog.verified(bytes, publicKey: publicKey)
-        // Validate the whole effective catalog before replacing the last good file.
-        _ = try verified.standards(over: DeviceProfileStore.bundled)
-        let accepted = try cache.save(bytes, current: current, publicKey: publicKey)
+        // 最後の正常ファイルを置き換える前に、合成後カタログ全体を検証する
+        let resolvedStandards = try verified.standards(over: DeviceProfileStore.bundled)
+        let accepted = try cache.save(
+          bytes, verified: verified, current: current, publicKey: publicKey)
         current = accepted
-        try store.apply(catalog: accepted)
+        try store.apply(catalog: accepted, precomputedStandards: resolvedStandards)
         dataRevision = accepted.revision
       }
       if let etag = data.etag { defaults.set(etag, forKey: "deviceCatalog.etag") }
@@ -156,6 +165,9 @@ enum DeviceCatalogDownload {
       response.expectedContentLength <= DeviceCatalog.maximumBytes
     else { throw URLError(.badServerResponse) }
     var data = Data()
+    if response.expectedContentLength > 0 {
+      data.reserveCapacity(Int(response.expectedContentLength))
+    }
     for try await byte in bytes {
       guard data.count < DeviceCatalog.maximumBytes else {
         throw URLError(.dataLengthExceedsMaximum)

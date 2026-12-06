@@ -45,6 +45,20 @@ struct DataImportService {
     }
   }
 
+  /// 重複判定用の端末識別キー（文字列補間を避ける値型）
+  private nonisolated enum RecordIdentity: Hashable, Sendable {
+    case physical(UUID)
+    case legacy(String)
+  }
+
+  /// 重複判定用の複合キー（端末識別＋日付）
+  private nonisolated struct RecordKey: Hashable, Sendable {
+    let identity: RecordIdentity
+    let year: Int
+    let month: Int
+    let day: Int
+  }
+
   // MARK: - バックグラウンド処理用の中間値型（Sendable）
 
   /// バックグラウンドで変換されたレコードの中間データ（@MainActor に依存しない値型）
@@ -105,11 +119,12 @@ struct DataImportService {
     // 進捗: 10%（ファイル読み込み完了）
     await MainActor.run { progressHandler?(0.10) }
 
-    // フェーズ2: YAMLデコード（メインスレッド）
-    // ExportData.Decodable が @MainActor に隔離されているため MainActor.run でラップして呼び出す
+    // フェーズ2: YAMLデコード（バックグラウンド）
     let (exportFormatVersion, appVersion, exportRecords):
       (String, String, [DataExportService.ExportRecord]) =
-        try await MainActor.run { try decodeYAML(yamlString) }
+        try await Task.detached(priority: .userInitiated) {
+          try decodeYAML(yamlString)
+        }.value
 
     // レコードが空でないか確認
     guard !exportRecords.isEmpty else {
@@ -125,24 +140,22 @@ struct DataImportService {
     let totalCount = exportRecords.count
     let needsMagSafeMigration = compareVersion(appVersion, lessThan: "3.0.0")
 
-    // フェーズ3: 既存レコードのインデックスをバックグラウンドで構築（重複チェック高速化）
-    // BatteryRecord のプロパティ（logDate, deviceName）が @MainActor 隔離のため
-    // 既存レコードのインデックス構築はメインスレッドから値を取り出してバックグラウンドへ渡す
-
-    // メインスレッドで既存レコードの (deviceName, date) ペアを値型として抽出
-    typealias RecordKey = String
+    // フェーズ3: 既存レコードのインデックスを構築（値型キーで文字列補間を回避）
+    let baseCalendar = Calendar.current
     let existingKeys: Set<RecordKey> = await MainActor.run {
       if allowDuplicates { return Set<RecordKey>() }
-      let calendar = Calendar.current
       var index = Set<RecordKey>()
+      index.reserveCapacity(existingRecords.count)
       for record in existingRecords {
-        let components = calendar.dateComponents([.year, .month, .day], from: record.logDate)
-        let identity =
-          record.physicalDeviceID.map { "id:\($0.uuidString)" }
-          ?? "legacy:\(record.deviceName)"
-        let key =
-          "\(identity)|\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
-        index.insert(key)
+        let components = baseCalendar.dateComponents([.year, .month, .day], from: record.logDate)
+        let identity: RecordIdentity =
+          record.physicalDeviceID.map { .physical($0) } ?? .legacy(record.deviceName)
+        index.insert(
+          RecordKey(
+            identity: identity,
+            year: components.year ?? 0,
+            month: components.month ?? 0,
+            day: components.day ?? 0))
       }
       return index
     }
@@ -151,28 +164,27 @@ struct DataImportService {
     await MainActor.run { progressHandler?(0.30) }
 
     // フェーズ4: ExportRecord → ConvertedRecord（値型・Sendable）へのバックグラウンド並列変換
-    // ConvertedRecord は @MainActor に依存しないため Task.detached / TaskGroup で安全に使える
-    let calendar = Calendar.current
-
     typealias BatchResult = (index: Int, records: [ConvertedRecord], skips: Int, errors: [String])
 
-    let batchSize = max(1, totalCount / 8)
-    let batches = stride(from: 0, to: totalCount, by: batchSize).enumerated().map {
-      ($0.offset, Array(exportRecords[$0.element..<min($0.element + batchSize, totalCount)]))
-    }
+    let batchSize = max(32, (totalCount + 7) / 8)
+    let ranges: [(Int, Range<Int>)] = stride(from: 0, to: totalCount, by: batchSize).enumerated()
+      .map { ($0.offset, $0.element..<min($0.element + batchSize, totalCount)) }
 
     let convertedBatches: [BatchResult] = try await withThrowingTaskGroup(of: BatchResult.self) {
       group in
-      for (batchIndex, batch) in batches {
+      for (batchIndex, range) in ranges {
         group.addTask {
           var converted: [ConvertedRecord] = []
+          converted.reserveCapacity(range.count)
           var skipCount = 0
           var errors: [String] = []
 
           let formatter = ISO8601DateFormatter()
           formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+          let taskCalendar = baseCalendar
 
-          for exportRecord in batch {
+          for idx in range {
+            let exportRecord = exportRecords[idx]
             // ExportRecord → ConvertedRecord（値型のみ、@MainActor 不要）
             guard let logDate = formatter.date(from: exportRecord.logDate) else {
               errors.append("Invalid date: \(exportRecord.logDate)")
@@ -222,14 +234,16 @@ struct DataImportService {
               }
             }
 
-            // 重複チェック（Set<String> インデックスを参照）
+            // 重複チェック（値型 Set インデックスを参照）
             if !allowDuplicates {
-              let components = calendar.dateComponents([.year, .month, .day], from: record.logDate)
-              let identity =
-                record.physicalDeviceID.map { "id:\($0.uuidString)" }
-                ?? "legacy:\(record.deviceName)"
-              let key =
-                "\(identity)|\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
+              let components = taskCalendar.dateComponents([.year, .month, .day], from: record.logDate)
+              let identity: RecordIdentity =
+                record.physicalDeviceID.map { .physical($0) } ?? .legacy(record.deviceName)
+              let key = RecordKey(
+                identity: identity,
+                year: components.year ?? 0,
+                month: components.month ?? 0,
+                day: components.day ?? 0)
               if existingKeys.contains(key) {
                 skipCount += 1
                 continue
@@ -320,10 +334,7 @@ struct DataImportService {
   // MARK: - ヘルパー
 
   /// YAMLをデコードして ExportData の各フィールドを返す
-  /// ExportData.Decodable が @MainActor に隔離されているため MainActor.run で実行する
-  /// YAMLデコード自体は高速なのでメインスレッドでも実用上問題ない
-  @MainActor
-  private static func decodeYAML(
+  private nonisolated static func decodeYAML(
     _ yamlString: String
   ) throws -> (String, String, [DataExportService.ExportRecord]) {
     let decoder = YAMLDecoder()

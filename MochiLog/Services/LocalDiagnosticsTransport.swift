@@ -243,11 +243,15 @@ nonisolated enum LocalDiagnosticsTransport {
         let entries = (0..<count).compactMap { list?[$0].map { String(cString: $0) } }
         return entries
       }
+      let proxiedRegex = Self.proxiedDeviceRegex
+      let analyticsRegex = Self.analyticsLogRegex
       let root = try listing("/")
       var directories: [(String, String?)] = [("/", nil), ("/Retired", nil)]
       for entry in root {
         let name = (entry as NSString).lastPathComponent
-        if name.range(of: "^ProxiedDevice-[a-fA-F0-9]+$", options: .regularExpression) != nil {
+        if name.hasPrefix("ProxiedDevice-"),
+          proxiedRegex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+        {
           directories += [("/" + name, name), ("/" + name + "/Retired", name)]
         }
       }
@@ -256,13 +260,11 @@ nonisolated enum LocalDiagnosticsTransport {
         let entries = directory == "/" ? root : (try? listing(directory)) ?? []
         for entry in entries {
           let name = (entry as NSString).lastPathComponent
-          let base = ([source == nil ? "Host" : "Watch"] + (source.map { [$0] } ?? []) + [name])
-            .joined(separator: "::")
+          guard name.hasPrefix("Analytics-"), name.hasSuffix(".ips.ca.synced") else { continue }
+          let base = source.map { "Watch::\($0)::\(name)" } ?? "Host::\(name)"
           guard CloudSharedLogToken.validBase(base),
-            name.range(
-              of:
-                #"^Analytics-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}[A-Za-z0-9._-]*\.ips\.ca\.synced$"#,
-              options: .regularExpression) != nil,
+            analyticsRegex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name))
+              != nil,
             !alreadyReceived.contains(base), seen.insert(base).inserted
           else { continue }
           candidates.append((directory == "/" ? "/" + name : directory + "/" + name, source, name))
@@ -303,6 +305,9 @@ nonisolated enum LocalDiagnosticsTransport {
             guard let file else { throw Failure.invalid }
             defer { if let error = afc_file_close(file) { idevice_error_free(error) } }
             var data = Data()
+            if let expectedBytes, expectedBytes > 0 {
+              data.reserveCapacity(Int(min(expectedBytes, 16 * 1024 * 1024)))
+            }
             var lastProgress = ProcessInfo.processInfo.systemUptime
             while true {
               try cancellation?.check()
@@ -312,13 +317,14 @@ nonisolated enum LocalDiagnosticsTransport {
                 data.append(chunk, count: count); afc_file_read_data_free(chunk, count)
               }
               guard data.count <= 64 * 1024 * 1024 else { throw Failure.oversized }
-              if count == 0 || ProcessInfo.processInfo.systemUptime - lastProgress >= 0.5 {
+              let now = ProcessInfo.processInfo.systemUptime
+              if count == 0 || now - lastProgress >= 0.5 {
                 progress(
                   LocalCollectionProgress(
                     phase: .downloading, file: name,
                     completed: index, total: selected.count, bytes: Int64(data.count),
                     fileBytes: expectedBytes))
-                lastProgress = ProcessInfo.processInfo.systemUptime
+                lastProgress = now
               }
               if count == 0 { break }
             }
@@ -345,6 +351,11 @@ nonisolated enum LocalDiagnosticsTransport {
       return results
     }
   }
+  private static let proxiedDeviceRegex = try! NSRegularExpression(
+    pattern: "^ProxiedDevice-[a-fA-F0-9]+$")
+  private static let analyticsLogRegex = try! NSRegularExpression(
+    pattern: #"^Analytics-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}[A-Za-z0-9._-]*\.ips\.ca\.synced$"#)
+
   static func value(_ node: plist_t?) -> Any? {
     guard let node else { return nil }
     var xml: UnsafeMutablePointer<CChar>?; var length: UInt32 = 0
@@ -352,7 +363,8 @@ nonisolated enum LocalDiagnosticsTransport {
       return nil
     }
     defer { plist_mem_free(xml) }
-    return try? PropertyListSerialization.propertyList(
-      from: Data(bytes: xml, count: Int(length)), format: nil)
+    // xml バッファは defer まで生存するため、ゼロコピーで PropertyListSerialization へ渡せる
+    let noCopyData = Data(bytesNoCopy: xml, count: Int(length), deallocator: .none)
+    return try? PropertyListSerialization.propertyList(from: noCopyData, format: nil)
   }
 }

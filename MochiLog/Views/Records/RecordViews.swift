@@ -36,6 +36,7 @@ struct InfoLabeledContent<V: View>: View {
   var body: some View {
     LabeledContent {
       valueContent
+        .monospacedDigit()
     } label: {
       HStack(spacing: 4) {
         Text(label)
@@ -208,7 +209,8 @@ private struct InfoPopoverContent: View {
 
 struct RecordRowView: View {
   let record: BatteryRecord
-  @StateObject private var appSettings = AppSettings.shared
+  var accentColor: Color = AppSettings.shared.accentColor.color
+  var analysisDataSource: AppSettings.AnalysisDataSource = AppSettings.shared.analysisDataSource
 
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -222,9 +224,9 @@ struct RecordRowView: View {
 
   private var phoneRow: some View {
     ViewThatFits(in: .horizontal) {
-      HStack(alignment: .center, spacing: 20) {
+      HStack(alignment: .center, spacing: 16) {
         phoneRecordLabel
-        Spacer(minLength: 12)
+        Spacer(minLength: 10)
         phoneHealthLabel
       }
       VStack(alignment: .leading, spacing: 10) {
@@ -232,7 +234,7 @@ struct RecordRowView: View {
         phoneHealthLabel
       }
     }
-    .padding(.vertical, 16)
+    .padding(.vertical, 10)
     .accessibilityElement(children: .combine)
   }
 
@@ -241,29 +243,47 @@ struct RecordRowView: View {
       Text(record.localizedDeviceName)
         .font(.body.weight(.semibold))
         .foregroundStyle(.primary)
-      Text(record.logDate, style: .date)
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-      Text(String(format: L10n.string("cycle_count_format", table: "Analytics"), record.cycleCount))
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
+      HStack(spacing: 5) {
+        Image(systemName: "calendar")
+          .font(.caption2)
+          .foregroundStyle(.tertiary)
+          .accessibilityHidden(true)
+        Text(record.logDate, style: .date)
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+      }
+      HStack(spacing: 5) {
+        Image(systemName: "arrow.triangle.2.circlepath")
+          .font(.caption2)
+          .foregroundStyle(.tertiary)
+          .accessibilityHidden(true)
+        Text(String(format: L10n.string("cycle_count_format", table: "Analytics"), record.cycleCount))
+          .font(.caption)
+          .monospacedDigit()
+          .foregroundStyle(.secondary)
+      }
     }
     .fixedSize(horizontal: false, vertical: true)
   }
 
   private var phoneHealthLabel: some View {
     let health =
-      appSettings.analysisDataSource == .nominal
+      analysisDataSource == .nominal
       ? record.nominalHealthPercent : record.healthPercent
+    let statusColor = healthColor(health)
+
     return VStack(alignment: .trailing, spacing: 5) {
       Text(health / 100, format: .percent.precision(.fractionLength(1)))
-        .font(.system(.title2, weight: .semibold))
+        .font(.system(.title2, design: .rounded, weight: .bold))
         .monospacedDigit()
-        .foregroundStyle(
-          health < 80 ? Color.red : health < 90 ? Color.orange : appSettings.accentColor.color)
-      Text(record.cachedDiagnostic)
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(statusColor)
+
+      Text(record.diagnosticResult(useNominal: analysisDataSource == .nominal))
+        .font(.caption2.weight(.medium))
+        .foregroundStyle(statusColor)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(statusColor.opacity(0.12), in: Capsule())
     }
     .fixedSize()
     .accessibilityLabel(L10n.string("battery_health", table: "Records"))
@@ -301,14 +321,14 @@ struct RecordRowView: View {
 
   private var healthLabel: some View {
     let health =
-      appSettings.analysisDataSource == .nominal
+      analysisDataSource == .nominal
       ? record.nominalHealthPercent : record.healthPercent
     return VStack(alignment: .leading, spacing: 5) {
       Text(health / 100, format: .percent.precision(.fractionLength(1)))
         .font(.system(.title3, design: .rounded, weight: .semibold))
         .monospacedDigit()
         .foregroundStyle(healthColor(health))
-      Text(record.cachedDiagnostic)
+      Text(record.diagnosticResult(useNominal: analysisDataSource == .nominal))
         .font(.caption2)
         .foregroundStyle(.secondary)
     }
@@ -358,33 +378,22 @@ struct DetailCard<Content: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .center, spacing: 12) {
+      HStack(alignment: .center, spacing: 10) {
         if let sys = systemImage {
-          ZStack {
-            Circle()
-              .fill(
-                LinearGradient(
-                  gradient: Gradient(colors: [
-                    AppSettings.shared.accentColor.color.opacity(0.16),
-                    Color(uiColor: .systemBackground).opacity(0.06),
-                  ]),
-                  startPoint: .topLeading,
-                  endPoint: .bottomTrailing
-                )
-              )
-              .frame(width: 44, height: 44)
-            Image(systemName: sys)
-              .foregroundStyle(AppSettings.shared.accentColor.color)
-              .font(.system(size: 18, weight: .semibold))
-          }
-          .frame(width: 44, height: 44)
+          MochiIconBadge(
+            systemName: sys,
+            tint: AppSettings.shared.accentColor.color,
+            size: 36,
+            iconFont: .system(size: 16, weight: .semibold),
+            cornerRadius: 11
+          )
         }
-        Text(title).font(.subheadline.weight(.semibold))
+        Text(title).font(.headline)
         Spacer()
       }
       content
     }
-    .padding()
+    .padding(18)
     .frame(maxWidth: .infinity, alignment: .topLeading)
     .mochiCard()
   }
@@ -423,59 +432,91 @@ struct RecordDetailView: View {
           ScrollView {
             LazyVStack(spacing: 20) {
               // Header with large circular health ring and summary info
-              HStack(alignment: .center, spacing: 20) {
-                // 健康リング（動的コンテンツなのでCachedView削除）
+              let headerHealth =
+                appSettings.analysisDataSource == .nominal
+                ? record.nominalHealthPercent : record.healthPercent
+              let headerHealthColor = healthColorLocal(headerHealth)
+              HStack(alignment: .center, spacing: 22) {
+                // 健康リング（色と数値を健康度ベースで統一）
                 ZStack {
                   Circle()
                     .stroke(Color(uiColor: .systemGray5), lineWidth: 10)
-                    .frame(width: 120, height: 120)
+                    .frame(width: 116, height: 116)
                   Circle()
                     .trim(
                       from: 0,
-                      to: CGFloat(
-                        min(
-                          max(
-                            appSettings.analysisDataSource == .nominal
-                              ? record.nominalHealthPercent : record.healthPercent, 0), 100))
-                        / 100.0
+                      to: CGFloat(min(max(headerHealth, 0), 100)) / 100.0
                     )
                     .stroke(
-                      AppSettings.shared.accentColor.color,
-                      style: StrokeStyle(lineWidth: 8, lineCap: .round)
+                      headerHealthColor,
+                      style: StrokeStyle(lineWidth: 10, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 120, height: 120)
-                  VStack {
-                    let health =
-                      appSettings.analysisDataSource == .nominal
-                      ? record.nominalHealthPercent : record.healthPercent
-                    Text("\(String(format: "%.0f", health))%")
-                      .font(.title)
-                      .bold()
-                      .foregroundStyle(healthColorLocal(health))
+                    .frame(width: 116, height: 116)
+                  VStack(spacing: 2) {
+                    Text(headerHealth / 100, format: .percent.precision(.fractionLength(1)))
+                      .font(.system(.title2, design: .rounded, weight: .bold))
+                      .monospacedDigit()
+                      .foregroundStyle(headerHealthColor)
                   }
                 }
-                .padding(10)
+                .padding(6)
 
-                VStack(alignment: .leading, spacing: 6) {
-                  Text(record.localizedDeviceName).font(.title2).bold()
-                  if let code = record.deviceModelCode {
-                    Text(code).font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                  HStack(spacing: 8) {
+                    Text(record.localizedDeviceName)
+                      .font(.title2.weight(.bold))
+                    Text(record.cachedDiagnostic)
+                      .font(.caption.weight(.semibold))
+                      .foregroundStyle(headerHealthColor)
+                      .padding(.horizontal, 9)
+                      .padding(.vertical, 4)
+                      .background(headerHealthColor.opacity(0.13), in: Capsule())
                   }
-                  Text(record.logDate, style: .date).font(.subheadline).foregroundStyle(.secondary)
-
-                  HStack(spacing: 12) {
-                    Label(
-                      String(
-                        format: L10n.string("cycle_count_format", table: "Analytics"),
-                        record.cycleCount),
-                      systemImage: "gauge"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    Label("\(record.nominalCapacity) mAh", systemImage: "battery.25")
-                      .font(.caption)
+                  HStack(spacing: 8) {
+                    if let code = record.deviceModelCode {
+                      Text(code)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                      Text("•")
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                    }
+                    Text(record.logDate, style: .date)
+                      .font(.subheadline)
                       .foregroundStyle(.secondary)
+                  }
+
+                  HStack(spacing: 10) {
+                    HStack(spacing: 5) {
+                      Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.caption2.weight(.semibold))
+                        .accessibilityHidden(true)
+                      Text(
+                        String(
+                          format: L10n.string("cycle_count_format", table: "Analytics"),
+                          record.cycleCount)
+                      )
+                    }
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color(uiColor: .tertiarySystemGroupedBackground), in: Capsule())
+
+                    HStack(spacing: 5) {
+                      Image(systemName: "battery.100")
+                        .font(.caption2.weight(.semibold))
+                        .accessibilityHidden(true)
+                      Text("\(record.nominalCapacity) mAh")
+                    }
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Color(uiColor: .tertiarySystemGroupedBackground), in: Capsule())
                   }
                 }
 
@@ -487,7 +528,8 @@ struct RecordDetailView: View {
 
               // Device info spans full width on iPad
               DetailCard(
-                title: L10n.string("device_info", table: "Records"), systemImage: "iphone"
+                title: L10n.string("device_info", table: "Records"),
+                systemImage: MochiDeviceSymbol.systemName(for: record.deviceName)
               ) {
                 VStack(alignment: .leading, spacing: 8) {
                   LabeledContent(
@@ -1004,19 +1046,95 @@ struct RecordDetailView: View {
     let health =
       appSettings.analysisDataSource == .nominal
       ? record.nominalHealthPercent : record.healthPercent
-    return VStack(alignment: .leading, spacing: 16) {
-      VStack(alignment: .leading, spacing: 5) {
-        Text(record.localizedDeviceName).font(.title2.weight(.semibold))
-        Text(record.logDate, style: .date).foregroundStyle(.secondary).font(.subheadline)
+    let statusColor = healthColorLocal(health)
+    let clampedRatio = CGFloat(min(max(health, 0), 100) / 100.0)
+
+    return VStack(alignment: .leading, spacing: 14) {
+      HStack(alignment: .center, spacing: 14) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(record.localizedDeviceName)
+            .font(.title3.weight(.bold))
+          Text(record.logDate, style: .date)
+            .foregroundStyle(.secondary)
+            .font(.subheadline)
+        }
+        Spacer(minLength: 8)
+        if !dynamicTypeSize.isAccessibilitySize {
+          ZStack {
+            Circle()
+              .stroke(Color(uiColor: .systemGray5), lineWidth: 6.5)
+              .frame(width: 64, height: 64)
+            Circle()
+              .trim(from: 0, to: clampedRatio)
+              .stroke(statusColor, style: StrokeStyle(lineWidth: 6.5, lineCap: .round))
+              .rotationEffect(.degrees(-90))
+              .frame(width: 64, height: 64)
+            Image(systemName: MochiDeviceSymbol.systemName(for: record.deviceName))
+              .font(.system(size: 20, weight: .semibold))
+              .foregroundStyle(statusColor)
+          }
+          .accessibilityHidden(true)
+        }
       }
+
       Divider()
-      VStack(alignment: .leading, spacing: 6) {
+
+      VStack(alignment: .leading, spacing: 8) {
         Text(L10n.string("battery_health", table: "Records"))
-          .font(.subheadline).foregroundStyle(.secondary)
-        Text(health / 100, format: .percent.precision(.fractionLength(1)))
-          .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-          .monospacedDigit().foregroundStyle(healthColorLocal(health))
-        Text(record.cachedDiagnostic).font(.subheadline).foregroundStyle(.secondary)
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          Text(health / 100, format: .percent.precision(.fractionLength(1)))
+            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+            .monospacedDigit()
+            .foregroundStyle(statusColor)
+          if !dynamicTypeSize.isAccessibilitySize {
+            Text(record.cachedDiagnostic)
+              .font(.caption.weight(.semibold))
+              .foregroundStyle(statusColor)
+              .padding(.horizontal, 9)
+              .padding(.vertical, 4)
+              .background(statusColor.opacity(0.13), in: Capsule())
+          }
+        }
+        if dynamicTypeSize.isAccessibilitySize {
+          Text(record.cachedDiagnostic)
+            .font(.subheadline)
+            .foregroundStyle(statusColor)
+        }
+      }
+
+      if !dynamicTypeSize.isAccessibilitySize {
+        HStack(spacing: 8) {
+          HStack(spacing: 5) {
+            Image(systemName: "arrow.triangle.2.circlepath")
+              .font(.caption2.weight(.semibold))
+              .accessibilityHidden(true)
+            Text(
+              String(
+                format: L10n.string("cycle_count_format", table: "Analytics"), record.cycleCount)
+            )
+          }
+          .font(.caption.weight(.medium))
+          .monospacedDigit()
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 10)
+          .padding(.vertical, 5)
+          .background(Color(uiColor: .tertiarySystemGroupedBackground), in: Capsule())
+
+          HStack(spacing: 5) {
+            Image(systemName: "battery.100")
+              .font(.caption2.weight(.semibold))
+              .accessibilityHidden(true)
+            Text("\(record.nominalCapacity) mAh")
+          }
+          .font(.caption.weight(.medium))
+          .monospacedDigit()
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 10)
+          .padding(.vertical, 5)
+          .background(Color(uiColor: .tertiarySystemGroupedBackground), in: Capsule())
+        }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)

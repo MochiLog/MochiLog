@@ -21,10 +21,14 @@ final class LocalDiagnosticsManager: ObservableObject {
   private var backgroundTask = UIBackgroundTaskIdentifier.invalid
   private var continuedProcessing: AnyObject?
   private var activeCollectionTaskID: String?
+  private var lastPublishedTaskSubtitle: String?
   @available(iOS 26, *)
   private var continuedTask: BGContinuedProcessingTask? {
     get { continuedProcessing as? BGContinuedProcessingTask }
-    set { continuedProcessing = newValue }
+    set {
+      continuedProcessing = newValue
+      lastPublishedTaskSubtitle = nil
+    }
   }
   @available(iOS 26, *)
   private static func registerCollectionTask(identifier: String) -> Bool {
@@ -147,8 +151,11 @@ final class LocalDiagnosticsManager: ObservableObject {
     if #available(iOS 26, *), let task = continuedTask {
       task.progress.completedUnitCount = max(
         task.progress.completedUnitCount, Int64((value.fraction ?? 0) * 990))
-      task.updateTitle(
-        text("local_collecting"), subtitle: text("local_progress_" + value.phase.rawValue))
+      let subtitle = text("local_progress_" + value.phase.rawValue)
+      if lastPublishedTaskSubtitle != subtitle {
+        lastPublishedTaskSubtitle = subtitle
+        task.updateTitle(text("local_collecting"), subtitle: subtitle)
+      }
     }
   }
   @Published private(set) var reading: LiveBatteryReading?
@@ -602,7 +609,8 @@ final class LocalDiagnosticsManager: ObservableObject {
         try LocalDiagnosticsTransport.battery(credential, address: address)
       }.value
       guard generation == epoch, !Task.isCancelled else { return }
-      reading = value; state = "current"
+      if reading != value { reading = value }
+      if state != "current" { state = "current" }
       if manual {
         MacTransferManager.appendDebugEvent(
           "Local diagnostics: current battery received directly; coreFields=\(value.values.count); no history record saved"
@@ -610,7 +618,8 @@ final class LocalDiagnosticsManager: ObservableObject {
       }
     } catch {
       if generation == epoch {
-        state = reading == nil ? "unavailable" : "stale"
+        let nextState = reading == nil ? "unavailable" : "stale"
+        if state != nextState { state = nextState }
         if manual {
           MacTransferManager.appendDebugEvent(
             "Local diagnostics: current battery request failed; error=\(error)")
@@ -777,7 +786,7 @@ final class LocalDiagnosticsManager: ObservableObject {
     }
     return succeeded
   }
-  private static func validCheckpoint(_ url: URL) -> Bool {
+  private static func readValidCheckpointBytes(_ url: URL) -> Data? {
     guard
       let metadata = try? url.resourceValues(forKeys: [
         .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey,
@@ -786,9 +795,14 @@ final class LocalDiagnosticsManager: ObservableObject {
       let size = metadata.fileSize, size > 0, size <= 64 * 1024 * 1024,
       let bytes = try? Data(contentsOf: url, options: .mappedIfSafe),
       MacTransferManager.looksLikeBatteryLog(bytes)
-    else { return false }
-    return true
+    else { return nil }
+    return bytes
   }
+
+  private static func validCheckpoint(_ url: URL) -> Bool {
+    readValidCheckpointBytes(url) != nil
+  }
+
   private func stagedBases(_ root: URL) -> Set<String> {
     let canonicalRoot = root.resolvingSymlinksInPath().standardizedFileURL
     let files =
@@ -802,6 +816,7 @@ final class LocalDiagnosticsManager: ObservableObject {
         return LocalLogCheckpoint.base(for: url, root: root)
       })
   }
+
   private func importStagedFiles(_ root: URL, parentID: UUID) -> Int {
     let canonicalRoot = root.resolvingSymlinksInPath().standardizedFileURL
     let files =
@@ -811,15 +826,14 @@ final class LocalDiagnosticsManager: ObservableObject {
       .allObjects.compactMap { $0 as? URL } ?? []
     var batch: [(url: URL, physicalDeviceID: UUID?)] = []
     for url in files.sorted(by: { $0.path < $1.path }) {
-      guard Self.validCheckpoint(url) else { continue }
       guard let base = LocalLogCheckpoint.base(for: url, root: root),
         let origin = CloudSharedLogToken.measurementOrigin(base: base, origin: parentID),
-        let bytes = try? Data(contentsOf: url, options: .mappedIfSafe),
-        MacTransferManager.looksLikeBatteryLog(bytes)
+        let bytes = Self.readValidCheckpointBytes(url)
       else { continue }
-      let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+      let digest = RawBatteryField.hexString(SHA256.hash(data: bytes))
+      // "inbox" は判定で無視されるため、includeInbox: false で O(N²) の全ファイル走査を回避する
       if let previous = MacTransferManager.shared.receivedLocalDigestState(
-        digest, parentID: parentID, recordOrigin: origin), previous != "inbox"
+        digest, parentID: parentID, recordOrigin: origin, includeInbox: false)
       {
         markImported(base, parentID: parentID); try? FileManager.default.removeItem(at: url)
         MacTransferManager.appendDebugEvent(

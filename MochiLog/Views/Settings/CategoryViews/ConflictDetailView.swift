@@ -187,10 +187,7 @@ struct ConflictDetailView: View {
 
   private func format(date: Date?) -> String {
     guard let date = date else { return "-" }
-    let formatter = DateFormatter()
-    formatter.dateStyle = .short
-    formatter.timeStyle = .short
-    return formatter.string(from: date)
+    return date.formatted(date: .numeric, time: .shortened)
   }
 
   private func format(int: Int?) -> String {

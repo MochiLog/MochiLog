@@ -30,12 +30,13 @@ final class ErrorLogStore {
   func listLogs() -> [ErrorLogEntry] {
     guard
       let files = try? fileManager.contentsOfDirectory(
-        at: folderURL, includingPropertiesForKeys: [.creationDateKey], options: [.skipsHiddenFiles])
+        at: folderURL, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
     else { return [] }
+    let decoder = JSONDecoder()
     var results: [ErrorLogEntry] = []
     for url in files where url.pathExtension == "json" {
       if let data = try? Data(contentsOf: url),
-        let decoded = try? JSONDecoder().decode(ErrorLogEntry.self, from: data)
+        let decoded = try? decoder.decode(ErrorLogEntry.self, from: data)
       {
         results.append(decoded)
       }

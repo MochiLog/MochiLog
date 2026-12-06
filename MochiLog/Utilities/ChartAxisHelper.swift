@@ -48,11 +48,24 @@ struct ChartAxisHelper {
     startDay: Date,
     endDay: Date
   ) -> [BatteryRecord] {
-    let sorted = records.sorted { $0.logDate < $1.logDate }
+    guard !records.isEmpty else { return [] }
+    // 入力が既に昇順済みならソートを省略する
+    var isSorted = true
+    if records.count > 1 {
+      for i in 1..<records.count {
+        if records[i - 1].logDate > records[i].logDate {
+          isSorted = false
+          break
+        }
+      }
+    }
+    let sorted = isSorted ? records : records.sorted { $0.logDate < $1.logDate }
     let intervalDays = pointIntervalDays(startDay: startDay, endDay: endDay)
     guard intervalDays > 1 else { return sorted }
+
     let calendar = Calendar.current
     var result: [BatteryRecord] = []
+    var seen = Set<UUID>()
     for deviceRecords in Dictionary(grouping: sorted, by: \.deviceName).values {
       let buckets = Dictionary(grouping: deviceRecords) { record in
         (calendar.dateComponents(
@@ -61,19 +74,71 @@ struct ChartAxisHelper {
         ).day ?? 0) / intervalDays
       }
       for bucket in buckets.values {
-        // Keep endpoints and extrema: choosing only the first record hid drops and recoveries.
-        var selected = [bucket.first!, bucket.last!]
-        for key in [\BatteryRecord.healthPercent, \BatteryRecord.nominalHealthPercent] {
-          selected.append(bucket.min { $0[keyPath: key] < $1[keyPath: key] }!)
-          selected.append(bucket.max { $0[keyPath: key] < $1[keyPath: key] }!)
+        guard let first = bucket.first else { continue }
+        // 端点と各指標の極値を1パスで抽出し、6重走査を回避する
+        var minHealthRecord = first
+        var maxHealthRecord = first
+        var minHealth = first.healthPercent
+        var maxHealth = first.healthPercent
+
+        var minNominalRecord = first
+        var maxNominalRecord = first
+        var minNominal = first.nominalHealthPercent
+        var maxNominal = first.nominalHealthPercent
+
+        var minCycleRecord = first
+        var maxCycleRecord = first
+        var minCycle = first.cycleCount
+        var maxCycle = first.cycleCount
+
+        for record in bucket.dropFirst() {
+          let health = record.healthPercent
+          if health < minHealth {
+            minHealth = health
+            minHealthRecord = record
+          }
+          if health > maxHealth {
+            maxHealth = health
+            maxHealthRecord = record
+          }
+
+          let nominal = record.nominalHealthPercent
+          if nominal < minNominal {
+            minNominal = nominal
+            minNominalRecord = record
+          }
+          if nominal > maxNominal {
+            maxNominal = nominal
+            maxNominalRecord = record
+          }
+
+          let cycle = record.cycleCount
+          if cycle < minCycle {
+            minCycle = cycle
+            minCycleRecord = record
+          }
+          if cycle > maxCycle {
+            maxCycle = cycle
+            maxCycleRecord = record
+          }
         }
-        selected.append(bucket.min { $0.cycleCount < $1.cycleCount }!)
-        selected.append(bucket.max { $0.cycleCount < $1.cycleCount }!)
-        result.append(contentsOf: selected)
+
+        let candidates = [
+          first,
+          bucket.last!,
+          minHealthRecord,
+          maxHealthRecord,
+          minNominalRecord,
+          maxNominalRecord,
+          minCycleRecord,
+          maxCycleRecord,
+        ]
+        for candidate in candidates where seen.insert(candidate.id).inserted {
+          result.append(candidate)
+        }
       }
     }
-    var seen = Set<UUID>()
-    return result.filter { seen.insert($0.id).inserted }.sorted { $0.logDate < $1.logDate }
+    return result.sorted { $0.logDate < $1.logDate }
   }
 
   /// 期間に応じてデータポイントのインデックスを間引く

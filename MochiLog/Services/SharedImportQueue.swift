@@ -17,13 +17,30 @@ final class SharedImportQueue: ObservableObject {
   private(set) var shouldOpenDetail = false
   private let now: () -> Date
 
+  /// サンドボックス内で不変な Inbox / MacTransferInbox の解決済みパスプレフィックス
+  private static let cachedInboxPrefixes: (inbox: String, macInbox: String)? = {
+    guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+    else { return nil }
+    let resolvedDocs = documents.standardizedFileURL.resolvingSymlinksInPath()
+    return (
+      inbox: resolvedDocs.appendingPathComponent("Inbox", isDirectory: true).path + "/",
+      macInbox: resolvedDocs.appendingPathComponent("MacTransferInbox", isDirectory: true).path + "/"
+    )
+  }()
+
   init(now: @escaping () -> Date = Date.init) { self.now = now }
+
+  private func pruneRecentlyCompleted() {
+    guard !recentlyCompleted.isEmpty else { return }
+    let current = now()
+    recentlyCompleted = recentlyCompleted.filter { current.timeIntervalSince($0.value) < 2 }
+  }
 
   func enqueue(
     _ url: URL, accessRoots: [URL] = [], presentsResults: Bool = true, opensDetail: Bool = false,
     physicalDeviceID: UUID? = nil
   ) {
-    recentlyCompleted = recentlyCompleted.filter { now().timeIntervalSince($0.value) < 2 }
+    pruneRecentlyCompleted()
     guard recentlyCompleted[url] == nil else { return }
     guard url.isFileURL, known.insert(url).inserted else { return }
     scopes[url] = ([url] + accessRoots).filter { $0.startAccessingSecurityScopedResource() }
@@ -31,14 +48,16 @@ final class SharedImportQueue: ObservableObject {
     shouldPresentResults = shouldPresentResults || presentsResults
     shouldOpenDetail = shouldOpenDetail || opensDetail
     pending.append(url)
-    AppSettings.shared.selectedTabIndex = 0
+    if AppSettings.shared.selectedTabIndex != 0 {
+      AppSettings.shared.selectedTabIndex = 0
+    }
     revision += 1
   }
 
   /// Publish a completed Mac transfer as one import batch and one result sheet.
   func enqueueBatch(_ items: [(url: URL, physicalDeviceID: UUID?)]) {
     guard !items.isEmpty else { return }
-    recentlyCompleted = recentlyCompleted.filter { now().timeIntervalSince($0.value) < 2 }
+    pruneRecentlyCompleted()
     var added = false
     for item in items {
       guard item.url.isFileURL, recentlyCompleted[item.url] == nil,
@@ -51,7 +70,9 @@ final class SharedImportQueue: ObservableObject {
     }
     guard added else { return }
     shouldPresentResults = true
-    AppSettings.shared.selectedTabIndex = 0
+    if AppSettings.shared.selectedTabIndex != 0 {
+      AppSettings.shared.selectedTabIndex = 0
+    }
     revision += 1
   }
 
@@ -79,23 +100,11 @@ final class SharedImportQueue: ObservableObject {
     if let root = SharedLogInbox.root {
       try? SharedLogInbox.acknowledge(url, saved: saved, at: root)
     }
-    if saved,
-      let inbox = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)
-        .first?.appendingPathComponent("Inbox", isDirectory: true)
-    {
+    if saved, let prefixes = Self.cachedInboxPrefixes {
       let path = url.standardizedFileURL.resolvingSymlinksInPath().path
-      if path.hasPrefix(inbox.standardizedFileURL.resolvingSymlinksInPath().path + "/") {
+      if path.hasPrefix(prefixes.inbox) || path.hasPrefix(prefixes.macInbox) {
         try? FileManager.default.removeItem(at: url)
       }
-    }
-    if saved,
-      let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-    {
-      let macInbox =
-        documents.appendingPathComponent("MacTransferInbox", isDirectory: true)
-        .standardizedFileURL.resolvingSymlinksInPath().path + "/"
-      let path = url.standardizedFileURL.resolvingSymlinksInPath().path
-      if path.hasPrefix(macInbox) { try? FileManager.default.removeItem(at: url) }
     }
     for scope in scopes.removeValue(forKey: url) ?? [] {
       scope.stopAccessingSecurityScopedResource()

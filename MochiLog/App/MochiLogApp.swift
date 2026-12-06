@@ -250,6 +250,12 @@ struct MochiLogRootView: View {
   @State private var isReloading = false
 
   init() {
+    // @StateObject の @autoclosure 内で DataStore 生成と ICloudSyncManager 登録を完結させ、
+    // View 再初期化時の重複スタック構築と登録上書きを防ぐ
+    _dataStore = StateObject(wrappedValue: Self.makeInitialStore())
+  }
+
+  private static func makeInitialStore() -> DataStore {
     let store: DataStore
     #if DEBUG
       if ProcessInfo.processInfo.environment["MOCHI_DUPLICATE_REVIEW_TEST"] == "1",
@@ -279,9 +285,9 @@ struct MochiLogRootView: View {
     #else
       store = DataStore.create(iCloudEnabled: AppSettings.shared.iCloudSyncEnabled)
     #endif
-    _dataStore = StateObject(wrappedValue: store)
     // CloudKitのインポートイベント完了時に自動refreshできるよう登録
     ICloudSyncManager.shared.register(dataStore: store)
+    return store
   }
 
   var body: some View {

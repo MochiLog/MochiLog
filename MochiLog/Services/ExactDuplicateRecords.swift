@@ -70,6 +70,7 @@ enum ExactDuplicateRecords {
   static func groups(in records: [BatteryRecord]) -> [ExactDuplicateGroup] {
     var grouped: [ExactRecordPayload: [BatteryRecord]] = [:]
     var idCounts: [UUID: Int] = [:]
+    idCounts.reserveCapacity(records.count)
     for record in records {
       grouped[ExactRecordPayload(record), default: []].append(record)
       idCounts[record.id, default: 0] += 1
@@ -79,7 +80,7 @@ enum ExactDuplicateRecords {
       guard copies.count > 1, copies.allSatisfy({ idCounts[$0.id] == 1 }) else { return nil }
       return ExactDuplicateGroup(
         id: payload,
-        records: copies.sorted { $0.id.uuidString < $1.id.uuidString }
+        records: copies.sorted { SelectedRecordDeletion.isUUIDAscending($0.id, $1.id) }
       )
     }.sorted {
       if $0.id.logDate != $1.id.logDate { return $0.id.logDate > $1.id.logDate }
@@ -98,7 +99,7 @@ enum ExactDuplicateRecords {
     let candidates = groups(in: store.recordsDescending).filter { selected.contains($0.id) }
     let extra = candidates.flatMap { Array($0.records.dropFirst()) }
     guard !extra.isEmpty else { return 0 }
-    for record in extra { store.delete(record) }
+    store.deleteBatch(extra)
     try store.saveChanges()
     return extra.count
   }

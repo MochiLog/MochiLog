@@ -1,7 +1,5 @@
-4.1.2
+4.2.0
 
-Updated the libraries used to compress diagnostic attachments and read device data. Please also check that you can import multiple logs from the share sheet.
+Refreshed the UI across Home, Records, Analytics, and Settings with cleaner card hierarchy, spacing, and typography. Also optimized log parsing, storage, chart rendering, and PC transfer internals to improve responsiveness and memory efficiency.
 
-Fixed an issue where Apple Watch could continue to show older records even after the sync time advanced.
-
-Import a battery log on your iPhone and check that the latest record and values appear on Apple Watch. After reconnecting or syncing again, check that the display does not revert to older records.
+Please check the updated visuals, chart switching, record browsing and search, and Mac / Windows transfer (log delivery and Live Battery) to verify everything works smoothly.

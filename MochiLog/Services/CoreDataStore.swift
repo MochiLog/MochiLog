@@ -208,8 +208,35 @@ final class CoreDataStore: DataStore {
   override func delete(_ record: BatteryRecord) {
     let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
     request.predicate = NSPredicate(format: "recordID == %@", record.id as CVarArg)
+    request.fetchLimit = 1
     if let results = try? viewContext.fetch(request), let cdRecord = results.first {
       viewContext.delete(cdRecord)
+    }
+  }
+
+  override func deleteBatch(_ records: [BatteryRecord]) {
+    guard records.count > 1 else {
+      if let first = records.first { delete(first) }
+      return
+    }
+    var remainingByID: [UUID: Int] = [:]
+    for record in records {
+      remainingByID[record.id, default: 0] += 1
+    }
+    let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
+    request.predicate = NSPredicate(format: "recordID IN %@", Array(remainingByID.keys))
+    guard let results = try? viewContext.fetch(request) else { return }
+    for cdRecord in results {
+      let id = cdRecord.recordID
+      guard let remaining = remainingByID[id], remaining > 0 else {
+        continue
+      }
+      viewContext.delete(cdRecord)
+      if remaining == 1 {
+        remainingByID.removeValue(forKey: id)
+      } else {
+        remainingByID[id] = remaining - 1
+      }
     }
   }
 
@@ -283,10 +310,11 @@ final class CoreDataStore: DataStore {
   override func applyDeviceProfile(
     _ profile: DeviceProfile, names: Set<String>, identifiers: Set<String>
   ) throws -> Int {
-    let all = try viewContext.fetch(NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord"))
-    let matches = all.filter {
-      names.contains($0.deviceName) || identifiers.contains($0.deviceModelCode ?? "")
-    }
+    let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
+    request.predicate = NSPredicate(
+      format: "deviceName IN %@ OR deviceModelCode IN %@", names, identifiers)
+    let matches = try viewContext.fetch(request)
+    guard !matches.isEmpty else { return 0 }
     for record in matches {
       record.deviceName = profile.name
       record.designCapacity = Int64(profile.capacity)

@@ -1,10 +1,10 @@
 import Charts
+import Combine
 import SwiftUI
 
 struct CycleTrendView: View {
   let allRecords: [BatteryRecord]  // フィルタ前の全レコード（期間計算用）
   let unit: AppSettings.ChartUnit
-  @State private var animateChart: Bool = false
   @State private var isChartReady: Bool = false  // 遅延レンダリング用
   var initialRange: RangePreset = .oneMonth  // 初期レンジ（サンプルモード用）
   var allDeviceNames: [String]?  // 全デバイス名（色固定用、nilの場合はallRecordsから計算）
@@ -19,11 +19,17 @@ struct CycleTrendView: View {
   // iPhone用：windowEndの実値（SwiftUIのdiff検知用、Binding経由だと再描画がトリガーされない）
   var sharedWindowEndValue: Date?
 
+  // iPhone連動時：親が計算済みのチャートデータと期間を流用し、再計算を完全に省く
+  var sharedVisibleRecords: [BatteryRecord]? = nil
+  var sharedStartDay: Date? = nil
+  var sharedEndDay: Date? = nil
+
   // iPad用：独自の期間設定
   @State private var localSelectedRange: RangePreset = .oneMonth
   @State private var localWindowEnd: Date = Date()
   @State private var hasInitialized: Bool = false
   @State private var isUserInteracted: Bool = false
+  @State private var accentColor = AppSettings.shared.accentColor
 
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -41,69 +47,23 @@ struct CycleTrendView: View {
     sharedWindowEndValue ?? sharedWindowEnd?.wrappedValue ?? localWindowEnd
   }
 
-  // 現在のウィンドウに含まれるレコードを計算
-  private var visibleRecords: [BatteryRecord] {
-    let startDate = startDay
-    return ChartWindowNavigator.visibleRecordsWithContext(
-      in: allRecords,
-      start: startDate,
-      end: effectiveEndDate
-    )
-  }
-
-  private var chartWindow: (startDay: Date, endDay: Date, unit: AppSettings.ChartUnit) {
-    ChartWindowNavigator.computeChartWindow(
-      recordDates: allRecords.map(\.logDate),
-      windowEnd: windowEnd, range: selectedRange)
-  }
-
-  private var startDay: Date { chartWindow.startDay }
-  private var endDay: Date { chartWindow.endDay }
-
   /// 全レコードのデバイス名（ソート済み）— 色の安定割り当て用
   private var sortedAllDeviceNames: [String] {
     allDeviceNames ?? Array(Set(allRecords.map { $0.deviceName })).sorted()
   }
 
-  // ウィンドウ計算ヘルパー
-  private func windowStart(for endDate: Date, range: RangePreset) -> Date {
-    ChartWindowNavigator.windowStart(for: endDate, range: range, allRecords: allRecords)
-  }
-
-  private var canMoveNext: Bool {
-    selectedRange != .auto
-      && (sharedCanMoveNext
-        ?? ChartWindowNavigator.canMoveNext(
-          currentEnd: effectiveLocalWindowEnd, range: effectiveLocalRange, records: allRecords))
-  }
-
-  private var canMovePrevious: Bool {
-    selectedRange != .auto
-      && (sharedCanMovePrevious
-        ?? ChartWindowNavigator.canMovePrevious(
-          currentEnd: effectiveLocalWindowEnd, range: effectiveLocalRange, records: allRecords))
-  }
-
-  private var effectiveLocalRange: RangePreset {
-    ChartWindowNavigator.effectiveRange(for: allRecords.map(\.logDate), range: selectedRange)
-  }
-
-  private var effectiveLocalWindowEnd: Date {
-    ChartWindowNavigator.effectiveEndDate(
-      for: allRecords.map(\.logDate),
-      windowEnd: windowEnd, range: selectedRange)
-  }
-
-  private var effectiveEndDate: Date { effectiveLocalWindowEnd }
-
   private func shiftWindow(backward: Bool) {
     if let sharedShift = sharedShiftWindow {
       sharedShift(backward)
     } else {
+      let dates = allRecords.map(\.logDate)
+      let effectiveRange = ChartWindowNavigator.effectiveRange(for: dates, range: selectedRange)
+      let effectiveEnd = ChartWindowNavigator.effectiveEndDate(
+        for: dates, windowEnd: windowEnd, range: selectedRange)
       let newEnd = ChartWindowNavigator.shiftWindow(
-        currentEnd: effectiveLocalWindowEnd,
+        currentEnd: effectiveEnd,
         backward: backward,
-        range: effectiveLocalRange,
+        range: effectiveRange,
         records: allRecords
       )
       if let sharedWindowEnd {
@@ -115,15 +75,65 @@ struct CycleTrendView: View {
   }
 
   var body: some View {
-    let _ = print(
-      "[Performance] CycleTrendView.body構築開始 - allRecords: \(allRecords.count)件, visible: \(visibleRecords.count)件"
-    )
+    let range = selectedRange
+    let end = windowEnd
+    let resolvedStartDay: Date
+    let resolvedEndDay: Date
+    let resolvedVisibleRecords: [BatteryRecord]
+    let resolvedCanMoveNext: Bool
+    let resolvedCanMovePrevious: Bool
 
-    return VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .firstTextBaseline) {
+    if let precomputedVisible = sharedVisibleRecords,
+      let precomputedStart = sharedStartDay,
+      let precomputedEnd = sharedEndDay
+    {
+      resolvedStartDay = precomputedStart
+      resolvedEndDay = precomputedEnd
+      resolvedVisibleRecords = precomputedVisible
+      resolvedCanMoveNext = range != .auto && (sharedCanMoveNext ?? false)
+      resolvedCanMovePrevious = range != .auto && (sharedCanMovePrevious ?? false)
+    } else {
+      let recordDates = allRecords.map(\.logDate)
+      let window = ChartWindowNavigator.computeChartWindow(
+        recordDates: recordDates, windowEnd: end, range: range)
+      resolvedStartDay = window.startDay
+      resolvedEndDay = window.endDay
+      resolvedVisibleRecords = ChartWindowNavigator.visibleRecordsWithContext(
+        in: allRecords,
+        start: window.startDay,
+        end: window.endDay
+      )
+      if range == .auto {
+        resolvedCanMoveNext = false
+        resolvedCanMovePrevious = false
+      } else {
+        resolvedCanMoveNext =
+          sharedCanMoveNext
+          ?? ChartWindowNavigator.canMoveNext(
+            currentEnd: end, range: range, records: allRecords)
+        resolvedCanMovePrevious =
+          sharedCanMovePrevious
+          ?? ChartWindowNavigator.canMovePrevious(
+            currentEnd: end, range: range, records: allRecords)
+      }
+    }
+
+    #if DEBUG
+      let _ = print(
+        "[Performance] CycleTrendView.body構築開始 - allRecords: \(allRecords.count)件, visible: \(resolvedVisibleRecords.count)件"
+      )
+    #endif
+
+    return VStack(alignment: .leading, spacing: 14) {
+      HStack(alignment: .center, spacing: 10) {
+        MochiIconBadge(
+          systemName: "arrow.triangle.2.circlepath",
+          tint: accentColor.color,
+          size: 30,
+          iconFont: .caption.weight(.semibold)
+        )
         Text(L10n.string("cycle_trend", table: "Analytics"))
           .font(.headline)
-
       }
 
       if allRecords.isEmpty {
@@ -153,43 +163,33 @@ struct CycleTrendView: View {
                 }
               }
             ),
-            canMoveNext: canMoveNext,
-            canMovePrevious: canMovePrevious,
+            canMoveNext: resolvedCanMoveNext,
+            canMovePrevious: resolvedCanMovePrevious,
             shiftWindow: { backward in
               isUserInteracted = true
               shiftWindow(backward: backward)
             },
-            startDay: startDay,
-            endDay: endDay,
+            startDay: resolvedStartDay,
+            endDay: resolvedEndDay,
             identifierPrefix: "chart.cycle"
           )
         }
 
         if isChartReady {
           let chartRecords = ChartAxisHelper.downsampledRecords(
-            visibleRecords, startDay: startDay, endDay: endDay)
-          // 表示されているデバイス名とその色のマッピングを計算
-          let visibleDeviceNames = Array(Set(chartRecords.map { $0.deviceName })).sorted()
-          let visibleDeviceColors = visibleDeviceNames.map { deviceName -> Color in
-            if let index = sortedAllDeviceNames.firstIndex(of: deviceName) {
-              return ChartAxisHelper.deviceColorPalette[
-                index % ChartAxisHelper.deviceColorPalette.count]
-            }
-            // フォールバック: sortedAllDeviceNamesにない場合はデバイス名のハッシュから色を選択
-            print(
-              "[Warning] Device '\(deviceName)' not found in sortedAllDeviceNames, using fallback color"
-            )
-            let fallbackIndex = Int(
-              UInt(bitPattern: deviceName.hashValue)
-                % UInt(ChartAxisHelper.deviceColorPalette.count))
-            return ChartAxisHelper.deviceColorPalette[fallbackIndex]
-          }
+            resolvedVisibleRecords, startDay: resolvedStartDay, endDay: resolvedEndDay)
+          let series = resolveVisibleSeries(for: chartRecords, allNames: sortedAllDeviceNames)
+          let maxCycle = resolvedVisibleRecords.reduce(0) { max($0, $1.cycleCount) }
 
           cycleChartView(
-            chartRecords: chartRecords, visibleDeviceNames: visibleDeviceNames,
-            visibleDeviceColors: visibleDeviceColors
+            chartRecords: chartRecords,
+            visibleDeviceNames: series.names,
+            visibleDeviceColors: series.colors,
+            startDay: resolvedStartDay,
+            endDay: resolvedEndDay,
+            maxCycle: maxCycle
           )
-          AccessibleChartLegend(names: visibleDeviceNames, colors: visibleDeviceColors)
+          AccessibleChartLegend(names: series.names, colors: series.colors)
         } else {
           Color.clear
             .frame(height: chartHeight)
@@ -197,8 +197,11 @@ struct CycleTrendView: View {
       }
     }
     .frame(maxWidth: .infinity, alignment: .topLeading)
-    .padding()
+    .padding(20)
     .mochiCard()
+    .onReceive(AppSettings.shared.$accentColor.removeDuplicates()) { newValue in
+      if accentColor != newValue { accentColor = newValue }
+    }
     .onAppear {
       // 初期レンジを設定（一度だけ、親から渡されていない場合のみ）
       if !hasInitialized && sharedSelectedRange == nil {
@@ -218,9 +221,11 @@ struct CycleTrendView: View {
           isChartReady = true
         }
       }
-      animateChart = true
     }
-    .onChange(of: ChartWindowNavigator.recordSignature(allRecords, selectedDevice: nil)) { _ in
+    .onChange(
+      of: sharedShiftWindow == nil
+        ? ChartWindowNavigator.recordSignature(allRecords, selectedDevice: nil) : 0
+    ) { _ in
       guard sharedShiftWindow == nil else { return }
       let newEnd = ChartWindowNavigator.adjustedWindowEndForRangeChange(
         range: selectedRange, currentEnd: windowEnd, records: allRecords)
@@ -228,27 +233,6 @@ struct CycleTrendView: View {
         sharedWindowEnd.wrappedValue = newEnd
       } else {
         localWindowEnd = newEnd
-      }
-    }
-    .onChange(of: selectedRange) { _ in
-      // レンジ変更時のみアニメーション実行
-      animateChart = false
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-        withAnimation(.easeOut(duration: 0.4)) {
-          animateChart = true
-        }
-      }
-    }
-    .onChange(of: windowEnd) { _ in
-      // iPhone での連動：親の windowEnd が変わったらアニメーション実行
-      // （戻る・進むボタンで期間移動した時）
-      if sharedWindowEnd != nil {
-        animateChart = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
-          withAnimation(.easeOut(duration: 0.4)) {
-            animateChart = true
-          }
-        }
       }
     }
     .onChange(of: initialRange) { _ in
@@ -262,30 +246,87 @@ struct CycleTrendView: View {
     }
   }
 
+  /// 表示対象デバイス名とその固定配色を O(D) で計算する
+  private func resolveVisibleSeries(
+    for chartRecords: [BatteryRecord], allNames: [String]
+  ) -> (names: [String], colors: [Color]) {
+    var deviceNameIndex: [String: Int] = [:]
+    deviceNameIndex.reserveCapacity(allNames.count)
+    for (index, name) in allNames.enumerated() where deviceNameIndex[name] == nil {
+      deviceNameIndex[name] = index
+    }
+    var visibleNameSet = Set<String>()
+    for record in chartRecords { visibleNameSet.insert(record.deviceName) }
+    let visibleDeviceNames = visibleNameSet.sorted()
+    let palette = ChartAxisHelper.deviceColorPalette
+    let visibleDeviceColors = visibleDeviceNames.map { deviceName -> Color in
+      if let index = deviceNameIndex[deviceName] {
+        return palette[index % palette.count]
+      }
+      // フォールバック: sortedAllDeviceNamesにない場合はデバイス名のハッシュから色を選択
+      #if DEBUG
+        print(
+          "[Warning] Device '\(deviceName)' not found in sortedAllDeviceNames, using fallback color"
+        )
+      #endif
+      let fallbackIndex = Int(UInt(bitPattern: deviceName.hashValue) % UInt(palette.count))
+      return palette[fallbackIndex]
+    }
+    return (visibleDeviceNames, visibleDeviceColors)
+  }
+
   // MARK: - チャートビュー（bodyから分離してコンパイラの型チェック負荷を軽減）
   @ViewBuilder
   private func cycleChartView(
-    chartRecords: [BatteryRecord], visibleDeviceNames: [String], visibleDeviceColors: [Color]
+    chartRecords: [BatteryRecord],
+    visibleDeviceNames: [String],
+    visibleDeviceColors: [Color],
+    startDay: Date,
+    endDay: Date,
+    maxCycle: Int
   ) -> some View {
+    let dateLabel = L10n.string("date", table: "Common")
+    let cycleCountLabel = L10n.string("cycle_count", table: "Analytics")
+    let deviceNameLabel = L10n.string("device_name", table: "Common")
+    let singleDeviceColor =
+      (visibleDeviceNames.count == 1 && chartRecords.count >= 2)
+      ? visibleDeviceColors.first : nil
+
     Chart {
+      if let areaColor = singleDeviceColor {
+        ForEach(chartRecords) { record in
+          AreaMark(
+            x: .value(dateLabel, record.logDate),
+            yStart: .value(cycleCountLabel, 0),
+            yEnd: .value(cycleCountLabel, record.cycleCount)
+          )
+          .interpolationMethod(.linear)
+          .foregroundStyle(
+            LinearGradient(
+              colors: [areaColor.opacity(0.16), areaColor.opacity(0.0)],
+              startPoint: .top,
+              endPoint: .bottom
+            )
+          )
+        }
+      }
+
       ForEach(chartRecords) { record in
         LineMark(
-          x: .value(
-            L10n.string("date", table: "Common"),
-            record.logDate),
-          y: .value(L10n.string("cycle_count", table: "Analytics"), record.cycleCount)
+          x: .value(dateLabel, record.logDate),
+          y: .value(cycleCountLabel, record.cycleCount)
         )
         .foregroundStyle(
-          by: .value(L10n.string("device_name", table: "Common"), record.deviceName)
+          by: .value(deviceNameLabel, record.deviceName)
         )
         .interpolationMethod(.linear)
-        .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
       }
 
       if !chartRecords.isEmpty {
         let deviceGroups = Dictionary(grouping: chartRecords) { $0.deviceName }
 
-        ForEach(Array(deviceGroups.keys.sorted()), id: \.self) { deviceName in
+        ForEach(visibleDeviceNames, id: \.self) { deviceName in
           let deviceRecords = deviceGroups[deviceName] ?? []
           let thinningFactor = max(1, deviceRecords.count / 10)
 
@@ -294,19 +335,14 @@ struct CycleTrendView: View {
             id: \.element.id
           ) { _, pointRecord in
             PointMark(
-              x: .value(
-                L10n.string("date", table: "Common"),
-                pointRecord.logDate),
-              y: .value(
-                L10n.string("cycle_count", table: "Analytics"),
-                pointRecord.cycleCount)
+              x: .value(dateLabel, pointRecord.logDate),
+              y: .value(cycleCountLabel, pointRecord.cycleCount)
             )
             .foregroundStyle(
-              by: .value(
-                L10n.string("device_name", table: "Common"), pointRecord.deviceName)
+              by: .value(deviceNameLabel, pointRecord.deviceName)
             )
             .symbol(.circle)
-            .symbolSize(40)
+            .symbolSize(34)
           }
         }
       }
@@ -340,8 +376,15 @@ struct CycleTrendView: View {
       }
     }
     .chartYScale(
-      domain: 0...max(10, Double(visibleRecords.map { $0.cycleCount }.max() ?? 0) * 1.15)
+      domain: 0...max(10, Double(maxCycle) * 1.15)
     )
+    .chartYAxis {
+      AxisMarks(values: .automatic(desiredCount: 5)) { value in
+        AxisGridLine()
+          .foregroundStyle(Color.primary.opacity(0.06))
+        AxisValueLabel()
+      }
+    }
     .chartXScale(
       domain: startDay...(Calendar.current.date(byAdding: .day, value: 1, to: endDay) ?? endDay)
     )
@@ -350,7 +393,6 @@ struct CycleTrendView: View {
         .clipped()
         .padding(.trailing, 24)
     }
-    .chartLegend(.hidden)
     // Keep numeric axes legible without letting them consume the entire plot.
     // The external legend and the surrounding statistics retain the user's text size.
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

@@ -38,8 +38,13 @@ enum SupportLogExport {
       attributes: [.posixPermissions: 0o700])
     var files: [URL] = []
     var items: [Item] = []
+    var seenNames = Set<String>()
     var remaining = maximumBytes
     let selectedDays = Array(days.prefix(3))
+    func appendItem(_ item: Item) {
+      seenNames.insert(item.name)
+      items.append(item)
+    }
     func validName(_ text: String) -> Bool {
       !text.isEmpty && text.count <= 180
         && text.allSatisfy {
@@ -47,13 +52,13 @@ enum SupportLogExport {
         } && !text.hasPrefix(".")
     }
     func reserve(_ name: String, size: Int) -> Bool {
-      guard validName(name), !items.contains(where: { $0.name == name }) else { return false }
+      guard validName(name), !seenNames.contains(name) else { return false }
       guard size > 0 else {
-        items.append(.init(name: name, status: "missing-or-empty", bytes: 0))
+        appendItem(.init(name: name, status: "missing-or-empty", bytes: 0))
         return false
       }
       guard size <= remaining, files.count < maximumFiles else {
-        items.append(.init(name: name, status: "omitted-export-limit", bytes: size))
+        appendItem(.init(name: name, status: "omitted-export-limit", bytes: size))
         return false
       }
       return true
@@ -64,7 +69,7 @@ enum SupportLogExport {
           .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey,
         ])
         guard info.isRegularFile == true, info.isSymbolicLink != true else {
-          items.append(.init(name: name, status: "not-a-regular-file", bytes: 0))
+          appendItem(.init(name: name, status: "not-a-regular-file", bytes: 0))
           return
         }
         let size = info.fileSize ?? 0
@@ -88,10 +93,10 @@ enum SupportLogExport {
         }
         remaining -= copied
         files.append(target)
-        items.append(.init(name: name, status: "included-snapshot", bytes: copied))
+        appendItem(.init(name: name, status: "included-snapshot", bytes: copied))
       } catch {
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
-        items.append(
+        appendItem(
           .init(
             name: name,
             status: FileManager.default.fileExists(atPath: source.path) ? "read-failed" : "missing",
@@ -105,20 +110,21 @@ enum SupportLogExport {
       try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
       remaining -= diagnostic.data.count
       files.append(target)
-      items.append(.init(name: diagnostic.name, status: "included", bytes: diagnostic.data.count))
+      appendItem(.init(name: diagnostic.name, status: "included", bytes: diagnostic.data.count))
     }
     for source in sources.prefix(32) where validName(source.name) {
-      for day in selectedDays
-      where day.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil {
+      for day in selectedDays where DiagnosticLogArchive.isValidDay(day) {
         let folder = source.directory.appendingPathComponent(day, isDirectory: true)
         let folderInfo = try? folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         if folderInfo?.isDirectory == true, folderInfo?.isSymbolicLink != true {
           let children: [URL]
           do {
             children = try FileManager.default.contentsOfDirectory(
-              at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+              at: folder,
+              includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
+              options: [.skipsHiddenFiles])
           } catch {
-            items.append(
+            appendItem(
               .init(
                 name: "\(source.name)-\(day)-feature-files", status: "directory-read-failed",
                 bytes: 0))
@@ -131,7 +137,7 @@ enum SupportLogExport {
               }
           }.sorted { $0.lastPathComponent < $1.lastPathComponent }
           if split.isEmpty {
-            items.append(
+            appendItem(
               .init(
                 name: "\(source.name)-\(day)-feature-files", status: "no-feature-files", bytes: 0))
           }
@@ -139,7 +145,7 @@ enum SupportLogExport {
             addFile(file, name: "\(source.name)-\(day)-\(file.lastPathComponent)")
           }
         } else {
-          items.append(
+          appendItem(
             .init(
               name: "\(source.name)-\(day)-feature-files",
               status: folderInfo?.isSymbolicLink == true
@@ -150,6 +156,9 @@ enum SupportLogExport {
           name: "\(source.name)-debug-\(day).log")
       }
     }
+    let manifestItems: [[String: Any]] = items.map {
+      ["name": $0.name, "status": $0.status, "bytes": $0.bytes]
+    }
     let manifest: [String: Any] = [
       "type": "mochilog-support-export", "schema": 1,
       "generatedAt": ISO8601DateFormatter().string(from: Date()),
@@ -158,7 +167,7 @@ enum SupportLogExport {
       "dayLimitReached": days.count > 3,
       "maximumBytes": maximumBytes, "maximumFiles": maximumFiles,
       "includedBytes": maximumBytes - remaining,
-      "items": try JSONSerialization.jsonObject(with: JSONEncoder().encode(items)),
+      "items": manifestItems,
       "note":
         "Feature files are included when stored locally. Remote peers exchange the complete daily compatibility stream; original feature files may not exist on the receiving device. Missing/limited files are explicitly listed.",
     ]

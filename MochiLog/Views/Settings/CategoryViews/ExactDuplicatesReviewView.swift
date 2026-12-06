@@ -5,21 +5,21 @@ struct ExactDuplicatesReviewView: View {
   @ObservedObject private var settings = AppSettings.shared
   var onClose: (() -> Void)? = nil
 
+  @State private var groups: [ExactDuplicateGroup] = []
   @State private var selected: Set<ExactRecordPayload> = []
   @State private var showingConfirmation = false
   @State private var showingResult = false
   @State private var resultMessage = ""
   @State private var backupURL: URL?
 
-  private var groups: [ExactDuplicateGroup] {
-    ExactDuplicateRecords.groups(in: dataStore.recordsDescending)
-  }
-
   private var selectedExtraCount: Int {
-    groups.filter { selected.contains($0.id) }.reduce(0) { $0 + $1.extraCount }
+    groups.reduce(0) { partial, group in
+      selected.contains(group.id) ? partial + group.extraCount : partial
+    }
   }
 
   var body: some View {
+    let currentSelectedExtra = selectedExtraCount
     List {
       Section {
         Text(L10n.string("exact_duplicates_explanation", table: "ExactDuplicates"))
@@ -105,10 +105,10 @@ struct ExactDuplicatesReviewView: View {
             Label(
               String(
                 format: L10n.string("exact_duplicates_remove_selected", table: "ExactDuplicates"),
-                selectedExtraCount), systemImage: "trash")
+                currentSelectedExtra), systemImage: "trash")
           }
           .accessibilityIdentifier("duplicates.removeSelected")
-          .disabled(selectedExtraCount == 0 || settings.allowDuplicateRecords)
+          .disabled(currentSelectedExtra == 0 || settings.allowDuplicateRecords)
         } footer: {
           Text(L10n.string("exact_duplicates_recheck", table: "ExactDuplicates"))
         }
@@ -146,7 +146,13 @@ struct ExactDuplicatesReviewView: View {
       Text(
         String(
           format: L10n.string("exact_duplicates_confirm_message", table: "ExactDuplicates"),
-          selectedExtraCount))
+          currentSelectedExtra))
+    }
+    .onAppear {
+      groups = ExactDuplicateRecords.groups(in: dataStore.recordsDescending)
+    }
+    .onReceive(dataStore.$recordsDescending) { updated in
+      groups = ExactDuplicateRecords.groups(in: updated)
     }
     .alert(
       L10n.string("exact_duplicates_title", table: "ExactDuplicates"),

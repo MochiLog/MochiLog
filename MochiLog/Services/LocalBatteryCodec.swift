@@ -3,19 +3,34 @@ import CryptoKit
 import CoreFoundation
 
 nonisolated enum LocalBatteryCodec {
+  private static let limits: [String: ClosedRange<Int>] = [
+    "CycleCount": 0...100000, "DesignCapacity": 1...200000,
+    "FullChargeCapacity": 1...200000, "NominalChargeCapacity": 1...200000,
+    "AppleRawMaxCapacity": 1...200000, "CurrentCapacity": 0...100,
+  ]
+
   static func reading(_ registry: [String: Any]) throws -> LiveBatteryReading {
     var fields: [RawBatteryField] = []
-    func visit(_ value: Any, path: [String]) throws {
+    var path: [String] = []
+    var dateFormatter: ISO8601DateFormatter?
+
+    func visit(_ value: Any) throws {
       guard path.count <= 32, fields.count < 10000 else { throw RawBatteryField.Failure.invalid }
       if let dictionary = value as? [String: Any], !dictionary.isEmpty {
         for key in dictionary.keys.sorted() {
           guard key.count <= 512 else { throw RawBatteryField.Failure.invalid }
-          try visit(dictionary[key]!, path: path + [key])
+          path.append(key)
+          defer { path.removeLast() }
+          try visit(dictionary[key]!)
         }
         return
       }
       if let array = value as? [Any], !array.isEmpty {
-        for (index, entry) in array.enumerated() { try visit(entry, path: path + ["[\(index)]"]) }
+        for (index, entry) in array.enumerated() {
+          path.append("[\(index)]")
+          defer { path.removeLast() }
+          try visit(entry)
+        }
         return
       }
       let kind: String
@@ -27,7 +42,11 @@ nonisolated enum LocalBatteryCodec {
         text = boolean ? (number.boolValue ? "true" : "false") : number.stringValue
       case let string as String: kind = "string"; text = string
       case let blob as Data: kind = "data"; text = blob.base64EncodedString()
-      case let date as Date: kind = "date"; text = ISO8601DateFormatter().string(from: date)
+      case let date as Date:
+        kind = "date"
+        let formatter = dateFormatter ?? ISO8601DateFormatter()
+        if dateFormatter == nil { dateFormatter = formatter }
+        text = formatter.string(from: date)
       case is [String: Any]: kind = "dictionary"; text = "{}"
       case is [Any]: kind = "array"; text = "[]"
       default: throw RawBatteryField.Failure.invalid
@@ -35,17 +54,12 @@ nonisolated enum LocalBatteryCodec {
       guard text.count <= 131072 else { throw RawBatteryField.Failure.invalid }
       fields.append(RawBatteryField(path: path, kind: kind, value: text))
     }
-    try visit(registry, path: [])
+    try visit(registry)
     let battery = registry["BatteryData"] as? [String: Any] ?? [:]
-    let limits = [
-      "CycleCount": 0...100000, "DesignCapacity": 1...200000,
-      "FullChargeCapacity": 1...200000, "NominalChargeCapacity": 1...200000,
-      "AppleRawMaxCapacity": 1...200000, "CurrentCapacity": 0...100,
-    ]
     var values: [String: Int] = [:]
     for (key, range) in limits {
       let raw =
-        ["CycleCount", "CurrentCapacity"].contains(key)
+        (key == "CycleCount" || key == "CurrentCapacity")
         ? registry[key] : (battery[key] ?? registry[key])
       if let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
         number.doubleValue.isFinite, number.doubleValue == Double(number.intValue),
@@ -64,11 +78,13 @@ nonisolated enum LocalBatteryCodec {
     let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
     let details = try encoder.encode(fields)
     guard details.count <= 262144 else { throw RawBatteryField.Failure.invalid }
-    let hash: (Data) -> String = {
-      SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined()
-    }
+    let predecoded =
+      (!fields.isEmpty && fields.allSatisfy { !$0.path.isEmpty }) ? fields : []
     return LiveBatteryReading(
-      values: values, charging: charging, revision: hash(coreData), acquiredAt: Date(),
-      detailsJSON: String(decoding: details, as: UTF8.self), detailsRevision: hash(details))
+      values: values, charging: charging, revision: RawBatteryField.hexString(SHA256.hash(data: coreData)),
+      acquiredAt: Date(),
+      detailsJSON: String(decoding: details, as: UTF8.self),
+      detailsRevision: RawBatteryField.hexString(SHA256.hash(data: details)),
+      predecodedFields: predecoded)
   }
 }

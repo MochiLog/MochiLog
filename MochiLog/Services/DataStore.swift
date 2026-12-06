@@ -21,6 +21,12 @@ class DataStore: ObservableObject {
   /// デバイス名リスト（ソート済み）
   @Published private(set) var deviceNames: [String] = []
 
+  /// キャッシュが更新されるたびに単調増加するリビジョン（O(1) 変更検知用）
+  @Published private(set) var revision: Int = 0
+
+  /// デバイス名ごとに事前グルーピングされたレコード（降順）
+  private(set) var recordsByDevice: [String: [BatteryRecord]] = [:]
+
   /// レコード数
   var count: Int { recordsDescending.count }
 
@@ -43,13 +49,19 @@ class DataStore: ObservableObject {
     fatalError("Subclass must override delete(_:)")
   }
 
-  /// 複数レコードを削除
-  func deleteRecords(_ records: [BatteryRecord]) {
+  /// 複数レコードをまとめて削除（保存は呼び出し元で行う）
+  func deleteBatch(_ records: [BatteryRecord]) {
     for record in records {
       delete(record)
     }
+  }
+
+  /// 複数レコードを削除
+  func deleteRecords(_ records: [BatteryRecord]) {
+    guard !records.isEmpty else { return }
+    deleteBatch(records)
+    // save() 内で refreshRecords() が実行されるため二重呼び出しを行わない
     save()
-    refreshRecords()
   }
 
   /// 全レコード削除
@@ -98,14 +110,22 @@ class DataStore: ObservableObject {
 
   /// 取得したレコードでキャッシュを更新
   func updateCachedRecords(_ records: [BatteryRecord]) {
-    // Both stores fetch in descending date order; avoid sorting the same data twice.
+    // 両ストアとも日付降順で取得するため、再ソートせず1パスで派生キャッシュを構築する
     let sorted = CloudSharedLogToken.coalesced(
       records, id: { $0.id },
       origin: { $0.physicalDeviceID }, date: { $0.logDate })
+    var grouped: [String: [BatteryRecord]] = [:]
+    var nameSet = Set<String>()
+    for record in sorted {
+      nameSet.insert(record.deviceName)
+      grouped[record.deviceName, default: []].append(record)
+    }
+    recordsByDevice = grouped
     recordsDescending = sorted
     recordsAscending = sorted.reversed()
-    let names = Array(Set(sorted.map { $0.deviceName })).sorted()
+    let names = nameSet.sorted()
     if deviceNames != names { deviceNames = names }
+    revision &+= 1
   }
 
   /// Update only device metadata; measured capacities, dates and record IDs stay intact.

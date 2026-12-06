@@ -1,5 +1,12 @@
+import Combine
 import SwiftUI
 import UIKit
+
+/// ジェネリック型 `RecordListView` 内では `static` ストアドプロパティを定義できないため分離する
+private enum RecordListViewAssets {
+  static let redTrashImage: UIImage =
+    UIImage(systemName: "trash")?.withTintColor(.red, renderingMode: .alwaysOriginal) ?? UIImage()
+}
 
 /// 共通のレコードリストビュー
 /// サンプルデータと実データで同じレイアウトを使用するための共通コンポーネント
@@ -13,7 +20,10 @@ struct RecordListView<Header: View>: View {
   @Binding private var selectedRecordIDs: Set<UUID>
   let header: Header
 
-  @StateObject private var appSettings = AppSettings.shared
+  private let appSettings = AppSettings.shared
+  @State private var deviceSortOrder = AppSettings.shared.deviceSortOrder
+  @State private var accentColor = AppSettings.shared.accentColor
+  @State private var analysisDataSource = AppSettings.shared.analysisDataSource
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var collapsedSections: Set<String> = []
@@ -34,13 +44,13 @@ struct RecordListView<Header: View>: View {
 
     // AppSettings.deviceSortOrderでソート
     let sortedNames: [String]
-    if appSettings.deviceSortOrder.isEmpty {
+    if deviceSortOrder.isEmpty {
       sortedNames = deviceNames.sorted()
     } else {
       var ordered: [String] = []
       var remaining = Set(deviceNames)
 
-      for name in appSettings.deviceSortOrder {
+      for name in deviceSortOrder {
         if remaining.contains(name) {
           ordered.append(name)
           remaining.remove(name)
@@ -57,6 +67,7 @@ struct RecordListView<Header: View>: View {
 
   init(
     records: [BatteryRecord],
+    recordsByDevice: [String: [BatteryRecord]]? = nil,
     onRecordTap: ((BatteryRecord) -> Void)? = nil,
     onRecordDelete: ((BatteryRecord) -> Void)? = nil,
     showContextMenu: Bool = true,
@@ -65,7 +76,7 @@ struct RecordListView<Header: View>: View {
     @ViewBuilder header: () -> Header = { EmptyView() }
   ) {
     self.records = records
-    self.recordsByDevice = Dictionary(grouping: records, by: \.deviceName)
+    self.recordsByDevice = recordsByDevice ?? Dictionary(grouping: records, by: \.deviceName)
     self.onRecordTap = onRecordTap
     self.onRecordDelete = onRecordDelete
     self.showContextMenu = showContextMenu
@@ -92,6 +103,15 @@ struct RecordListView<Header: View>: View {
           transaction.animation = nil
         }
       }
+    }
+    .onReceive(appSettings.$deviceSortOrder.removeDuplicates()) { newValue in
+      if deviceSortOrder != newValue { deviceSortOrder = newValue }
+    }
+    .onReceive(appSettings.$accentColor.removeDuplicates()) { newValue in
+      if accentColor != newValue { accentColor = newValue }
+    }
+    .onReceive(appSettings.$analysisDataSource.removeDuplicates()) { newValue in
+      if analysisDataSource != newValue { analysisDataSource = newValue }
     }
   }
 
@@ -149,7 +169,6 @@ struct RecordListView<Header: View>: View {
               .map { sections[$0] }
             VStack(alignment: .leading, spacing: 24) {
               ForEach(columnSections, id: \.id) { section in
-                let sectionRecords = recordsForSection(section)
                 VStack(alignment: .leading, spacing: 16) {
                   // カスタムヘッダーでリッチなセクション表示
                   Button {
@@ -169,18 +188,13 @@ struct RecordListView<Header: View>: View {
                       let splitName = splitDeviceName(section.displayName)
 
                       // エレガントなアイコン表示
-                      ZStack {
-                        Circle()
-                          .fill(appSettings.accentColor.color.opacity(0.12))
-                          .frame(width: 40, height: 40)
-                        Image(
-                          systemName: splitName.primary.contains("Watch")
-                            ? "applewatch"
-                            : (splitName.primary.contains("iPad") ? "ipad" : "iphone")
-                        )
-                        .foregroundStyle(appSettings.accentColor.color)
-                        .font(.system(size: 18, weight: .semibold))
-                      }
+                      MochiIconBadge(
+                        systemName: MochiDeviceSymbol.systemName(for: section.id),
+                        tint: accentColor.color,
+                        size: 40,
+                        iconFont: .system(size: 18, weight: .semibold),
+                        cornerRadius: 12
+                      )
 
                       VStack(alignment: .leading, spacing: 2) {
                         Text(splitName.primary)
@@ -196,25 +210,39 @@ struct RecordListView<Header: View>: View {
 
                       Spacer()
 
+                      Text("\(totalRecordsForSection(section))")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(
+                          Color(uiColor: .tertiarySystemGroupedBackground),
+                          in: Capsule()
+                        )
+                        .accessibilityHidden(true)
+
                       ZStack {
                         Circle()
                           .fill(Color(uiColor: .tertiarySystemGroupedBackground))
                           .frame(width: 32, height: 32)
                         Image(systemName: "chevron.up")
                           .foregroundStyle(.secondary)
-                          .font(.system(size: 14, weight: .bold))
+                          .font(.system(size: 13, weight: .semibold))
                           .rotationEffect(
                             .degrees(collapsedSections.contains(section.id) ? 180 : 0))
                       }
+                      .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
                   }
                   .buttonStyle(.plain)
+                  .accessibilityLabel(section.displayName)
 
                   if !collapsedSections.contains(section.id) {
                     iPadDeviceSectionContent(
                       section: section,
-                      sectionRecords: sectionRecords
+                      sectionRecords: recordsForSection(section)
                     )
                   }
                 }
@@ -247,7 +275,6 @@ struct RecordListView<Header: View>: View {
         .listRowBackground(Color.clear)
 
       ForEach(cachedSections, id: \.id) { section in
-        let sectionRecords = recordsForSection(section)
         Section {
           Button {
             withAnimation(.snappy) {
@@ -259,26 +286,46 @@ struct RecordListView<Header: View>: View {
               }
             }
           } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
+              MochiIconBadge(
+                systemName: MochiDeviceSymbol.systemName(for: section.id),
+                tint: accentColor.color,
+                size: 28,
+                iconFont: .caption.weight(.semibold)
+              )
               Text(section.displayName)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
               Spacer(minLength: 8)
+              Text("\(totalRecordsForSection(section))")
+                .font(.caption2.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                  Color(uiColor: .tertiarySystemFill),
+                  in: Capsule()
+                )
+                .accessibilityHidden(true)
               Image(
                 systemName: collapsedSections.contains(section.id)
                   ? "chevron.right" : "chevron.down"
               )
               .font(.caption.weight(.semibold))
               .foregroundStyle(.tertiary)
+              .accessibilityHidden(true)
             }
-            .frame(minHeight: 32)
+            .frame(minHeight: 34)
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
           .textCase(nil)
+          .accessibilityLabel(section.displayName)
           .accessibilityAddTraits(.isHeader)
           if !collapsedSections.contains(section.id) {
+            let sectionRecords = recordsForSection(section)
             ForEach(sectionRecords, id: \.id) { record in
               Button {
                 activateRecord(record)
@@ -292,7 +339,7 @@ struct RecordListView<Header: View>: View {
               .accessibilityValue(selectionValue(record))
               .deleteDisabled(isSelecting)
               .id(isSelecting)
-              .listRowInsets(EdgeInsets(top: 2, leading: 24, bottom: 2, trailing: 24))
+              .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
             }
             .onDelete { offsets in
               if !isSelecting, let onDelete = onRecordDelete {
@@ -338,11 +385,12 @@ struct RecordListView<Header: View>: View {
         .listRowBackground(Color.clear)
 
       ForEach(cachedSections, id: \.id) { section in
-        let sectionRecords = recordsForSection(section)
+        let isExpanded = !collapsedSections.contains(section.id)
+        let sectionRecords = isExpanded ? recordsForSection(section) : []
         Section {
           DisclosureGroup(
             isExpanded: Binding(
-              get: { !collapsedSections.contains(section.id) },
+              get: { isExpanded },
               set: { isExpanded in
                 withAnimation(.snappy) {
                   allowSectionAnimation = true
@@ -404,18 +452,29 @@ struct RecordListView<Header: View>: View {
               .buttonStyle(.borderless)
             }
           } label: {
-            Label {
-              Text(section.displayName).font(.headline)
-            } icon: {
-              Image(
-                systemName: section.displayName.contains("Watch")
-                  ? "applewatch"
-                  : section.displayName.contains("iPad") ? "ipad" : "iphone"
+            HStack(spacing: 10) {
+              MochiIconBadge(
+                systemName: MochiDeviceSymbol.systemName(for: section.id),
+                tint: accentColor.color,
+                size: 28,
+                iconFont: .caption.weight(.semibold)
               )
-              .foregroundStyle(appSettings.accentColor.color)
+              Text(section.displayName)
+                .font(.headline)
+                .foregroundStyle(.primary)
+              Spacer(minLength: 8)
+              Text("\(totalRecordsForSection(section))")
+                .font(.caption2.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+                .accessibilityHidden(true)
             }
-            .padding(.vertical, 6)
-            .foregroundColor(.primary)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(section.displayName)
           }
           .animation(.snappy, value: collapsedSections)
         }
@@ -470,27 +529,35 @@ struct RecordListView<Header: View>: View {
   /// iPad用個別レコードカード
   @ViewBuilder
   private func iPadRecordCard(record: BatteryRecord, section: DeviceSection) -> some View {
+    let isCardSelected = isSelecting && selectedRecordIDs.contains(record.id)
+    let cardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     Button {
       activateRecord(record)
     } label: {
       HStack(spacing: 12) {
         if isSelecting { selectionIndicator(record) }
-        ModerniPadRecordCard(record: record)
-          .frame(maxWidth: .infinity, alignment: .leading)
+        ModerniPadRecordCard(
+          record: record,
+          accentColor: accentColor.color,
+          analysisDataSource: analysisDataSource
+        )
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
       .padding(16)
       .background(
-        Color(uiColor: .tertiarySystemGroupedBackground)
-          .mochiShadow(color: Color.black.opacity(0.02), radius: 5, x: 0, y: 2)
+        isCardSelected
+          ? accentColor.color.opacity(0.08)
+          : Color(uiColor: .tertiarySystemGroupedBackground),
+        in: cardShape
       )
-      .clipShape(RoundedRectangle(cornerRadius: 16))
       .overlay(
-        RoundedRectangle(cornerRadius: 16)
-          .stroke(
-            isSelecting && selectedRecordIDs.contains(record.id)
-              ? appSettings.accentColor.color : Color(uiColor: .separator).opacity(0.1),
-            lineWidth: isSelecting && selectedRecordIDs.contains(record.id) ? 2 : 1)
+        cardShape
+          .strokeBorder(
+            isCardSelected
+              ? accentColor.color : Color.primary.opacity(0.06),
+            lineWidth: isCardSelected ? 1.8 : 1)
       )
+      .mochiShadow(color: Color.black.opacity(0.025), radius: 6, x: 0, y: 2)
       .frame(maxWidth: .infinity)
     }
     .buttonStyle(.plain)
@@ -504,10 +571,7 @@ struct RecordListView<Header: View>: View {
           Label {
             Text(L10n.string("delete", table: "Common"))
           } icon: {
-            Image(
-              uiImage: UIImage(systemName: "trash")?
-                .withTintColor(.red, renderingMode: .alwaysOriginal)
-                ?? UIImage())
+            Image(uiImage: RecordListViewAssets.redTrashImage)
           }
         }
       }
@@ -518,7 +582,11 @@ struct RecordListView<Header: View>: View {
   private func selectableRecordRow(_ record: BatteryRecord) -> some View {
     HStack(spacing: 12) {
       if isSelecting { selectionIndicator(record) }
-      RecordRowView(record: record)
+      RecordRowView(
+        record: record,
+        accentColor: accentColor.color,
+        analysisDataSource: analysisDataSource
+      )
     }
   }
 
@@ -534,7 +602,7 @@ struct RecordListView<Header: View>: View {
       .font(.title3)
       .foregroundStyle(
         selectedRecordIDs.contains(record.id)
-          ? appSettings.accentColor.color : .secondary
+          ? accentColor.color : .secondary
       )
       .frame(width: 28)
       .accessibilityHidden(true)
@@ -585,67 +653,74 @@ struct RecordListView<Header: View>: View {
 // MARK: - Modern iPad Record Card
 private struct ModerniPadRecordCard: View {
   let record: BatteryRecord
-  @StateObject private var appSettings = AppSettings.shared
+  let accentColor: Color
+  let analysisDataSource: AppSettings.AnalysisDataSource
 
   var body: some View {
-    HStack(alignment: .center, spacing: 16) {
+    let health =
+      analysisDataSource == .nominal
+      ? record.nominalHealthPercent : record.healthPercent
+    let statusColor = healthColor(health)
+
+    HStack(alignment: .center, spacing: 14) {
       // 左側: 日付と基本情報
       VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 6) {
           Image(systemName: "calendar")
-            .foregroundStyle(appSettings.accentColor.color)
-            .font(.caption)
+            .foregroundStyle(accentColor)
+            .font(.caption.weight(.semibold))
+            .accessibilityHidden(true)
           Text(record.logDate, style: .date)
-            .font(.subheadline)
-            .fontWeight(.semibold)
-            .foregroundColor(.primary)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
         }
 
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
           Label(
             String(
               format: L10n.string("cycle_count_format", table: "Analytics"), record.cycleCount),
             systemImage: "arrow.triangle.2.circlepath"
           )
           .font(.caption)
-          .foregroundStyle(Color.secondary)
+          .monospacedDigit()
+          .foregroundStyle(.secondary)
 
           Label("\(record.nominalCapacity) mAh", systemImage: "battery.100")
             .font(.caption)
-            .foregroundStyle(Color.secondary)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
         }
 
-        Text(record.cachedDiagnostic)
-          .font(.caption2)
-          .foregroundColor(.secondary)
+        Text(record.diagnosticResult(useNominal: analysisDataSource == .nominal))
+          .font(.caption2.weight(.medium))
+          .foregroundStyle(statusColor)
           .lineLimit(1)
+          .padding(.horizontal, 8)
+          .padding(.vertical, 3)
+          .background(statusColor.opacity(0.12), in: Capsule())
       }
 
       Spacer(minLength: 8)
 
       // 右側: 健康度リング
-      let health =
-        appSettings.analysisDataSource == .nominal
-        ? record.nominalHealthPercent : record.healthPercent
-
       ZStack {
         Circle()
-          .stroke(Color(uiColor: .systemGray5), lineWidth: 5)
-          .frame(width: 52, height: 52)
+          .stroke(Color(uiColor: .systemGray5), lineWidth: 5.5)
+          .frame(width: 54, height: 54)
 
         Circle()
           .trim(from: 0, to: CGFloat(min(max(health, 0), 100)) / 100.0)
           .stroke(
-            healthColor(health),
-            style: StrokeStyle(lineWidth: 5, lineCap: .round)
+            statusColor,
+            style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
           )
           .rotationEffect(.degrees(-90))
-          .frame(width: 52, height: 52)
+          .frame(width: 54, height: 54)
 
         Text("\(String(format: "%.0f", health))%")
-          .font(.caption2)
-          .fontWeight(.bold)
-          .foregroundStyle(healthColor(health))
+          .font(.system(.caption2, design: .rounded, weight: .bold))
+          .monospacedDigit()
+          .foregroundStyle(statusColor)
       }
     }
   }

@@ -14,28 +14,59 @@ final class DeviceProfileStore: ObservableObject {
   private var capacityMap: [String: Int] = [:]
   private var socMap: [String: String] = [:]
   private var boardMap: [String: String] = [:]
+  private var capacityVariantsByName: [String: [DeviceCapacityVariant]] = [:]
+  private var firstIdentifierByName: [String: String] = [:]
+  private var entryByID: [String: DeviceProfileEntry] = [:]
+  private var cachedConflicts: [DeviceProfileEntry] = []
+  private var activeCatalog: DeviceCatalog?
 
   static let bundled: [DeviceProfile] = {
-    let names = Set(DeviceLibrary.deviceNamesJa.values).union(DeviceLibrary.designCapacities.keys)
+    // 1 パスで識別子と Board ID を事前グルーピングし、起動時の O(N×M) 構築を回避する
+    var identifiersByName: [String: [String]] = [:]
+    for (identifier, name) in DeviceLibrary.deviceNamesJa {
+      identifiersByName[name, default: []].append(identifier)
+    }
+    var boardsByIdentifier: [String: [(String, String)]] = [:]
+    for (board, identifier) in DeviceLibrary.boardToIdentifier {
+      boardsByIdentifier[identifier, default: []].append((board, identifier))
+    }
+
+    let names = Set(identifiersByName.keys).union(DeviceLibrary.designCapacities.keys)
     return names.sorted().map { name in
-      let identifiers = DeviceLibrary.deviceNamesJa.filter { $0.value == name }.keys.sorted()
+      let identifiers = (identifiersByName[name] ?? []).sorted()
       let capacityName = DeviceLibrary.capacityReferenceNames[name] ?? name
+      var boards: [String: String] = [:]
+      var modelNumbersByIdentifier: [String: [String]] = [:]
+      for identifier in identifiers {
+        if let matchedBoards = boardsByIdentifier[identifier] {
+          for (board, id) in matchedBoards {
+            boards[board] = id
+          }
+        }
+        if let numbers = DeviceLibrary.modelNumbersByIdentifier[identifier] {
+          modelNumbersByIdentifier[identifier] = numbers
+        }
+      }
       return DeviceProfile(
         id: "bundled:" + name, name: name, identifiers: identifiers,
         capacity: DeviceLibrary.designCapacities[capacityName] ?? 0,
         soc: DeviceLibrary.socInfo[name] ?? "",
-        boards: DeviceLibrary.boardToIdentifier.filter { identifiers.contains($0.value) },
+        boards: boards,
         modelNumbers: DeviceLibrary.modelNumbers[name] ?? [],
-        modelNumbersByIdentifier: DeviceLibrary.modelNumbersByIdentifier.filter {
-          identifiers.contains($0.key)
-        },
+        modelNumbersByIdentifier: modelNumbersByIdentifier,
         capacityVariants: DeviceLibrary.capacityVariants[name] ?? [])
     }
   }()
 
   init(defaults: UserDefaults = .standard, catalog: DeviceCatalog? = nil) {
     self.defaults = defaults
-    standards = (try? catalog?.standards(over: Self.bundled)) ?? Self.bundled
+    if let catalog, let resolvedStandards = try? catalog.standards(over: Self.bundled) {
+      standards = resolvedStandards
+      activeCatalog = catalog
+    } else {
+      standards = Self.bundled
+      activeCatalog = nil
+    }
     stored =
       defaults.data(forKey: key).flatMap {
         try? JSONDecoder().decode([DeviceProfileEntry].self, from: $0)
@@ -43,13 +74,17 @@ final class DeviceProfileStore: ObservableObject {
     rebuild()
   }
 
+  var loadedCatalog: DeviceCatalog? { lock.lock(); defer { lock.unlock() }; return activeCatalog }
   var standardProfiles: [DeviceProfile] { lock.lock(); defer { lock.unlock() }; return standards }
   var profiles: [DeviceProfile] { lock.lock(); defer { lock.unlock() }; return resolved }
   var entries: [DeviceProfileEntry] { lock.lock(); defer { lock.unlock() }; return stored }
   var names: [String: String] { lock.lock(); defer { lock.unlock() }; return nameMap }
   var conflicts: [DeviceProfileEntry] {
     lock.lock(); defer { lock.unlock() }
-    return stored.filter { !DeviceProfileCatalog.conflicts($0, bundled: standards).isEmpty }
+    return cachedConflicts
+  }
+  func name(for identifier: String) -> String? {
+    lock.lock(); defer { lock.unlock() }; return nameMap[identifier]
   }
   func capacity(_ name: String) -> Int? {
     lock.lock(); defer { lock.unlock() }; return capacityMap[name]
@@ -58,17 +93,13 @@ final class DeviceProfileStore: ObservableObject {
   func capacityVariant(for name: String, productSku: String?) -> DeviceCapacityVariant? {
     lock.lock(); defer { lock.unlock() }
     let configuration: SIMConfiguration =
-      ["ZP/A", "CH/A"].contains(productSku ?? "") ? .physicalSIM : .esim
-    return resolved.first(where: { $0.name == name })?.capacityVariants.first {
-      $0.configuration == configuration
-    }
+      (productSku == "ZP/A" || productSku == "CH/A") ? .physicalSIM : .esim
+    return capacityVariantsByName[name]?.first { $0.configuration == configuration }
   }
 
   func capacityVariant(for name: String, capacity: Int) -> DeviceCapacityVariant? {
     lock.lock(); defer { lock.unlock() }
-    return resolved.first(where: { $0.name == name })?.capacityVariants.first {
-      $0.capacity == capacity
-    }
+    return capacityVariantsByName[name]?.first { $0.capacity == capacity }
   }
   func identifier(for board: String) -> String? {
     lock.lock(); defer { lock.unlock() }; return boardMap[board]
@@ -76,13 +107,13 @@ final class DeviceProfileStore: ObservableObject {
 
   func modelIdentifier(for name: String) -> String? {
     lock.lock(); defer { lock.unlock() }
-    if let identifier = nameMap.filter({ $0.value == name }).keys.sorted().first {
-      return identifier
-    }
-    return stored.first { $0.previousNames.contains(name) }?.current.identifiers.sorted().first
+    return firstIdentifierByName[name]
   }
 
-  func entry(for id: String) -> DeviceProfileEntry? { entries.first { $0.id == id } }
+  func entry(for id: String) -> DeviceProfileEntry? {
+    lock.lock(); defer { lock.unlock() }
+    return entryByID[id]
+  }
 
   func save(_ profile: DeviceProfile) throws {
     lock.lock(); defer { lock.unlock() }
@@ -158,10 +189,11 @@ final class DeviceProfileStore: ObservableObject {
     try persist(next)
   }
 
-  /// Change standard reference data without touching saved records or manual entries.
-  func apply(catalog: DeviceCatalog) throws {
-    let next = try catalog.standards(over: Self.bundled)
+  /// 保存済みレコードや手動エントリを変更せずに標準参照データを更新する
+  func apply(catalog: DeviceCatalog, precomputedStandards: [DeviceProfile]? = nil) throws {
+    let next = try precomputedStandards ?? catalog.standards(over: Self.bundled)
     lock.lock(); defer { lock.unlock() }
+    activeCatalog = catalog
     guard standards != next else { return }
     standards = next
     rebuild()
@@ -178,15 +210,34 @@ final class DeviceProfileStore: ObservableObject {
 
   private func rebuild() {
     resolved = DeviceProfileCatalog.merged(bundled: standards, entries: stored)
-    nameMap = [:]; capacityMap = [:]; socMap = [:]; boardMap = [:]
+    nameMap = [:]
+    capacityMap = [:]
+    socMap = [:]
+    boardMap = [:]
+    capacityVariantsByName = [:]
+    firstIdentifierByName = [:]
+    entryByID = [:]
+
     for profile in resolved {
-      for identifier in profile.identifiers { nameMap[identifier] = profile.name }
+      for identifier in profile.identifiers {
+        nameMap[identifier] = profile.name
+        if let existing = firstIdentifierByName[profile.name] {
+          if identifier < existing { firstIdentifierByName[profile.name] = identifier }
+        } else {
+          firstIdentifierByName[profile.name] = identifier
+        }
+      }
       if profile.capacity > 0 { capacityMap[profile.name] = profile.capacity }
       if !profile.soc.isEmpty { socMap[profile.name] = profile.soc }
       boardMap.merge(profile.boards) { _, new in new }
+      if !profile.capacityVariants.isEmpty, capacityVariantsByName[profile.name] == nil {
+        capacityVariantsByName[profile.name] = profile.capacityVariants
+      }
     }
-    // Old log names remain resolvable until the user chooses to update those logs.
+    // ユーザーが明示的にログ更新するまで、過去の機種名でも解決可能に保つ
     for entry in stored {
+      entryByID[entry.id] = entry
+      let firstCurrentIdentifier = entry.current.identifiers.min()
       for oldName in entry.previousNames {
         if capacityMap[oldName] == nil, entry.current.capacity > 0 {
           capacityMap[oldName] = entry.current.capacity
@@ -194,8 +245,12 @@ final class DeviceProfileStore: ObservableObject {
         if socMap[oldName] == nil, !entry.current.soc.isEmpty {
           socMap[oldName] = entry.current.soc
         }
+        if firstIdentifierByName[oldName] == nil, let firstCurrentIdentifier {
+          firstIdentifierByName[oldName] = firstCurrentIdentifier
+        }
       }
     }
+    cachedConflicts = stored.filter { !DeviceProfileCatalog.conflicts($0, bundled: standards).isEmpty }
   }
 
   struct ProfileError: LocalizedError {

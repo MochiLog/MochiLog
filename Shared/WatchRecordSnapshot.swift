@@ -21,16 +21,30 @@ nonisolated struct WatchRecordSnapshot<Record: Codable & Equatable> {
     syncTimestamp = (context["syncDate"] as? TimeInterval).flatMap { $0.isFinite ? $0 : nil }
   }
 
-  func context(appLanguage: String) throws -> [String: Any] {
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
+  func encodedRecordsData(using encoder: JSONEncoder? = nil) throws -> Data {
+    let resolvedEncoder: JSONEncoder
+    if let encoder {
+      resolvedEncoder = encoder
+    } else {
+      let created = JSONEncoder()
+      created.dateEncodingStrategy = .iso8601
+      resolvedEncoder = created
+    }
+    return try resolvedEncoder.encode(records)
+  }
+
+  func context(encodedRecords: Data, appLanguage: String) -> [String: Any] {
     var context: [String: Any] = [
-      "records": try encoder.encode(records),
+      "records": encodedRecords,
       "isSampleMode": isSampleMode,
       "appLanguage": appLanguage,
     ]
     context["syncDate"] = syncTimestamp
     return context
+  }
+
+  func context(appLanguage: String) throws -> [String: Any] {
+    context(encodedRecords: try encodedRecordsData(), appLanguage: appLanguage)
   }
 
   func hasSameContent(as other: Self) -> Bool {

@@ -15,6 +15,7 @@ struct AnalyticsView: View {
   @State private var viewportHeight: CGFloat = 0
   @State private var showingTutorial = false
   @State private var showingSampleData = AppSettings.shared.showingSampleData
+  @State private var accentColor = AppSettings.shared.accentColor
   @State private var isInitialized = false  // 初回表示完了フラグ
   @State private var savedRangeBeforeSample: RangePreset?
   @State private var savedWindowEndBeforeSample: Date?
@@ -54,38 +55,45 @@ struct AnalyticsView: View {
   }
 
   var body: some View {
-    let bodyStartTime = CFAbsoluteTimeGetCurrent()
-    let _ = print("[Performance] AnalyticsView.body構築開始 - records: \(records.count)件")
-    let _ = print(
-      "[Redraw] AnalyticsView states - showingSampleData: \(showingSampleData), selectedRange: \(selectedRange.rawValue), selectedDevice: \(selectedDevice ?? "nil")"
-    )
+    #if DEBUG
+      let bodyStartTime = CFAbsoluteTimeGetCurrent()
+      let _ = print("[Performance] AnalyticsView.body構築開始 - records: \(records.count)件")
+      let _ = print(
+        "[Redraw] AnalyticsView states - showingSampleData: \(showingSampleData), selectedRange: \(selectedRange.rawValue), selectedDevice: \(selectedDevice ?? "nil")"
+      )
+    #endif
 
     return NavigationStack {
       analyticsContent
         .onAppear {
-          let appearStartTime = CFAbsoluteTimeGetCurrent()
-          let bodyElapsed = (appearStartTime - bodyStartTime) * 1000
-          print(
-            "[Performance] AnalyticsView.onAppear開始 (body構築から: \(String(format: "%.2f", bodyElapsed))ms)"
-          )
+          #if DEBUG
+            let appearStartTime = CFAbsoluteTimeGetCurrent()
+            let bodyElapsed = (appearStartTime - bodyStartTime) * 1000
+            print(
+              "[Performance] AnalyticsView.onAppear開始 (body構築から: \(String(format: "%.2f", bodyElapsed))ms)"
+            )
+          #endif
 
           initializeViewIfNeeded()
           isInitialized = true  // 初回表示完了を記録
 
-          let appearElapsed = (CFAbsoluteTimeGetCurrent() - appearStartTime) * 1000
-          let totalElapsed = (CFAbsoluteTimeGetCurrent() - bodyStartTime) * 1000
-          print(
-            "[Performance] AnalyticsView.onAppear完了: \(String(format: "%.2f", appearElapsed))ms")
-          print("[Performance] AnalyticsView 合計初期化時間: \(String(format: "%.2f", totalElapsed))ms")
+          #if DEBUG
+            let appearElapsed = (CFAbsoluteTimeGetCurrent() - appearStartTime) * 1000
+            let totalElapsed = (CFAbsoluteTimeGetCurrent() - bodyStartTime) * 1000
+            print(
+              "[Performance] AnalyticsView.onAppear完了: \(String(format: "%.2f", appearElapsed))ms")
+            print("[Performance] AnalyticsView 合計初期化時間: \(String(format: "%.2f", totalElapsed))ms")
+          #endif
         }
         .onChange(of: selectedDevice) { _ in
           handleDeviceChange()
         }
         .onChange(of: selectedRange) { newValue in
-          print("[Redraw] selectedRange onChange: \(newValue.rawValue)")
+          #if DEBUG
+            print("[Redraw] selectedRange onChange: \(newValue.rawValue)")
+          #endif
           // サンプルモード中は保存・ウィンドウ更新を行わない
           guard !showingSampleData else {
-            print("[Performance] selectedRange onChange スキップ（サンプルモード中）")
             return
           }
           // レンジ変更時にAppSettingsに保存（再起動後も保持）
@@ -102,7 +110,9 @@ struct AnalyticsView: View {
           )
         }
         .onChange(of: showingSampleData) { newValue in
-          print("[Redraw] showingSampleData onChange: \(newValue)")
+          #if DEBUG
+            print("[Redraw] showingSampleData onChange: \(newValue)")
+          #endif
           if newValue {
             saveRangeBeforeSampleIfNeeded()
             // サンプルモード開始時に3年レンジに設定
@@ -112,7 +122,6 @@ struct AnalyticsView: View {
           }
           // ガード: 既に同じ値なら何もしない
           guard appSettings.showingSampleData != newValue else {
-            print("[Performance] showingSampleData onChange スキップ（既に同じ値）")
             return
           }
           appSettings.showingSampleData = newValue
@@ -120,6 +129,11 @@ struct AnalyticsView: View {
         .onReceive(appSettings.$showingSampleData.removeDuplicates()) { newValue in
           if showingSampleData != newValue {
             showingSampleData = newValue
+          }
+        }
+        .onReceive(appSettings.$accentColor.removeDuplicates()) { newValue in
+          if accentColor != newValue {
+            accentColor = newValue
           }
         }
         .navigationTitle(L10n.string("analytics", table: "Analytics"))
@@ -133,10 +147,7 @@ struct AnalyticsView: View {
   // MARK: - メインコンテンツ
   @ViewBuilder
   private var analyticsContent: some View {
-    let _ = print("[Performance] analyticsContent構築開始")
-
     if showingSampleData {
-      let _ = print("[Performance] analyticsContent: サンプルモード分岐")
       // サンプルモードON → サンプルグラフ表示
       ScrollView {
         SampleDataAnalyticsContent(
@@ -145,57 +156,53 @@ struct AnalyticsView: View {
         )
       }
     } else if !records.isEmpty {
-      let _ = print("[Performance] analyticsContent: 実データ表示分岐 - records: \(records.count)件")
       // コンテンツビュー（バックグラウンドでデータ計算）
       AnalyticsContentView(
         records: records,
+        dataRevision: dataStore.revision,
         selectedDevice: $selectedDevice,
         cachedDeviceNames: cachedDeviceNames,  // キャッシュから取得
         selectedRange: $selectedRange,
         windowEnd: $windowEnd
       )
     } else {
-      let _ = print("[Performance] analyticsContent: データなし分岐")
       // データなし + サンプルモードOFF → ボタン表示（中央配置）
-      // GeometryReaderはここだけで使用
-      GeometryReader { geometry in
-        noDataView(geometry: geometry)
-      }
+      noDataView
     }
   }
 
   // MARK: - データなしビュー
   @ViewBuilder
-  private func noDataView(geometry: GeometryProxy) -> some View {
+  private var noDataView: some View {
     GeometryReader { geo in
       ScrollView {
-        VStack(spacing: 16) {
-          Image(systemName: "chart.line.uptrend.xyaxis")
-            .font(.system(size: 48))
-            .foregroundStyle(.secondary)
-          Text(L10n.string("no_data", table: "Home"))
-            .font(.title3)
-            .fontWeight(.semibold)
-          Text(L10n.string("no_data_description", table: "Home"))
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-          VStack(spacing: 12) {
+        MochiEmptyStateView(
+          systemImage: "chart.line.uptrend.xyaxis",
+          title: L10n.string("no_data", table: "Home"),
+          description: L10n.string("no_data_description", table: "Home"),
+          tint: accentColor.color
+        ) {
+          VStack(spacing: 10) {
+            Button {
+              withAnimation { appSettings.showingSampleData = true }
+            } label: {
+              Label(L10n.string("view_sample_data", table: "Home"), systemImage: "eye")
+                .frame(maxWidth: 260)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+
             Button {
               showingTutorial = true
             } label: {
               Label(
                 L10n.string("view_tutorial", table: "Home"), systemImage: "play.circle")
+                .frame(maxWidth: 260)
             }
             .buttonStyle(.bordered)
-
-            Button {
-              withAnimation { appSettings.showingSampleData = true }
-            } label: {
-              Label(L10n.string("view_sample_data", table: "Home"), systemImage: "eye")
-            }
-            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
           }
+          .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         // 「実スクロール」を作らないため、viewportより 1pt 小さくする
@@ -238,25 +245,23 @@ struct AnalyticsView: View {
 
   // MARK: - デバイス変更時の処理
   private func handleDeviceChange() {
-    Task.detached(priority: .userInitiated) {
-      await MainActor.run {
-        let filteredRecords =
-          selectedDevice.map { device in records.filter { $0.deviceName == device } } ?? records
+    Task { @MainActor in
+      let filteredRecords =
+        selectedDevice.map { device in records.filter { $0.deviceName == device } } ?? records
 
-        if !appSettings.hasAutoInitializedChartRange {
-          selectedRange = .auto
+      if !appSettings.hasAutoInitializedChartRange {
+        selectedRange = .auto
+        windowEnd = ChartWindowNavigator.initializeWindowEnd(
+          for: filteredRecords, range: selectedRange)
+        appSettings.hasAutoInitializedChartRange = true
+      } else {
+        let start = ChartWindowNavigator.windowStart(
+          for: windowEnd, range: selectedRange, allRecords: filteredRecords)
+        if !ChartWindowNavigator.windowContainsData(
+          start: start, end: windowEnd, in: filteredRecords)
+        {
           windowEnd = ChartWindowNavigator.initializeWindowEnd(
             for: filteredRecords, range: selectedRange)
-          appSettings.hasAutoInitializedChartRange = true
-        } else {
-          let start = ChartWindowNavigator.windowStart(
-            for: windowEnd, range: selectedRange, allRecords: filteredRecords)
-          if !ChartWindowNavigator.windowContainsData(
-            start: start, end: windowEnd, in: filteredRecords)
-          {
-            windowEnd = ChartWindowNavigator.initializeWindowEnd(
-              for: filteredRecords, range: selectedRange)
-          }
         }
       }
     }

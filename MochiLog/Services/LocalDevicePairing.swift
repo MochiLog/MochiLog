@@ -192,7 +192,8 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
   private func finish(success: Bool, key: String) {
     guard active else { return }
     active = false; token = nil; pin = ""; statusKey = key
-    service?.stop(); service = nil
+    service?.delegate = nil; service?.stop(); service = nil
+    worker?.ready = nil; worker?.code = nil; worker?.result = nil
     worker?.cancel(); worker = nil
     timeout?.cancel(); timeout = nil
     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskID)

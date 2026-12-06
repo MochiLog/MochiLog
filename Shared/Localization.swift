@@ -25,7 +25,10 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 final class LanguageSettings: ObservableObject {
   static let shared = LanguageSettings()
   @Published var selection: AppLanguage {
-    didSet { UserDefaults.standard.set(selection.rawValue, forKey: L10n.preferenceKey) }
+    didSet {
+      guard oldValue != selection else { return }
+      UserDefaults.standard.set(selection.rawValue, forKey: L10n.preferenceKey)
+    }
   }
   init() {
     selection =
@@ -34,51 +37,87 @@ final class LanguageSettings: ObservableObject {
   }
 }
 
+/// 解決済み言語ごとの Bundle と Locale をスレッドセーフにキャッシュする内部ストア
+nonisolated private final class LocalizationResourceCache: @unchecked Sendable {
+  private let lock = NSLock()
+  private var cache: [String: (bundle: Bundle, locale: Locale)] = [:]
+
+  init() {}
+
+  func resources(for language: String) -> (bundle: Bundle, locale: Locale) {
+    lock.lock()
+    if let cached = cache[language] {
+      lock.unlock()
+      return cached
+    }
+    lock.unlock()
+
+    let localizedBundle: Bundle
+    if let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+      let bundle = Bundle(path: path)
+    {
+      localizedBundle = bundle
+    } else {
+      localizedBundle = .main
+    }
+    let result = (bundle: localizedBundle, locale: Locale(identifier: language))
+
+    lock.lock()
+    cache[language] = result
+    lock.unlock()
+    return result
+  }
+}
+
 enum L10n {
   nonisolated static let preferenceKey = "appLanguage"
   nonisolated static let supportedLanguages = [
     "en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de",
   ]
+  nonisolated private static let supportedLanguageSet = Set(supportedLanguages)
+  nonisolated private static let resourceCache = LocalizationResourceCache()
 
   nonisolated static var language: String {
-    resolve(
-      selection: UserDefaults.standard.string(forKey: preferenceKey),
-      preferredLanguages: Locale.preferredLanguages)
+    let selection = UserDefaults.standard.string(forKey: preferenceKey)
+    if let selection, supportedLanguageSet.contains(selection) {
+      return selection
+    }
+    return resolve(selection: selection, preferredLanguages: Locale.preferredLanguages)
   }
 
   nonisolated static func resolve(selection: String?, preferredLanguages: [String]) -> String {
-    if let selection, supportedLanguages.contains(selection) { return selection }
+    if let selection, supportedLanguageSet.contains(selection) { return selection }
     return Bundle.preferredLocalizations(
       from: supportedLanguages, forPreferences: preferredLanguages
     ).first ?? "en"
   }
 
-  nonisolated static var locale: Locale { Locale(identifier: language) }
+  nonisolated static var locale: Locale { resourceCache.resources(for: language).locale }
 
-  nonisolated static var bundle: Bundle {
-    guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
-      let localizedBundle = Bundle(path: path)
-    else { return .main }
-    return localizedBundle
-  }
+  nonisolated static var bundle: Bundle { resourceCache.resources(for: language).bundle }
 
   nonisolated static func string(
     _ key: String.LocalizationValue, table: String? = nil,
     comment: StaticString? = nil
   ) -> String {
-    String(localized: key, table: table, bundle: bundle, locale: locale, comment: comment)
+    let resolved = resourceCache.resources(for: language)
+    return String(
+      localized: key, table: table, bundle: resolved.bundle, locale: resolved.locale,
+      comment: comment)
   }
 
   nonisolated static func string(
     _ key: StaticString, defaultValue: String.LocalizationValue,
     table: String? = nil, comment: StaticString? = nil
   ) -> String {
-    String(
-      localized: key, defaultValue: defaultValue, table: table, bundle: bundle, locale: locale,
-      comment: comment)
+    let resolved = resourceCache.resources(for: language)
+    return String(
+      localized: key, defaultValue: defaultValue, table: table, bundle: resolved.bundle,
+      locale: resolved.locale, comment: comment)
   }
 
   nonisolated static func text(_ key: String, table: String? = nil) -> String {
-    bundle.localizedString(forKey: key, value: nil, table: table)
+    resourceCache.resources(for: language).bundle.localizedString(
+      forKey: key, value: nil, table: table)
   }
 }

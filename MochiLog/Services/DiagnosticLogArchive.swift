@@ -4,34 +4,53 @@ import Foundation
 /// Keep this Foundation-only format aligned with the desktop implementations.
 enum DiagnosticLogArchive {
   static let formatVersion = 2
-  static let categories = [
+  nonisolated static let categories = [
     "background", "local-collection", "pc-transfer", "live-battery", "cloud-sync", "pairing",
     "general",
   ]
   private static let lock = NSLock()
+  /// プロセス中に 0o600 パーミッションを確認済みのファイルパス（lock 内でのみアクセス）
+  private static var ensuredPermissionPaths: Set<String> = []
 
-  static func category(for message: String) -> String {
-    let text = message.lowercased()
-    if text.contains("local scheduler:") || text.contains("background") || text.contains("os wake")
-    {
+  /// YYYY-MM-DD 形式の高速 ASCII 検証（正規表現コンパイルを回避）
+  nonisolated static func isValidDay(_ value: String) -> Bool {
+    let utf8 = value.utf8
+    guard utf8.count == 10 else { return false }
+    let index = utf8.startIndex
+    @inline(__always)
+    func isDigit(_ offset: Int) -> Bool {
+      let b = utf8[utf8.index(index, offsetBy: offset)]
+      return b >= 48 && b <= 57
+    }
+    return isDigit(0) && isDigit(1) && isDigit(2) && isDigit(3)
+      && utf8[utf8.index(index, offsetBy: 4)] == 45
+      && isDigit(5) && isDigit(6)
+      && utf8[utf8.index(index, offsetBy: 7)] == 45
+      && isDigit(8) && isDigit(9)
+  }
+
+  nonisolated static func category(for message: String) -> String {
+    @inline(__always)
+    func has(_ needle: String) -> Bool {
+      message.range(of: needle, options: .caseInsensitive) != nil
+    }
+    if has("local scheduler:") || has("background") || has("os wake") {
       return "background"
     }
-    if text.contains("live battery") || text.contains("current battery")
-      || text.contains("battery snapshot")
-    {
+    if has("live battery") || has("current battery") || has("battery snapshot") {
       return "live-battery"
     }
-    if text.contains("pairing") || text.contains("usb trust") || text.contains("ペアリング") {
+    if has("pairing") || has("usb trust") || message.contains("ペアリング") {
       return "pairing"
     }
-    if text.contains("cloud sharing") || text.contains("cloudkit") || text.contains("icloud") {
+    if has("cloud sharing") || has("cloudkit") || has("icloud") {
       return "cloud-sync"
     }
-    if text.contains("local diagnostics") || text.contains("local collection") {
+    if has("local diagnostics") || has("local collection") {
       return "local-collection"
     }
-    if text.contains("connection:") || text.contains("transfer") || text.contains("preflight:")
-      || text.contains("bonjour") || text.contains("collection") || text.contains("受信")
+    if has("connection:") || has("transfer") || has("preflight:")
+      || has("bonjour") || has("collection") || message.contains("受信")
     {
       return "pc-transfer"
     }
@@ -39,9 +58,17 @@ enum DiagnosticLogArchive {
   }
 
   private static func safe(_ value: String) -> String {
-    let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-")
-    let cleaned = String(value.filter { allowed.contains($0) }.prefix(64))
-    return cleaned.isEmpty ? "unknown" : cleaned
+    var bytes: [UInt8] = []
+    bytes.reserveCapacity(min(value.utf8.count, 64))
+    for b in value.utf8 {
+      let allowed =
+        (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) || b == 46 || b == 45
+      if allowed {
+        bytes.append(b)
+        if bytes.count == 64 { break }
+      }
+    }
+    return bytes.isEmpty ? "unknown" : String(decoding: bytes, as: UTF8.self)
   }
 
   @discardableResult static func append(
@@ -49,7 +76,7 @@ enum DiagnosticLogArchive {
     appVersion: String, build: String, legacy: Bool = false
   ) -> Bool {
     let day = String(event.prefix(10))
-    guard day.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil else {
+    guard isValidDay(day) else {
       return false
     }
     lock.lock(); defer { lock.unlock() }
@@ -60,55 +87,87 @@ enum DiagnosticLogArchive {
     let file = folder.appendingPathComponent("\(category)-v\(version)-\(identity).log")
     let aggregate = root.appendingPathComponent("\(day).log")
     let marker = folder.appendingPathComponent(".compat-v\(version)-\(identity)")
-    do {
-      try FileManager.default.createDirectory(
-        at: folder, withIntermediateDirectories: true,
-        attributes: [.posixPermissions: 0o700])
+    let fm = FileManager.default
+
+    func makeHeaderData(for headerCategory: String) throws -> Data {
       let metadata: [String: Any] = [
         "type": "mochilog-diagnostic-log", "formatVersion": version,
-        "category": category, "appVersion": legacy ? "unknown" : appVersion,
+        "category": headerCategory, "appVersion": legacy ? "unknown" : appVersion,
         "build": legacy ? "unknown" : build, "recordLayout": "timestamp | message",
         "createdAt": String(event.prefix(while: { $0 != " " })),
         "timeZone": TimeZone.autoupdatingCurrent.identifier,
       ]
-      let header =
-        Data("# ".utf8)
-        + (try JSONSerialization.data(withJSONObject: metadata, options: .sortedKeys))
-        + Data("\n".utf8)
-      let body = Data((event + "\n").utf8)
-      try appendBytes(body, to: file, initialHeader: header)
-      // Existing exchange offsets refer to this stream. Never rebuild or reorder it.
-      if !FileManager.default.fileExists(atPath: marker.path) {
-        var combinedMetadata = metadata
-        combinedMetadata["category"] = "combined"
-        let combinedHeader =
-          Data("# ".utf8)
-          + (try JSONSerialization.data(withJSONObject: combinedMetadata, options: .sortedKeys))
-          + Data("\n".utf8)
+      let json = try JSONSerialization.data(withJSONObject: metadata, options: .sortedKeys)
+      var result = Data()
+      result.reserveCapacity(json.count + 3)
+      result.append(contentsOf: "# ".utf8)
+      result.append(json)
+      result.append(10)
+      return result
+    }
+
+    do {
+      if !fm.fileExists(atPath: folder.path) {
+        try fm.createDirectory(
+          at: folder, withIntermediateDirectories: true,
+          attributes: [.posixPermissions: 0o700])
+      }
+      var body = Data()
+      body.reserveCapacity(event.utf8.count + 1)
+      body.append(contentsOf: event.utf8)
+      body.append(10)
+
+      // ファイル新規作成時のみヘッダ JSON を生成し、通常追記時のシリアライズを回避する
+      try appendBytes(body, to: file, makeInitialHeader: { try makeHeaderData(for: category) })
+      // 既存チャンクのオフセットを維持するため、互換ストリームは追記専用とする
+      if !fm.fileExists(atPath: marker.path) {
+        let combinedHeader = try makeHeaderData(for: "combined")
         try appendBytes(combinedHeader, to: aggregate)
         try combinedHeader.write(to: marker, options: .atomic)
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: marker.path)
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: marker.path)
       }
       try appendBytes(body, to: aggregate)
       return true
-    } catch { return false }  // Diagnostics must not interrupt collection or transfers.
+    } catch { return false }  // 診断ログの失敗で収集や転送を中断しない
   }
 
-  private static func appendBytes(_ bytes: Data, to url: URL, initialHeader: Data = Data()) throws {
-    if !FileManager.default.fileExists(atPath: url.path) {
-      try initialHeader.write(to: url, options: .atomic)
+  private static func appendBytes(
+    _ bytes: Data, to url: URL, makeInitialHeader: (() throws -> Data)? = nil
+  ) throws {
+    let fm = FileManager.default
+    let path = url.path
+    if !fm.fileExists(atPath: path) {
+      let header = try makeInitialHeader?() ?? Data()
+      var initial = Data()
+      initial.reserveCapacity(header.count + bytes.count)
+      initial.append(header)
+      initial.append(bytes)
+      try initial.write(to: url, options: .atomic)
+      try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+      ensuredPermissionPaths.insert(path)
+      return
     }
-    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    if !ensuredPermissionPaths.contains(path) {
+      try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+      ensuredPermissionPaths.insert(path)
+    }
     let handle = try FileHandle(forWritingTo: url)
     defer { try? handle.close() }
-    try handle.seekToEnd(); try handle.write(contentsOf: bytes)
+    try handle.seekToEnd()
+    try handle.write(contentsOf: bytes)
   }
 
   /// Only a validated date may select a folder for pruning or user deletion.
   static func removeDay(_ day: String, root: URL) {
-    guard day.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"#, options: .regularExpression) != nil else {
+    guard isValidDay(day) else {
       return
     }
+    lock.lock()
+    let dayPrefix = root.appendingPathComponent(day, isDirectory: true).path
+    let logPath = root.appendingPathComponent("\(day).log").path
+    ensuredPermissionPaths.remove(logPath)
+    ensuredPermissionPaths = ensuredPermissionPaths.filter { !$0.hasPrefix(dayPrefix) }
+    lock.unlock()
     try? FileManager.default.removeItem(at: root.appendingPathComponent("\(day).log"))
     try? FileManager.default.removeItem(at: root.appendingPathComponent(day, isDirectory: true))
   }

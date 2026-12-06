@@ -114,9 +114,13 @@ final class ICloudSyncManager: ObservableObject {
 
     DispatchQueue.main.async {
       if event.endDate == nil {
-        self.lastSyncStatus = .syncing
+        if self.lastSyncStatus != .syncing {
+          self.lastSyncStatus = .syncing
+        }
       } else {
-        self.lastSyncStatus = .success
+        if self.lastSyncStatus != .success {
+          self.lastSyncStatus = .success
+        }
         AppSettings.shared.lastICloudSyncDate = Date().timeIntervalSince1970
 
         // インポートイベント完了時（他デバイスからデータを受信した場合）は
@@ -335,13 +339,21 @@ final class ICloudSyncManager: ObservableObject {
     if let store = dataStore {
       let records = store.recordsDescending
       let invalid = records.filter { record in
-        let numbers = [
-          record.deflator, record.avgTemp, record.maxTemp, record.minTemp,
-          record.maxVoltage, record.minVoltage,
-        ].compactMap { $0 }
-        let dates = [record.logDate, record.createdAt] + [record.firstUseDate].compactMap { $0 }
-        return numbers.contains { !$0.isFinite }
-          || dates.contains { !$0.timeIntervalSince1970.isFinite }
+        if let v = record.deflator, !v.isFinite { return true }
+        if let v = record.avgTemp, !v.isFinite { return true }
+        if let v = record.maxTemp, !v.isFinite { return true }
+        if let v = record.minTemp, !v.isFinite { return true }
+        if let v = record.maxVoltage, !v.isFinite { return true }
+        if let v = record.minVoltage, !v.isFinite { return true }
+        if !record.logDate.timeIntervalSince1970.isFinite
+          || !record.createdAt.timeIntervalSince1970.isFinite
+        {
+          return true
+        }
+        if let firstUse = record.firstUseDate, !firstUse.timeIntervalSince1970.isFinite {
+          return true
+        }
+        return false
       }
       if records.isEmpty {
         report = L10n.string("cloud_diagnostic_no_data", table: "Language")
@@ -433,24 +445,27 @@ final class ICloudSyncManager: ObservableObject {
     // NSManagedObjectMergeError
     if nsError.domain == NSCocoaErrorDomain, nsError.code == NSManagedObjectMergeError {
       if let mergeConflicts = nsError.userInfo["conflictList"] as? [NSMergeConflict] {
+        var existingIDs = Set(unresolvedConflicts.map(\.recordID))
+        var appended: [SyncConflictItem] = []
         for conflict in mergeConflicts {
           // コンフリクトしたオブジェクトから必要なデータを抽出
           let sourceObject = conflict.sourceObject
           guard let recordID = sourceObject.value(forKey: "recordID") as? UUID else { continue }
+          guard existingIDs.insert(recordID).inserted else { continue }
 
           let localSnap = conflict.objectSnapshot ?? [:]
           let serverSnap = conflict.cachedSnapshot ?? [:]
 
-          let item = SyncConflictItem(
-            recordID: recordID,
-            localSnapshot: localSnap,
-            serverSnapshot: serverSnap
+          appended.append(
+            SyncConflictItem(
+              recordID: recordID,
+              localSnapshot: localSnap,
+              serverSnapshot: serverSnap
+            )
           )
-
-          // 既に同じrecordIDのコンフリクトがあれば追加しない
-          if !unresolvedConflicts.contains(where: { $0.recordID == recordID }) {
-            unresolvedConflicts.append(item)
-          }
+        }
+        if !appended.isEmpty {
+          unresolvedConflicts.append(contentsOf: appended)
         }
       }
     }

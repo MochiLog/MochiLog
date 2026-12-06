@@ -8,17 +8,21 @@ struct DailyLogCollectionPolicy: Sendable {
   let reason: Reason
   var shouldCollect: Bool { reason == .retry }
 
+  private static let timestampFormatterLock = NSLock()
+  private static let timestampFormatter = ISO8601DateFormatter()
+
   static func timestamp(_ date: Date) -> String {
-    let formatter = ISO8601DateFormatter()
-    formatter.timeZone = .current
-    return formatter.string(from: date)
+    timestampFormatterLock.lock()
+    defer { timestampFormatterLock.unlock() }
+    timestampFormatter.timeZone = .current
+    return timestampFormatter.string(from: date)
   }
 
-  static var japanCalendar: Calendar {
+  static let japanCalendar: Calendar = {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(identifier: "Asia/Tokyo")!
     return calendar
-  }
+  }()
 
   static func dayKey(_ date: Date = Date()) -> String {
     let parts = japanCalendar.dateComponents([.year, .month, .day], from: date)

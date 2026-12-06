@@ -69,6 +69,7 @@ final class MacTransferManager: ObservableObject {
   @Published private(set) var allowsCellularTransfer = UserDefaults.standard.bool(
     forKey: "MacTransferAllowsCellularData")
   private let queue = DispatchQueue(label: "net.ryuya-dev.MochiLog.mac-transfer")
+  private let deadlineQueue = DispatchQueue(label: "net.ryuya-dev.MochiLog.transfer-idle")
   private var browser: NWBrowser?
   private var pathMonitor: NWPathMonitor?
   private var pathSignature: String?
@@ -136,8 +137,53 @@ final class MacTransferManager: ObservableObject {
   private var endpoint: NWEndpoint?
   private var directRoutes: [NWEndpoint] = []
   private var routeIndex = 0
-  private var accumulated = Data()
+  private var activeReceiveBuffer: ReceiveBuffer?
+  private var currentReceivedBytes: Int { activeReceiveBuffer?.byteCount ?? 0 }
+  private var cachedDailyReceipt: DailyTransferReceipt?
+  private var cachedDailyImportFailures: DailyImportFailures?
+  private var cachedReceivedDigestLedger: [String: [String: Double]]?
   private var pendingAck: String?
+
+  /// NWConnection のコールバックキュー上でチャンクを蓄積し、毎チャンクの MainActor ホップを回避するバッファ
+  nonisolated private final class ReceiveBuffer: @unchecked Sendable {
+    private let countLock = NSLock()
+    private var _byteCount = 0
+    var data = Data()
+    var firstByteNotified = false
+    var capacityReserved = false
+
+    init() {}
+
+    var byteCount: Int {
+      countLock.lock()
+      defer { countLock.unlock() }
+      return _byteCount
+    }
+
+    func append(_ chunk: Data) {
+      data.append(chunk)
+      if !capacityReserved, data.count >= 4 {
+        capacityReserved = true
+        let bodyLength = data.prefix(4).reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        if bodyLength > 0, bodyLength <= UInt32(PCTransferRecoveryPolicy.maximumFrameBytes - 4) {
+          let target = min(Int(bodyLength) + 4, 4 * 1024 * 1024)
+          if target > data.count { data.reserveCapacity(target) }
+        }
+      }
+      countLock.lock()
+      _byteCount = data.count
+      countLock.unlock()
+    }
+
+    func takeData() -> Data {
+      let result = data
+      data = Data()
+      countLock.lock()
+      _byteCount = 0
+      countLock.unlock()
+      return result
+    }
+  }
   private var activeFileOffer:
     (
       hostID: UUID, token: String, digest: String,
@@ -192,22 +238,66 @@ final class MacTransferManager: ObservableObject {
     }
   }
 
-  private static func localTime(_ date: Date) -> String {
+  private static let localISOFormatter: ISO8601DateFormatter = {
     let formatter = ISO8601DateFormatter()
     formatter.timeZone = .autoupdatingCurrent
-    return formatter.string(from: date)
+    return formatter
+  }()
+
+  /// supportDiagnosticsData の generatedAt 用 UTC ISO8601 フォーマッタ（従来フォーマットを厳密維持）
+  private static let utcISOFormatter = ISO8601DateFormatter()
+
+  private static let archiveDayFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.timeZone = .autoupdatingCurrent
+    formatter.dateFormat = "yyyy-MM-dd"
+    return formatter
+  }()
+
+  private static let appVersionString: String =
+    Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown"
+  private static let appBuildString: String =
+    Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown"
+
+  private static var cachedDebugEvents: [String]?
+  private static var debugEventsMigratedCache = false
+  private static var lastDebugPruneKey: (day: String, retention: Int)?
+  private static var lastComputerPruneKeys: [UUID: (day: String, retention: Int)] = [:]
+
+  private static let proxiedDeviceRegex = try! NSRegularExpression(
+    pattern: #"^ProxiedDevice-[a-fA-F0-9]+$"#)
+  nonisolated private static let batteryLogMarkerCycleCount = Data("last_value_CycleCount".utf8)
+  nonisolated private static let batteryLogMarkerNominal = Data(
+    "last_value_NominalChargeCapacity".utf8)
+  nonisolated private static let batteryLogMarkerRawMax = Data(
+    "last_value_AppleRawMaxCapacity".utf8)
+
+  private static func localTime(_ date: Date) -> String {
+    localISOFormatter.string(from: date)
   }
 
   private var dailyReceipt: DailyTransferReceipt {
     get {
       let day = DailyLogCollectionPolicy.dayKey()
-      guard let data = UserDefaults.standard.data(forKey: Self.dailyReceiptKey),
+      if let cached = cachedDailyReceipt, cached.day == day {
+        return cached
+      }
+      let loaded: DailyTransferReceipt
+      if let data = UserDefaults.standard.data(forKey: Self.dailyReceiptKey),
         let receipt = try? JSONDecoder().decode(DailyTransferReceipt.self, from: data),
         receipt.day == day
-      else { return DailyTransferReceipt(day: day) }
-      return receipt
+      {
+        loaded = receipt
+      } else {
+        loaded = DailyTransferReceipt(day: day)
+      }
+      cachedDailyReceipt = loaded
+      return loaded
     }
     set {
+      cachedDailyReceipt = newValue
       if let data = try? JSONEncoder().encode(newValue) {
         UserDefaults.standard.set(data, forKey: Self.dailyReceiptKey)
       }
@@ -217,13 +307,23 @@ final class MacTransferManager: ObservableObject {
   private var dailyImportFailures: DailyImportFailures {
     get {
       let day = DailyLogCollectionPolicy.dayKey()
-      guard let data = UserDefaults.standard.data(forKey: Self.dailyImportFailuresKey),
+      if let cached = cachedDailyImportFailures, cached.day == day {
+        return cached
+      }
+      let loaded: DailyImportFailures
+      if let data = UserDefaults.standard.data(forKey: Self.dailyImportFailuresKey),
         let failures = try? JSONDecoder().decode(DailyImportFailures.self, from: data),
         failures.day == day
-      else { return DailyImportFailures(day: day) }
-      return failures
+      {
+        loaded = failures
+      } else {
+        loaded = DailyImportFailures(day: day)
+      }
+      cachedDailyImportFailures = loaded
+      return loaded
     }
     set {
+      cachedDailyImportFailures = newValue
       if let data = try? JSONEncoder().encode(newValue) {
         UserDefaults.standard.set(data, forKey: Self.dailyImportFailuresKey)
       }
@@ -297,11 +397,20 @@ final class MacTransferManager: ObservableObject {
     guard !dailyReceipt.hostReceived, let physicalID = pairing?.physicalDeviceID else {
       return
     }
-    let day = DailyLogCollectionPolicy.dayKey()
+    let now = Date()
+    let day = DailyLogCollectionPolicy.dayKey(now)
+    let jst = DailyLogCollectionPolicy.japanCalendar
+    let dayStart = jst.startOfDay(for: now)
+    let dayEnd = jst.date(byAdding: .day, value: 1, to: dayStart)
     guard
-      records.contains(where: {
-        $0.physicalDeviceID == physicalID && DailyLogCollectionPolicy.dayKey($0.logDate) == day
-          && !($0.osVersion?.lowercased().contains("watch") ?? false)
+      records.contains(where: { record in
+        guard record.physicalDeviceID == physicalID,
+          !(record.osVersion?.localizedCaseInsensitiveContains("watch") ?? false)
+        else { return false }
+        if let dayEnd {
+          return record.logDate >= dayStart && record.logDate < dayEnd
+        }
+        return DailyLogCollectionPolicy.dayKey(record.logDate) == day
       })
     else { return }
     var receipt = dailyReceipt
@@ -508,8 +617,12 @@ final class MacTransferManager: ObservableObject {
   private func pauseForNetwork() {
     reconnectTask?.cancel()
     reconnectTask = nil
+    browser?.browseResultsChangedHandler = nil
+    browser?.stateUpdateHandler = nil
     browser?.cancel()
     browser = nil
+    connection?.stateUpdateHandler = nil
+    connection?.pathUpdateHandler = nil
     connection?.cancel()
     connection = nil
     activeRequestNonce = nil
@@ -517,7 +630,7 @@ final class MacTransferManager: ObservableObject {
     activeResume = false
     endpoint = nil
     directRoutes = []
-    accumulated = Data()
+    activeReceiveBuffer = nil
     isReceiving = false
     connectionPhase = networkIsAvailable ? .waitingForWiFi : .offline
     status = MacTransferStatus.text(networkIsAvailable ? "mt_s_18" : "mt_s_19")
@@ -918,14 +1031,18 @@ final class MacTransferManager: ObservableObject {
     }
     reconnectTask?.cancel()
     reconnectTask = nil
+    browser?.browseResultsChangedHandler = nil
+    browser?.stateUpdateHandler = nil
     browser?.cancel()
     browser = nil
+    connection?.stateUpdateHandler = nil
+    connection?.pathUpdateHandler = nil
     connection?.cancel()
     connection = nil
     activeRequestNonce = nil
     activePauseUntil = nil
     activeResume = false
-    accumulated = Data()
+    activeReceiveBuffer = nil
     endpoint = nil
     directRoutes = []
     routeIndex = 0
@@ -1131,18 +1248,23 @@ final class MacTransferManager: ObservableObject {
     revocationTimer = nil
     reconnectTask?.cancel()
     reconnectTask = nil
+    pathMonitor?.pathUpdateHandler = nil
     pathMonitor?.cancel()
     pathMonitor = nil
     pathSignature = nil
     hasNetworkPath = false
     Self.appendDebugEvent("Connection: stopped")
+    browser?.browseResultsChangedHandler = nil
+    browser?.stateUpdateHandler = nil
     browser?.cancel()
     browser = nil
+    connection?.stateUpdateHandler = nil
+    connection?.pathUpdateHandler = nil
     connection?.cancel()
     connection = nil
     activeRequestNonce = nil
     usingLegacyTransfer = false
-    accumulated = Data()
+    activeReceiveBuffer = nil
     endpoint = nil
     directRoutes = []
     routeIndex = 0
@@ -1193,6 +1315,7 @@ final class MacTransferManager: ObservableObject {
     let finish = {
       guard !finished else { return }
       finished = true
+      connection.stateUpdateHandler = nil
       connection.cancel()
       let task = backgroundTask
       DispatchQueue.main.async {
@@ -1202,11 +1325,13 @@ final class MacTransferManager: ObservableObject {
     backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "MochiLog Mac presence") {
       transferQueue.async { finish() }
     }
+    var framedPayload = payload
+    framedPayload.append(10)
     connection.stateUpdateHandler = { state in
       switch state {
       case .ready:
         connection.send(
-          content: payload + Data([10]),
+          content: framedPayload,
           completion: .contentProcessed { error in
             if error != nil {
               finish()
@@ -1298,10 +1423,12 @@ final class MacTransferManager: ObservableObject {
     Self.appendDebugEvent("PC transfer failure: " + error.diagnosticDescription)
     responseDeadline?.cancel()
     responseDeadline = nil
+    failed.stateUpdateHandler = nil
+    failed.pathUpdateHandler = nil
     failed.cancel()
     connection = nil
     activeRequestNonce = nil
-    accumulated = Data()
+    activeReceiveBuffer = nil
     isReceiving = false
     if routeIndex < directRoutes.count && (routeIndex + 1 < directRoutes.count || endpoint != nil) {
       routeIndex += 1
@@ -1578,7 +1705,7 @@ final class MacTransferManager: ObservableObject {
     activeRequestNonce = nonce
     activePauseUntil = pauseUntil
     activeResume = resume
-    accumulated = Data()
+    activeReceiveBuffer = nil
     connection.pathUpdateHandler = { [weak self, weak connection] path in
       NetworkAccessDiagnostics.shared.recordPath(path, component: "pc-transfer")
       Task { @MainActor in
@@ -1595,8 +1722,8 @@ final class MacTransferManager: ObservableObject {
         self.pauseForNetwork()
       }
     }
-    connection.stateUpdateHandler = { [weak self] state in
-      guard let self else { return }
+    connection.stateUpdateHandler = { [weak self, weak connection] state in
+      guard let self, let connection else { return }
       switch state {
       case .preparing:
         Task { @MainActor in Self.appendDebugEvent("Connection: preparing") }
@@ -1605,11 +1732,14 @@ final class MacTransferManager: ObservableObject {
           guard self.isRunning, self.connection === connection else { return }
           self.responseDeadline?.progress()
           Self.appendDebugEvent("Connection: ready")
+          var framedPayload = payload
+          framedPayload.append(10)
           connection.send(
-            content: payload + Data([10]),
-            completion: .contentProcessed { error in
+            content: framedPayload,
+            completion: .contentProcessed { [weak self, weak connection] error in
               Task { @MainActor in
-                guard self.isRunning, self.connection === connection else { return }
+                guard let self, let connection, self.isRunning, self.connection === connection
+                else { return }
                 if let error {
                   self.routeFailed(
                     connection,
@@ -1639,7 +1769,7 @@ final class MacTransferManager: ObservableObject {
               error,
               phase: self.requestSentUptime == 0
                 ? "connecting" : (self.firstByteUptime == 0 ? "waiting-first-byte" : "receiving"),
-              denied: self.transferNetworkDenied, receivedBytes: self.accumulated.count))
+              denied: self.transferNetworkDenied, receivedBytes: self.currentReceivedBytes))
         }
       case .cancelled:
         Task { @MainActor in Self.appendDebugEvent("Connection: cancelled") }
@@ -1667,76 +1797,104 @@ final class MacTransferManager: ObservableObject {
   private func startResponseDeadline(on connection: NWConnection) {
     responseDeadline?.cancel()
     responseDeadline = ProgressDeadline(
-      interval: 25, queue: DispatchQueue(label: "net.ryuya-dev.MochiLog.transfer-idle")
+      interval: 25, queue: deadlineQueue
     ) { [weak self, weak connection] in
       Task { @MainActor in
         guard let self, let connection, self.isRunning, self.connection === connection else {
           return
         }
+        let receivedBytes = self.currentReceivedBytes
         let phase =
           self.requestSentUptime == 0
           ? "sending" : (self.firstByteUptime == 0 ? "waiting-first-byte" : "receiving")
         Self.appendDebugEvent(
-          "Transfer timeout: phase=\(phase), idleSeconds=25, receivedBytes=\(self.accumulated.count), request=\(self.activeRequestNonce?.uuidString ?? "none")"
+          "Transfer timeout: phase=\(phase), idleSeconds=25, receivedBytes=\(receivedBytes), request=\(self.activeRequestNonce?.uuidString ?? "none")"
         )
         self.routeFailed(
           connection,
           error: PCConnectionFailure.timeout(
             phase: phase == "receiving" ? "receiving" : "waiting-first-byte",
-            bytes: self.accumulated.count, denied: self.transferNetworkDenied))
+            bytes: receivedBytes, denied: self.transferNetworkDenied))
       }
     }
   }
 
   private func receive(on connection: NWConnection) {
-    let deadline = responseDeadline
+    let buffer = ReceiveBuffer()
+    activeReceiveBuffer = buffer
+    receiveLoop(on: connection, buffer: buffer, deadline: responseDeadline)
+  }
+
+  /// コールバックキュー上でチャンクを蓄積し、初回バイトと完了・エラー時のみ MainActor へ通知する
+  private nonisolated func receiveLoop(
+    on connection: NWConnection, buffer: ReceiveBuffer, deadline: ProgressDeadline?
+  ) {
     connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) {
       [weak self] data, _, complete, error in
       guard let self else { return }
-      if let data, !data.isEmpty { deadline?.progress() }
-      Task { @MainActor in
-        guard self.isRunning, self.connection === connection else { return }
-        if let data, !data.isEmpty, self.firstByteUptime == 0 {
-          self.firstByteUptime = ProcessInfo.processInfo.systemUptime
-          Self.appendDebugEvent(
-            "Transfer trace: first byte request=\(self.activeRequestNonce?.uuidString ?? "none"), waitMs=\(Int((self.firstByteUptime - self.requestSentUptime) * 1000))"
-          )
+      if let data, !data.isEmpty {
+        deadline?.progress()
+        if !buffer.firstByteNotified {
+          buffer.firstByteNotified = true
+          let firstByteTime = ProcessInfo.processInfo.systemUptime
+          Task { @MainActor in
+            guard self.isRunning, self.connection === connection else { return }
+            if self.firstByteUptime == 0 {
+              self.firstByteUptime = firstByteTime
+              Self.appendDebugEvent(
+                "Transfer trace: first byte request=\(self.activeRequestNonce?.uuidString ?? "none"), waitMs=\(Int((firstByteTime - self.requestSentUptime) * 1000))"
+              )
+            }
+            if self.connectionPhase != .receiving {
+              self.connectionPhase = .receiving
+            }
+          }
         }
-        if let data { self.accumulated.append(data) }
-        if let data, !data.isEmpty { self.connectionPhase = .receiving }
-        let frameComplete: Bool
-        do {
-          frameComplete = try PCTransferRecoveryPolicy.frameIsComplete(self.accumulated)
-        } catch {
+        buffer.append(data)
+      }
+      let frameComplete: Bool
+      do {
+        frameComplete = try PCTransferRecoveryPolicy.frameIsComplete(buffer.data)
+      } catch {
+        let receivedBytes = buffer.byteCount
+        Task { @MainActor in
+          guard self.isRunning, self.connection === connection else { return }
           self.routeFailed(
             connection,
             error: .init(
               .invalidData, phase: "response-framing", error: error,
-              receivedBytes: self.accumulated.count))
-          return
+              receivedBytes: receivedBytes))
         }
-        if frameComplete {
-          // TCP EOF may be delayed or absent even after the entire authenticated
-          // frame arrived. Do not discard it while waiting for the peer to close.
+        return
+      }
+      if frameComplete {
+        let bytes = buffer.takeData()
+        Task { @MainActor in
+          guard self.isRunning, self.connection === connection else { return }
+          // TCP EOF が遅延・欠落しても、認証可能な完全フレームが揃っていれば処理を進める
           Self.appendDebugEvent(
-            "Transfer: complete frame received; bytes=\(self.accumulated.count), peerClosed=\(complete); authenticating"
+            "Transfer: complete frame received; bytes=\(bytes.count), peerClosed=\(complete); authenticating"
           )
-          let bytes = self.accumulated
-          self.accumulated = Data()
           self.finish(bytes, connection: connection)
-        } else if let error {
+        }
+      } else if let error {
+        let receivedBytes = buffer.byteCount
+        Task { @MainActor in
+          guard self.isRunning, self.connection === connection else { return }
           self.routeFailed(
             connection,
             error: PCConnectionFailure.classify(
               error, phase: "receiving", denied: self.transferNetworkDenied,
-              receivedBytes: self.accumulated.count))
-        } else if complete {
-          let bytes = self.accumulated
-          self.accumulated = Data()
-          self.finish(bytes, connection: connection)
-        } else {
-          self.receive(on: connection)
+              receivedBytes: receivedBytes))
         }
+      } else if complete {
+        let bytes = buffer.takeData()
+        Task { @MainActor in
+          guard self.isRunning, self.connection === connection else { return }
+          self.finish(bytes, connection: connection)
+        }
+      } else {
+        self.receiveLoop(on: connection, buffer: buffer, deadline: deadline)
       }
     }
   }
@@ -1744,7 +1902,10 @@ final class MacTransferManager: ObservableObject {
   private func finish(_ bytes: Data, connection: NWConnection) {
     responseDeadline?.cancel()
     responseDeadline = nil
+    activeReceiveBuffer = nil
     defer {
+      connection.stateUpdateHandler = nil
+      connection.pathUpdateHandler = nil
       connection.cancel()
       self.connection = nil
       activeRequestNonce = nil
@@ -1806,15 +1967,19 @@ final class MacTransferManager: ObservableObject {
         // The Mac has processed the final file acknowledgement and returned
         // an authenticated terminal reply. Only now may imports begin.
         let report = plain.dropFirst(2)
+        // 同一レスポンスに対して JSON パースを1回だけ実行して使い回す
+        let parsedReport = report.isEmpty ? nil : (try? JSONSerialization.jsonObject(with: report))
+        let reportDictionary = parsedReport as? [String: Any]
+        let reportStringMap = parsedReport as? [String: String]
         if !usingLegacyTransfer,
-          let json = (try? JSONSerialization.jsonObject(with: report)) as? [String: Any],
+          let json = reportDictionary,
           json["cloudSharingVersion"] as? String == "1",
           !cloudCapableHosts.contains(pairing.hostID)
         {
           rememberCloudCapability(pairing.hostID)
           Task { await self.refreshCloudPolicies() }
         }
-        if let offer = try? JSONSerialization.jsonObject(with: report) as? [String: String],
+        if let offer = reportStringMap,
           offer["type"] == "file-offer", let token = offer["token"],
           let digest = offer["sha256"], digest.count == 64,
           digest.allSatisfy({ $0.isHexDigit }),
@@ -1868,7 +2033,7 @@ final class MacTransferManager: ObservableObject {
           }
           return
         }
-        if let control = try? JSONSerialization.jsonObject(with: report) as? [String: String],
+        if let control = reportStringMap,
           control["type"] == "file-offer"
         {
           Self.appendDebugEvent(
@@ -1881,7 +2046,7 @@ final class MacTransferManager: ObservableObject {
           )
         }
         activeFileOffer = nil
-        if let control = try? JSONSerialization.jsonObject(with: report) as? [String: String],
+        if let control = reportStringMap,
           control["type"] == "unpair"
         {
           do { try unpair(pairing.hostID) } catch {
@@ -1891,7 +2056,7 @@ final class MacTransferManager: ObservableObject {
           isReceiving = false
           return
         }
-        if let control = try? JSONSerialization.jsonObject(with: report) as? [String: String],
+        if let control = reportStringMap,
           control["type"] == "daily-pause-ack",
           control["until"] == activePauseUntil
         {
@@ -1911,7 +2076,7 @@ final class MacTransferManager: ObservableObject {
           if let wait = automaticWait() { scheduleReconnect(after: wait) } else { advancePairing() }
           return
         }
-        if let control = try? JSONSerialization.jsonObject(with: report) as? [String: String],
+        if let control = reportStringMap,
           control["type"] == "daily-resume-ack", activeResume
         {
           var receipt = dailyReceipt
@@ -1930,7 +2095,7 @@ final class MacTransferManager: ObservableObject {
           return
         }
         if !report.isEmpty, report.count <= 16_384,
-          let object = try? JSONSerialization.jsonObject(with: report) as? [String: Any],
+          let object = reportDictionary,
           object["schema"] as? Int == 1,
           ["macOS", "Windows"].contains(object["platform"] as? String ?? "")
         {
@@ -2036,7 +2201,7 @@ final class MacTransferManager: ObservableObject {
       if shared != nil {
         guard let offer = activeFileOffer, offer.hostID == pairing.hostID,
           offer.token == name, offer.decision == "send",
-          Self.hashDigest(Data(plain.dropFirst(2 + nameLength))) == offer.digest
+          Self.hashDigest(plain.dropFirst(2 + nameLength)) == offer.digest
         else {
           throw TransferError.invalidPayload
         }
@@ -2084,7 +2249,10 @@ final class MacTransferManager: ObservableObject {
         UserDefaults.standard.set(name, forKey: pendingAckKey)
         status = MacTransferStatus.text("mt_s_10")
         isReceiving = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.pull() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+          guard let self, self.isRunning, self.pairing?.hostID == pairing.hostID else { return }
+          self.pull()
+        }
         return
       }
       let content = plain.dropFirst(2 + nameLength)
@@ -2101,7 +2269,7 @@ final class MacTransferManager: ObservableObject {
         withIntermediateDirectories: true)
       let destination = folder.appendingPathComponent(filename)
       if !FileManager.default.fileExists(atPath: destination.path) {
-        try Data(content).write(to: destination, options: .atomic)
+        try content.write(to: destination, options: .atomic)
       }
       Self.appendDebugEvent("Transfer: saved \(filename), \(content.count) bytes")
       Self.appendDebugEvent(
@@ -2116,7 +2284,10 @@ final class MacTransferManager: ObservableObject {
       pendingAck = name
       UserDefaults.standard.set(name, forKey: pendingAckKey)
       status = MacTransferStatus.text("mt_s_11", kind, filename)
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.pull() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+        guard let self, self.isRunning, self.pairing?.hostID == pairing.hostID else { return }
+        self.pull()
+      }
     } catch {
       let failure: PCConnectionFailure
       if let crypto = error as? CryptoKitError {
@@ -2183,11 +2354,15 @@ final class MacTransferManager: ObservableObject {
   }
 
   private static func storedFileIDs(for key: String, pairing: MacTransferPairing) -> Set<String> {
-    // Older builds stored absolute sandbox paths. The container UUID may change
-    // when the app is updated, so retain only paths found in the current inbox.
-    Set(
-      (UserDefaults.standard.stringArray(forKey: key) ?? []).compactMap { value in
-        let marker = "/MacTransferInbox/\(pairing.physicalDeviceID.uuidString)/"
+    guard let values = UserDefaults.standard.stringArray(forKey: key), !values.isEmpty,
+      let folder = try? inbox(for: pairing)
+    else { return [] }
+    let prefix = folder.standardizedFileURL.path + "/"
+    let marker = "/MacTransferInbox/\(pairing.physicalDeviceID.uuidString)/"
+    let fm = FileManager.default
+    // ループ外で inbox パスを1回だけ解決し、毎要素での createDirectory / queueToken 重複を回避する
+    return Set(
+      values.compactMap { value in
         let relative: String
         if value.hasPrefix("/") {
           guard let range = value.range(of: marker, options: .caseInsensitive) else { return nil }
@@ -2195,33 +2370,42 @@ final class MacTransferManager: ObservableObject {
         } else {
           relative = value
         }
-        guard let file = fileURL(for: relative, pairing: pairing) else { return nil }
-        return storedFileID(for: file, pairing: pairing)
+        guard !relative.hasPrefix("/") else { return nil }
+        let file = folder.appendingPathComponent(relative).standardizedFileURL
+        guard queueToken(for: file, prefix: prefix) != nil, fm.fileExists(atPath: file.path)
+        else { return nil }
+        return String(file.path.dropFirst(prefix.count))
       })
   }
 
   private static func fileURL(for identifier: String, pairing: MacTransferPairing) -> URL? {
     guard let folder = try? inbox(for: pairing), !identifier.hasPrefix("/") else { return nil }
+    let prefix = folder.standardizedFileURL.path + "/"
     let file = folder.appendingPathComponent(identifier).standardizedFileURL
-    guard queueToken(for: file, pairing: pairing) != nil,
+    guard queueToken(for: file, prefix: prefix) != nil,
       FileManager.default.fileExists(atPath: file.path)
     else { return nil }
     return file
   }
 
   private static func storedFileID(for file: URL, pairing: MacTransferPairing) -> String? {
-    guard queueToken(for: file, pairing: pairing) != nil,
-      let folder = try? inbox(for: pairing)
-    else { return nil }
+    guard let folder = try? inbox(for: pairing) else { return nil }
     let prefix = folder.standardizedFileURL.path + "/"
-    return String(file.standardizedFileURL.path.dropFirst(prefix.count))
+    let standardized = file.standardizedFileURL
+    guard queueToken(for: standardized, prefix: prefix) != nil else { return nil }
+    return String(standardized.path.dropFirst(prefix.count))
   }
 
   private static func queueToken(for file: URL, pairing: MacTransferPairing) -> String? {
     guard let folder = try? inbox(for: pairing) else { return nil }
     let prefix = folder.standardizedFileURL.path + "/"
-    guard file.standardizedFileURL.path.hasPrefix(prefix) else { return nil }
-    let parts = file.standardizedFileURL.path.dropFirst(prefix.count).split(separator: "/")
+    return queueToken(for: file.standardizedFileURL, prefix: prefix)
+  }
+
+  private static func queueToken(for standardizedFile: URL, prefix: String) -> String? {
+    let path = standardizedFile.path
+    guard path.hasPrefix(prefix) else { return nil }
+    let parts = path.dropFirst(prefix.count).split(separator: "/")
     if parts.first == "Shared" {
       let token = parts.joined(separator: "::")
       return CloudSharedLogToken.parse(token)?.value
@@ -2230,15 +2414,15 @@ final class MacTransferManager: ObservableObject {
       filename.hasPrefix("Analytics-"), filename.hasSuffix(".ips.ca.synced")
     else { return nil }
     if parts.count == 1 { return filename }
-    if parts.count == 2, ["Host", "Watch"].contains(String(parts[0])) {
+    if parts.count == 2, parts[0] == "Host" || parts[0] == "Watch" {
       return "\(parts[0])::\(filename)"
     }
-    if parts.count == 3, ["Host", "Watch"].contains(String(parts[0])),
-      String(parts[1]).range(
-        of: #"^ProxiedDevice-[a-fA-F0-9]+$"#,
-        options: .regularExpression) != nil
-    {
-      return "\(parts[0])::\(parts[1])::\(filename)"
+    if parts.count == 3, parts[0] == "Host" || parts[0] == "Watch" {
+      let devicePart = String(parts[1])
+      let range = NSRange(devicePart.startIndex..., in: devicePart)
+      if proxiedDeviceRegex.firstMatch(in: devicePart, range: range) != nil {
+        return "\(parts[0])::\(parts[1])::\(filename)"
+      }
     }
     return nil
   }
@@ -2266,36 +2450,46 @@ final class MacTransferManager: ObservableObject {
     }
   }
 
-  private static func hashDigest(_ data: Data) -> String {
-    SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+  private static func hashDigest<D: DataProtocol>(_ data: D) -> String {
+    RawBatteryField.hexString(SHA256.hash(data: data))
   }
 
   private static func digest(of file: URL) -> String? {
     guard let bytes = try? Data(contentsOf: file, options: .mappedIfSafe) else {
       return nil
     }
-    return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    return RawBatteryField.hexString(SHA256.hash(data: bytes))
   }
 
-  private func receivedDigestSource(_ digest: String, physicalDeviceID: UUID, recordOrigin: UUID?)
-    -> String?
-  {
-    let ledger =
+  private func receivedDigestLedger() -> [String: [String: Double]] {
+    if let cached = cachedReceivedDigestLedger { return cached }
+    let loaded =
       UserDefaults.standard.dictionary(forKey: Self.receivedDigestKey)
       as? [String: [String: Double]] ?? [:]
+    cachedReceivedDigestLedger = loaded
+    return loaded
+  }
+
+  private func receivedDigestSource(
+    _ digest: String, physicalDeviceID: UUID, recordOrigin: UUID?, includeInbox: Bool = true
+  ) -> String? {
+    let ledger = receivedDigestLedger()
     if ledger[physicalDeviceID.uuidString]?[digest] != nil { return "imported" }
-    // A different computer can offer the same file before the first import finishes.
+    // O(1) の保存済みレコード照合をディスク走査より先に評価する（優先順位は従来と完全同一）
+    if let recordOrigin,
+      savedRecordIDs.contains(CloudSharedLogToken.recordID(origin: recordOrigin, digest: digest))
+    {
+      return "iCloud record"
+    }
+    guard includeInbox else { return nil }
+    // 別コンピュータから同じファイルが先に届いていないか Inbox を確認し、見つかり次第短絡する
     let inInbox = pairings.contains { host in
       allInboxFiles(for: host).contains {
         (CloudLogSharingState.sharedToken(in: $0)?.origin ?? host.physicalDeviceID)
           == physicalDeviceID && Self.digest(of: $0) == digest
       }
     }
-    if let recordOrigin,
-      savedRecordIDs.contains(CloudSharedLogToken.recordID(origin: recordOrigin, digest: digest))
-    {
-      return "iCloud record"
-    }
+    if inInbox { return "inbox" }
     let localRoot = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("MacTransferInbox/LocalDevice/" + physicalDeviceID.uuidString)
     let localFiles =
@@ -2306,11 +2500,14 @@ final class MacTransferManager: ObservableObject {
     let inLocal = localFiles.contains {
       $0.lastPathComponent.hasPrefix("Analytics-") && Self.digest(of: $0) == digest
     }
-    return (inInbox || inLocal) ? "inbox" : nil
+    return inLocal ? "inbox" : nil
   }
 
-  func receivedLocalDigestState(_ digest: String, parentID: UUID, recordOrigin: UUID?) -> String? {
-    receivedDigestSource(digest, physicalDeviceID: parentID, recordOrigin: recordOrigin)
+  func receivedLocalDigestState(
+    _ digest: String, parentID: UUID, recordOrigin: UUID?, includeInbox: Bool = true
+  ) -> String? {
+    receivedDigestSource(
+      digest, physicalDeviceID: parentID, recordOrigin: recordOrigin, includeInbox: includeInbox)
   }
   func rememberLocalDigest(_ file: URL, parentID: UUID) {
     rememberReceivedDigest(of: file, physicalDeviceID: parentID)
@@ -2318,9 +2515,7 @@ final class MacTransferManager: ObservableObject {
 
   private func rememberReceivedDigest(of file: URL, physicalDeviceID: UUID) {
     guard let digest = Self.digest(of: file) else { return }
-    var ledger =
-      UserDefaults.standard.dictionary(forKey: Self.receivedDigestKey)
-      as? [String: [String: Double]] ?? [:]
+    var ledger = receivedDigestLedger()
     var values = ledger[physicalDeviceID.uuidString] ?? [:]
     values[digest] = Date().timeIntervalSince1970
     if values.count > 10_000 {
@@ -2329,6 +2524,7 @@ final class MacTransferManager: ObservableObject {
       { values.removeValue(forKey: key) }
     }
     ledger[physicalDeviceID.uuidString] = values
+    cachedReceivedDigestLedger = ledger
     UserDefaults.standard.set(ledger, forKey: Self.receivedDigestKey)
   }
 
@@ -2363,32 +2559,40 @@ final class MacTransferManager: ObservableObject {
   }
 
   nonisolated static func looksLikeBatteryLog(_ bytes: Data) -> Bool {
-    var lines = 0
-    for byte in bytes where byte == 10 {
-      lines += 1
-      if lines >= 100 { break }
+    // memchr を使って高速に改行100個をカウントする
+    let hasEnoughLines: Bool = bytes.withUnsafeBytes { rawBuffer in
+      guard let base = rawBuffer.baseAddress, rawBuffer.count >= 100 else { return false }
+      var cursor = base
+      var remaining = rawBuffer.count
+      var lines = 0
+      while remaining > 0 {
+        guard let found = memchr(cursor, 10, remaining) else { break }
+        lines += 1
+        if lines >= 100 { return true }
+        let advance = cursor.distance(to: found) + 1
+        cursor = cursor.advanced(by: advance)
+        remaining -= advance
+      }
+      return false
     }
-    guard lines >= 100 else { return false }
-    return [
-      "last_value_CycleCount", "last_value_NominalChargeCapacity",
-      "last_value_AppleRawMaxCapacity",
-    ].allSatisfy {
-      bytes.range(of: Data($0.utf8)) != nil
-    }
+    guard hasEnoughLines else { return false }
+    return bytes.range(of: batteryLogMarkerCycleCount) != nil
+      && bytes.range(of: batteryLogMarkerNominal) != nil
+      && bytes.range(of: batteryLogMarkerRawMax) != nil
   }
 
   func supportDiagnosticsData() -> Data {
     let defaults = UserDefaults.standard
-    var recentEvents = Array(Self.debugEvents().suffix(30))
+    let allEvents = Self.debugEvents()
+    let originalRecentEvents = Array(allEvents.suffix(30))
     var object: [String: Any] = [
       "schema": 1,
-      "generatedAt": ISO8601DateFormatter().string(from: Date()),
+      "generatedAt": Self.utcISOFormatter.string(from: Date()),
       "platform": "iOS",
       "diagnosticLogFormatVersion": DiagnosticLogArchive.formatVersion,
       "osVersion": ProcessInfo.processInfo.operatingSystemVersionString,
-      "appVersion": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
-        ?? "unknown",
-      "build": Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown",
+      "appVersion": Self.appVersionString,
+      "build": Self.appBuildString,
       "deviceModel": DeviceLibrary.localModelIdentifier() ?? "unknown",
       "paired": pairing != nil,
       "pairedComputers": pairings.count,
@@ -2399,11 +2603,11 @@ final class MacTransferManager: ObservableObject {
       "unconfirmedFiles": defaults.stringArray(forKey: unconfirmedKey)?.count ?? 0,
       "confirmedFiles": defaults.stringArray(forKey: confirmedKey)?.count ?? 0,
       "pendingAcknowledgement": pendingAck != nil,
-      "recentEvents": recentEvents,
+      "recentEvents": originalRecentEvents,
     ]
     object["settingsSnapshot"] = try? JSONSerialization.jsonObject(
       with: MobileSupportSettings.capture(manager: self))
-    object["lastPairingEvent"] = Self.debugEvents().last { $0.contains("PC pairing:") }
+    object["lastPairingEvent"] = allEvents.last { $0.contains("PC pairing:") }
     object["lastAppDiagnostic"] = CrashDiagnostics.shared.summary()
     if debugManifestSnapshot == nil
       || Date().timeIntervalSince(debugManifestCapturedAt ?? .distantPast) > 600
@@ -2432,16 +2636,35 @@ final class MacTransferManager: ObservableObject {
         object["archiveChunk"] = chunk
       }
     }
+    func serialize(_ candidate: [String: Any]) -> Data {
+      (try? JSONSerialization.data(withJSONObject: candidate, options: [.sortedKeys]))
+        ?? Data("{}".utf8)
+    }
+    let initialData = serialize(object)
+    if initialData.count <= 8_192 { return initialData }
+    // recentEvents の先頭削除件数を二分探索し、1件ずつ削除した場合と完全に同一の出力を O(log N) で得る
+    if !originalRecentEvents.isEmpty {
+      var low = 1
+      var high = originalRecentEvents.count
+      var bestData: Data?
+      while low <= high {
+        let mid = (low + high) / 2
+        object["recentEvents"] = Array(originalRecentEvents.dropFirst(mid))
+        let candidate = serialize(object)
+        if candidate.count <= 8_192 {
+          bestData = candidate
+          high = mid - 1
+        } else {
+          low = mid + 1
+        }
+      }
+      if let bestData { return bestData }
+      object["recentEvents"] = [] as [String]
+    }
     while true {
-      let data =
-        (try? JSONSerialization.data(
-          withJSONObject: object,
-          options: [.sortedKeys])) ?? Data("{}".utf8)
+      let data = serialize(object)
       if data.count <= 8_192 { return data }
-      if !recentEvents.isEmpty {
-        recentEvents.removeFirst()
-        object["recentEvents"] = recentEvents
-      } else if var chunk = object["archiveChunk"] as? [String: Any],
+      if var chunk = object["archiveChunk"] as? [String: Any],
         let encoded = chunk["data"] as? String,
         let bytes = Data(base64Encoded: encoded), bytes.count > 128
       {
@@ -2452,10 +2675,7 @@ final class MacTransferManager: ObservableObject {
         object.removeValue(forKey: "lastAppDiagnostic")
         object.removeValue(forKey: "settingsSnapshot")
         // Keep the complete day manifest so older retained days can catch up.
-        return
-          (try? JSONSerialization.data(
-            withJSONObject: object,
-            options: [.sortedKeys])) ?? Data("{}".utf8)
+        return serialize(object)
       }
     }
   }
@@ -2617,6 +2837,9 @@ final class MacTransferManager: ObservableObject {
     }
     UserDefaults.standard.removeObject(forKey: Self.debugEventsKey)
     UserDefaults.standard.set(true, forKey: Self.debugMigratedKey)
+    Self.cachedDebugEvents = []
+    Self.debugEventsMigratedCache = true
+    Self.lastDebugPruneKey = nil
   }
 
   func macDebugLogText() -> String {
@@ -2628,7 +2851,10 @@ final class MacTransferManager: ObservableObject {
   }
 
   private static func debugEvents() -> [String] {
-    UserDefaults.standard.stringArray(forKey: debugEventsKey) ?? []
+    if let cached = cachedDebugEvents { return cached }
+    let loaded = UserDefaults.standard.stringArray(forKey: debugEventsKey) ?? []
+    cachedDebugEvents = loaded
+    return loaded
   }
 
   private static var debugArchiveDirectory: URL {
@@ -2781,57 +3007,61 @@ final class MacTransferManager: ObservableObject {
   }
 
   private static func pruneComputerArchive(for hostID: UUID) {
-    let directory = computerArchiveDirectory(for: hostID)
     let days = UserDefaults.standard.integer(forKey: debugRetentionKey)
     let retention = days == 0 ? 30 : min(365, max(7, days))
+    let now = Date()
+    let today = archiveDayString(now)
+    if let last = lastComputerPruneKeys[hostID], last.day == today, last.retention == retention {
+      return
+    }
+    lastComputerPruneKeys[hostID] = (today, retention)
+    let directory = computerArchiveDirectory(for: hostID)
     let cutoff = archiveDayString(
-      Calendar.current.date(
-        byAdding: .day,
-        value: 1 - retention, to: Date()) ?? Date())
+      Calendar.current.date(byAdding: .day, value: 1 - retention, to: now) ?? now)
     for old in archiveDays(in: directory) where old < cutoff {
       try? FileManager.default.removeItem(
-        at:
-          directory.appendingPathComponent("\(old).log"))
+        at: directory.appendingPathComponent("\(old).log"))
     }
   }
 
   private static func archiveDayString(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.calendar = Calendar(identifier: .gregorian)
-    formatter.timeZone = .autoupdatingCurrent
-    formatter.dateFormat = "yyyy-MM-dd"
-    return formatter.string(from: date)
+    archiveDayFormatter.string(from: date)
   }
 
   @discardableResult
   private static func appendToArchive(_ event: String, legacy: Bool = false) -> Bool {
     DiagnosticLogArchive.append(
       event, root: debugArchiveDirectory,
-      appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown",
-      build: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "unknown", legacy: legacy)
+      appVersion: appVersionString,
+      build: appBuildString, legacy: legacy)
   }
 
   private static func migrateDebugEvents() {
-    guard !UserDefaults.standard.bool(forKey: debugMigratedKey) else { return }
+    guard !debugEventsMigratedCache else { return }
+    if UserDefaults.standard.bool(forKey: debugMigratedKey) {
+      debugEventsMigratedCache = true
+      return
+    }
     let events = debugEvents()
     guard events.allSatisfy({ appendToArchive($0, legacy: true) }) else { return }
     UserDefaults.standard.set(true, forKey: debugMigratedKey)
+    debugEventsMigratedCache = true
+    lastDebugPruneKey = nil
     pruneDebugArchive()
   }
 
   private static func pruneDebugArchive() {
     let days = UserDefaults.standard.integer(forKey: debugRetentionKey)
     let retention = days == 0 ? 30 : min(365, max(7, days))
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.calendar = Calendar(identifier: .gregorian)
-    formatter.timeZone = .autoupdatingCurrent
-    formatter.dateFormat = "yyyy-MM-dd"
-    let cutoff = formatter.string(
-      from: Calendar.current.date(
-        byAdding: .day,
-        value: 1 - retention, to: Date()) ?? Date())
+    let now = Date()
+    let today = archiveDayString(now)
+    // 同日かつ保持日数未変更ならディレクトリ全走査をスキップする
+    if let last = lastDebugPruneKey, last.day == today, last.retention == retention {
+      return
+    }
+    lastDebugPruneKey = (today, retention)
+    let cutoff = archiveDayString(
+      Calendar.current.date(byAdding: .day, value: 1 - retention, to: now) ?? now)
     for day in archiveDays() where day < cutoff {
       DiagnosticLogArchive.removeDay(day, root: debugArchiveDirectory)
     }
@@ -2842,11 +3072,10 @@ final class MacTransferManager: ObservableObject {
     let normalized = String(message.replacingOccurrences(of: "\n", with: " ").prefix(1024))
     var events = debugEvents()
     guard events.last?.hasSuffix(" | \(normalized)") != true else { return }
-    let formatter = ISO8601DateFormatter()
-    formatter.timeZone = .autoupdatingCurrent
-    let event = "\(formatter.string(from: Date())) | \(normalized)"
+    let event = "\(localISOFormatter.string(from: Date())) | \(normalized)"
     events.append(event)
     if events.count > 300 { events.removeFirst(events.count - 300) }
+    cachedDebugEvents = events
     UserDefaults.standard.set(events, forKey: debugEventsKey)
     if appendToArchive(event) { pruneDebugArchive() }
   }

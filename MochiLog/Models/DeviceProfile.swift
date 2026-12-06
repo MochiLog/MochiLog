@@ -102,6 +102,15 @@ struct DeviceProfileEntry: Codable, Equatable, Identifiable {
 
 /// Pure catalog operations also used by the regression tests.
 enum DeviceProfileCatalog {
+  /// 識別子検証用の事前コンパイル済み正規表現
+  private static let identifierRegex = try! NSRegularExpression(
+    pattern: "^((iPhone|iPad|Watch|iPod)[0-9]+,[0-9]+|A[0-9]{4})$")
+
+  static func isValidIdentifier(_ value: String) -> Bool {
+    let range = NSRange(value.startIndex..., in: value)
+    return identifierRegex.firstMatch(in: value, range: range) != nil
+  }
+
   static func conflicts(_ entry: DeviceProfileEntry, bundled: [DeviceProfile]) -> [DeviceProfile] {
     let matches = bundled.filter { entry.current.matches($0) || entry.original.matches($0) }
       .sorted { $0.id < $1.id }
@@ -117,7 +126,8 @@ enum DeviceProfileCatalog {
     }
   }
 
-  static func validationError(_ profile: DeviceProfile, others: [DeviceProfile]) -> String? {
+  /// 単一プロファイル内の整合性のみを検証する（他プロファイルとの重複チェックは除外）
+  static func selfValidationError(_ profile: DeviceProfile) -> String? {
     if profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
       return "profile_name_required"
     }
@@ -129,23 +139,20 @@ enum DeviceProfileCatalog {
     if !(1...100000).contains(profile.capacity) && !permitsUnknownCapacity {
       return "profile_capacity_invalid"
     }
-    if profile.identifiers.contains(where: {
-      $0.range(
-        of: "^((iPhone|iPad|Watch|iPod)[0-9]+,[0-9]+|A[0-9]{4})$", options: .regularExpression)
-        == nil
-    })
-      || Set(profile.identifiers).count != profile.identifiers.count
-    {
-      return "profile_identifiers_invalid"
+    var identifierSet = Set<String>()
+    identifierSet.reserveCapacity(profile.identifiers.count)
+    for identifier in profile.identifiers {
+      guard isValidIdentifier(identifier), identifierSet.insert(identifier).inserted else {
+        return "profile_identifiers_invalid"
+      }
     }
-    if profile.boards.contains(where: { $0.key.isEmpty || !profile.identifiers.contains($0.value) })
-    {
+    if profile.boards.contains(where: { $0.key.isEmpty || !identifierSet.contains($0.value) }) {
       return "profile_boards_invalid"
     }
     if Set(profile.modelNumbers).count != profile.modelNumbers.count {
       return "profile_model_numbers_invalid"
     }
-    if profile.modelNumbersByIdentifier.contains(where: { !profile.identifiers.contains($0.key) }) {
+    if profile.modelNumbersByIdentifier.contains(where: { !identifierSet.contains($0.key) }) {
       return "profile_model_numbers_invalid"
     }
     if Set(profile.capacityVariants.map(\.configuration)).count != profile.capacityVariants.count
@@ -156,13 +163,28 @@ enum DeviceProfileCatalog {
     {
       return "profile_sim_capacities_invalid"
     }
-    if others.contains(where: { $0.id != profile.id && profile.matches($0) }) {
+    return nil
+  }
+
+  static func validationError(_ profile: DeviceProfile, others: [DeviceProfile]) -> String? {
+    if let error = selfValidationError(profile) {
+      return error
+    }
+    let identifierSet = Set(profile.identifiers)
+    if others.contains(where: { other in
+      other.id != profile.id
+        && (profile.name.caseInsensitiveCompare(other.name) == .orderedSame
+          || !identifierSet.isDisjoint(with: other.identifiers))
+    }) {
       return "profile_duplicate"
     }
-    if others.contains(where: { other in
-      other.id != profile.id && !Set(other.boards.keys).isDisjoint(with: profile.boards.keys)
-    }) {
-      return "profile_board_duplicate"
+    if !profile.boards.isEmpty {
+      let boardKeys = Set(profile.boards.keys)
+      if others.contains(where: { other in
+        other.id != profile.id && !boardKeys.isDisjoint(with: other.boards.keys)
+      }) {
+        return "profile_board_duplicate"
+      }
     }
     return nil
   }

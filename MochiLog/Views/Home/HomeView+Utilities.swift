@@ -36,9 +36,12 @@ extension HomeView {
       ?? designCapacityOverride ?? result.designCapacity ?? 0
     let reviewID: UUID? = pendingBatchReview.flatMap { pending in
       guard let origin = pendingSourcePhysicalDeviceID,
-        pending.signature.physicalDeviceID == origin,
-        let bytes = try? Data(contentsOf: pending.sourceURL, options: .mappedIfSafe)
+        pending.signature.physicalDeviceID == origin
       else { return nil }
+      if let cached = pending.expectedRecordID { return cached }
+      guard let bytes = try? Data(contentsOf: pending.sourceURL, options: .mappedIfSafe) else {
+        return nil
+      }
       let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
       return CloudSharedLogToken.recordID(origin: origin, digest: digest)
     }
@@ -89,20 +92,16 @@ extension HomeView {
 
   /// レコードを削除する
   func deleteRecords(_ items: [BatteryRecord]) {
+    guard !items.isEmpty else { return }
     withAnimation(.snappy) {
-      for item in items {
-        // 選択中のレコードが削除対象なら先に選択を解除
-        if let selected = selectedRecord, selected.id == item.id {
-          selectedRecord = nil
-        }
-        dataStore.delete(item)
+      if let selected = selectedRecord, items.contains(where: { $0.id == selected.id }) {
+        selectedRecord = nil
       }
+      dataStore.deleteBatch(items)
     }
     // 保存はアニメーション外で行う
-    Task.detached(priority: .userInitiated) {
-      await MainActor.run {
-        self.dataStore.save()
-      }
+    Task { @MainActor in
+      self.dataStore.save()
     }
   }
 
@@ -126,13 +125,21 @@ extension HomeView {
   /// 日付とデバイス名で重複レコードを検索する（日単位）
   func hasDuplicateRecord(on date: Date, deviceName: String, physicalDeviceID: UUID? = nil) -> Bool
   {
+    let calendar = Calendar.current
+    let dayStart = calendar.startOfDay(for: date)
+    let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)
     let localID =
       physicalDeviceID == nil
       ? PhysicalDeviceIdentityStore.identityForLocallyRecognizedLog(
         modelCode: DeviceLibrary.getIdentifierForDeviceName(deviceName)) : nil
     return records.contains { existing in
-      // 日付を「日単位」で比較（時刻は無視）
-      let sameDate = Calendar.current.isDate(existing.logDate, inSameDayAs: date)
+      // 日付を「日単位」で比較（時刻は無視、ループ外で1回算出した範囲で比較）
+      let sameDate: Bool
+      if let dayEnd {
+        sameDate = existing.logDate >= dayStart && existing.logDate < dayEnd
+      } else {
+        sameDate = calendar.isDate(existing.logDate, inSameDayAs: date)
+      }
       guard sameDate else { return false }
 
       if let physicalDeviceID {
@@ -151,9 +158,17 @@ extension HomeView {
   }
 
   func hasAmbiguousLegacyRecord(on date: Date, deviceName: String) -> Bool {
-    records.contains {
-      $0.physicalDeviceID == nil && $0.deviceName == deviceName
-        && Calendar.current.isDate($0.logDate, inSameDayAs: date)
+    let calendar = Calendar.current
+    let dayStart = calendar.startOfDay(for: date)
+    let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart)
+    return records.contains { existing in
+      guard existing.physicalDeviceID == nil && existing.deviceName == deviceName else {
+        return false
+      }
+      if let dayEnd {
+        return existing.logDate >= dayStart && existing.logDate < dayEnd
+      }
+      return calendar.isDate(existing.logDate, inSameDayAs: date)
     }
   }
 
@@ -187,69 +202,60 @@ extension HomeView {
 
 // MARK: - データ整合性
 extension HomeView {
-  /// 起動時に「Unknown」デバイス名を解決する
-  func reconcileUnknownDeviceNames() {
+  /// 起動時やデータ更新時に「Unknown」デバイス名と未登録設計容量を1パスで補完する
+  func reconcileRecordsIfNeeded() {
     var needsSave = false
     for record in records {
-      guard record.deviceName == "Unknown",
+      if record.deviceName == "Unknown",
         let code = record.deviceModelCode,
         let resolved = DeviceLibrary.getDeviceName(for: code)
-      else {
-        continue
+      {
+        record.deviceName = resolved
+        needsSave = true
       }
-      record.deviceName = resolved
-      needsSave = true
+
+      // 0 は「未登録・情報なし」を表す（既存コードとの互換性維持）
+      if record.designCapacity == 0 {
+        var resolvedCapacity: Int?
+        if let code = record.deviceModelCode,
+          let resolvedName = DeviceLibrary.getDeviceName(for: code),
+          let cap = DeviceLibrary.getCapacity(for: resolvedName),
+          cap > 0
+        {
+          resolvedCapacity = cap
+        } else if let cap = DeviceLibrary.getCapacity(for: record.deviceName), cap > 0 {
+          resolvedCapacity = cap
+        }
+
+        if let cap = resolvedCapacity {
+          record.designCapacity = cap
+          // 設計容量が埋まったら診断結果を再計算する
+          if record.rawCapacity > 0 {
+            let rawRatio = (Double(record.rawCapacity) / Double(cap)) * 100.0
+            if rawRatio < 80.0 {
+              record.diagnosticResult = L10n.string("diag_replace_recommended", table: "Records")
+            } else if rawRatio < 90.0 {
+              record.diagnosticResult = L10n.string("diag_slightly_degraded", table: "Records")
+            } else {
+              record.diagnosticResult = L10n.string("diag_normal", table: "Records")
+            }
+          }
+          needsSave = true
+        }
+      }
     }
     if needsSave {
       dataStore.save()
     }
   }
 
+  /// 起動時に「Unknown」デバイス名を解決する
+  func reconcileUnknownDeviceNames() {
+    reconcileRecordsIfNeeded()
+  }
+
   /// 起動時にライブラリに設計容量が登録されていない既存レコードを補完する
   func reconcileMissingDesignCapacities() {
-    var needsSave = false
-    for record in records {
-      // 0 は「未登録・情報なし」を表す (既存のコードとの互換性維持)
-      guard record.designCapacity == 0 else { continue }
-
-      // まずは model code から解決を試みる
-      if let code = record.deviceModelCode,
-        let resolvedName = DeviceLibrary.getDeviceName(for: code),
-        let cap = DeviceLibrary.getCapacity(for: resolvedName),
-        cap > 0
-      {
-        record.designCapacity = cap
-        // 設計容量が埋まったら診断結果を再計算する
-        if record.rawCapacity > 0 {
-          let rawRatio = (Double(record.rawCapacity) / Double(cap)) * 100.0
-          if rawRatio < 80.0 {
-            record.diagnosticResult = L10n.string("diag_replace_recommended", table: "Records")
-          } else if rawRatio < 90.0 {
-            record.diagnosticResult = L10n.string("diag_slightly_degraded", table: "Records")
-          } else {
-            record.diagnosticResult = L10n.string("diag_normal", table: "Records")
-          }
-        }
-        needsSave = true
-        continue
-      }
-
-      // 次に deviceName から解決できるか試す
-      if let cap = DeviceLibrary.getCapacity(for: record.deviceName), cap > 0 {
-        record.designCapacity = cap
-        if record.rawCapacity > 0 {
-          let rawRatio = (Double(record.rawCapacity) / Double(cap)) * 100.0
-          if rawRatio < 80.0 {
-            record.diagnosticResult = L10n.string("diag_replace_recommended", table: "Records")
-          } else if rawRatio < 90.0 {
-            record.diagnosticResult = L10n.string("diag_slightly_degraded", table: "Records")
-          } else {
-            record.diagnosticResult = L10n.string("diag_normal", table: "Records")
-          }
-        }
-        needsSave = true
-      }
-    }
-    if needsSave { dataStore.save() }
+    reconcileRecordsIfNeeded()
   }
 }

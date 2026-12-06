@@ -42,32 +42,80 @@ struct DeviceCatalog: Codable, Equatable {
 
   func validate() throws {
     guard schemaVersion == Self.schemaVersion else { throw CatalogError.unsupportedSchema }
-    guard revision > 0, revision <= 9999999999, !profiles.isEmpty, profiles.count <= 2000,
-      Set(profiles.map(\.id)).count == profiles.count
+    guard revision > 0, revision <= 9999999999, !profiles.isEmpty, profiles.count <= 2000
     else { throw CatalogError.invalidData }
-    var seen: [DeviceProfile] = []
+
+    var seenIDs = Set<String>()
+    seenIDs.reserveCapacity(profiles.count)
+    var seenIdentifiers = Set<String>()
+    var seenBoards = Set<String>()
+    var seenASCIINames = Set<String>()
+    seenASCIINames.reserveCapacity(profiles.count)
+    var seenNonASCIINames: [String] = []
+
+    @inline(__always)
+    func isValidText(_ text: String) -> Bool {
+      text.count <= 200
+        && !text.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
+    }
+
     for profile in profiles {
-      let strings =
-        [profile.id, profile.name, profile.soc] + profile.identifiers
-        + Array(profile.boards.keys) + profile.modelNumbers
-        + profile.modelNumbersByIdentifier.values.flatMap { $0 }
-      guard !profile.id.isEmpty, profile.id.count <= 200,
-        strings.allSatisfy({
-          $0.count <= 200
-            && !$0.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
-        }),
+      guard !profile.id.isEmpty, seenIDs.insert(profile.id).inserted else {
+        throw CatalogError.invalidData
+      }
+      guard isValidText(profile.id), isValidText(profile.name), isValidText(profile.soc),
         profile.identifiers.count <= 40, profile.boards.count <= 80,
         profile.modelNumbers.count <= 80,
-        profile.modelNumbersByIdentifier.values.allSatisfy({ $0.count <= 80 }),
+        profile.identifiers.allSatisfy(isValidText),
+        profile.boards.keys.allSatisfy(isValidText),
+        profile.modelNumbers.allSatisfy(isValidText),
+        profile.modelNumbersByIdentifier.values.allSatisfy({
+          $0.count <= 80 && $0.allSatisfy(isValidText)
+        }),
         profile.capacityVariants.allSatisfy({ ($0.region?.count ?? 0) <= 100 })
       else { throw CatalogError.invalidData }
-      // A zero reference means the capacity is unknown, never a measured zero.
+
+      // 容量0は実測0ではなく設計容量未確定を表す。
       var checked = profile
       checked.capacity = max(1, checked.capacity)
       guard (0...100000).contains(profile.capacity),
-        DeviceProfileCatalog.validationError(checked, others: seen) == nil
+        DeviceProfileCatalog.selfValidationError(checked) == nil
       else { throw CatalogError.invalidData }
-      seen.append(profile)
+
+      // 機種名の重複チェック（ASCII は Set、非 ASCII を含む場合は caseInsensitiveCompare で厳密照合）
+      let isASCII = profile.name.utf8.allSatisfy { $0 < 0x80 }
+      if isASCII {
+        let lowered = profile.name.lowercased()
+        if !seenASCIINames.insert(lowered).inserted
+          || seenNonASCIINames.contains(where: {
+            profile.name.caseInsensitiveCompare($0) == .orderedSame
+          })
+        {
+          throw CatalogError.invalidData
+        }
+      } else {
+        if seenASCIINames.contains(where: {
+          profile.name.caseInsensitiveCompare($0) == .orderedSame
+        })
+          || seenNonASCIINames.contains(where: {
+            profile.name.caseInsensitiveCompare($0) == .orderedSame
+          })
+        {
+          throw CatalogError.invalidData
+        }
+        seenNonASCIINames.append(profile.name)
+      }
+
+      for identifier in profile.identifiers {
+        guard seenIdentifiers.insert(identifier).inserted else {
+          throw CatalogError.invalidData
+        }
+      }
+      for board in profile.boards.keys {
+        guard seenBoards.insert(board).inserted else {
+          throw CatalogError.invalidData
+        }
+      }
     }
   }
 

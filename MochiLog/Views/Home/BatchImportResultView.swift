@@ -25,6 +25,8 @@ struct FileImportResult: Identifiable {
   /// Keep the original inbox file until a manual import is durably saved.
   var sourceURL: URL? = nil
   var reviewSignature: BatchReviewSignature? = nil
+  /// バックグラウンドで事前計算済みの転送レコードID（メインスレッドでのファイル再読込を防ぐ）
+  var transportRecordID: UUID? = nil
 
   /// インポートステータス
   enum ImportStatus: Equatable {
@@ -90,6 +92,7 @@ struct PendingBatchReview {
   let sourceURL: URL
   let signature: BatchReviewSignature
   let existingRecordIDs: Set<UUID>
+  var expectedRecordID: UUID? = nil
 }
 
 // MARK: - 結果画面ビュー
@@ -103,24 +106,47 @@ struct BatchImportResultView: View {
   let onResolve: (FileImportResult) -> Void
   let onDismiss: () -> Void
 
-  // MARK: - 集計値（処理完了済みのみカウント）
+  /// 1パスでステータス件数を集計する軽量構造体
+  private struct SummaryCounts {
+    var completed = 0
+    var processing = 0
+    var success = 0
+    var duplicate = 0
+    var needsReview = 0
+    var error = 0
+    var isAllDone: Bool { processing == 0 }
 
-  private var completedCount: Int { results.filter { $0.status.isCompleted }.count }
-  private var processingCount: Int { results.filter { $0.status == .processing }.count }
-  private var successCount: Int { results.filter { $0.status == .success }.count }
-  private var duplicateCount: Int { results.filter { $0.status == .duplicate }.count }
-  private var needsReviewCount: Int { results.filter { $0.status == .needsReview }.count }
-  private var errorCount: Int { results.filter { $0.status == .error }.count }
-  private var isAllDone: Bool { processingCount == 0 }
+    init(_ results: [FileImportResult]) {
+      for item in results {
+        switch item.status {
+        case .processing:
+          processing += 1
+        case .success:
+          completed += 1
+          success += 1
+        case .duplicate:
+          completed += 1
+          duplicate += 1
+        case .needsReview:
+          completed += 1
+          needsReview += 1
+        case .error:
+          completed += 1
+          error += 1
+        }
+      }
+    }
+  }
 
   // MARK: - Body
 
   var body: some View {
+    let counts = SummaryCounts(results)
     NavigationStack {
       ScrollView {
         VStack(spacing: 16) {
-          summaryCard
-          resultList
+          summaryCard(counts: counts)
+          resultList(isAllDone: counts.isAllDone)
         }
         .frame(maxWidth: 850)
         .frame(maxWidth: .infinity)
@@ -137,19 +163,19 @@ struct BatchImportResultView: View {
           }
           .fontWeight(.semibold)
           // 全件完了まで非活性
-          .disabled(!isAllDone)
+          .disabled(!counts.isAllDone)
         }
       }
     }
-    .interactiveDismissDisabled(!isAllDone)
+    .interactiveDismissDisabled(!counts.isAllDone)
   }
 
   // MARK: - サマリーカード
 
-  private var summaryCard: some View {
+  private func summaryCard(counts: SummaryCounts) -> some View {
     VStack(spacing: 14) {
       // ヘッダー行：処理状況メッセージ
-      if isAllDone {
+      if counts.isAllDone {
         Label {
           Text(String(format: L10n.string("completed_count", table: "BatchImport"), results.count))
             .font(.headline)
@@ -163,12 +189,12 @@ struct BatchImportResultView: View {
             .scaleEffect(0.85)
           Text(
             String(
-              format: L10n.string("progress_count", table: "BatchImport"), completedCount,
+              format: L10n.string("progress_count", table: "BatchImport"), counts.completed,
               results.count)
           )
           .font(.headline)
           .contentTransition(.numericText())
-          .animation(.spring(duration: 0.3), value: completedCount)
+          .animation(.spring(duration: 0.3), value: counts.completed)
         }
       }
 
@@ -181,25 +207,25 @@ struct BatchImportResultView: View {
         spacing: 16
       ) {
         summaryBadge(
-          count: successCount,
+          count: counts.success,
           label: L10n.string("saved", table: "BatchImport"),
           color: FileImportResult.ImportStatus.success.color,
           icon: "checkmark.circle.fill"
         )
         summaryBadge(
-          count: duplicateCount,
+          count: counts.duplicate,
           label: L10n.string("duplicate", table: "BatchImport"),
           color: FileImportResult.ImportStatus.duplicate.color,
           icon: "arrow.triangle.2.circlepath.circle.fill"
         )
         summaryBadge(
-          count: needsReviewCount,
+          count: counts.needsReview,
           label: L10n.string("manual_selection", table: "BatchImport"),
           color: FileImportResult.ImportStatus.needsReview.color,
           icon: "hand.raised.fill"
         )
         summaryBadge(
-          count: errorCount,
+          count: counts.error,
           label: L10n.string("error", table: "BatchImport"),
           color: FileImportResult.ImportStatus.error.color,
           icon: "xmark.circle.fill"
@@ -211,7 +237,7 @@ struct BatchImportResultView: View {
     .frame(maxWidth: .infinity)
     .background(Color(uiColor: .secondarySystemGroupedBackground))
     .clipShape(RoundedRectangle(cornerRadius: 16))
-    .animation(.spring(duration: 0.4), value: isAllDone)
+    .animation(.spring(duration: 0.4), value: counts.isAllDone)
   }
 
   /// サマリーカード内の1列バッジ
@@ -236,7 +262,7 @@ struct BatchImportResultView: View {
 
   // MARK: - 結果リスト
 
-  private var resultList: some View {
+  private func resultList(isAllDone: Bool) -> some View {
     LazyVStack(spacing: 0) {
       ForEach(results) { result in
         ResultRowView(

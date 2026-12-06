@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 struct StatisticsView: View {
@@ -9,20 +10,31 @@ struct StatisticsView: View {
     self.recordsByDevice = Dictionary(grouping: filteredRecords, by: \.deviceName)
   }
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-  @ObservedObject private var appSettings = AppSettings.shared
+  private let appSettings = AppSettings.shared
+  @State private var deviceSortOrder = AppSettings.shared.deviceSortOrder
+  @State private var analysisDataSource = AppSettings.shared.analysisDataSource
+  @State private var accentColor = AppSettings.shared.accentColor
 
   private var deviceNames: [String] {
     let names = Set(recordsByDevice.keys)
     var remaining = names
-    let preferred = appSettings.deviceSortOrder.filter { remaining.remove($0) != nil }
+    let preferred = deviceSortOrder.filter { remaining.remove($0) != nil }
     return preferred + remaining.sorted()
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      VStack(alignment: .leading, spacing: 5) {
-        Label(L10n.string("statistics", table: "Analytics"), systemImage: "chart.bar.xaxis")
-          .font(.headline)
+      VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .center, spacing: 10) {
+          MochiIconBadge(
+            systemName: "chart.bar.xaxis",
+            tint: accentColor.color,
+            size: 30,
+            iconFont: .caption.weight(.semibold)
+          )
+          Text(L10n.string("statistics", table: "Analytics"))
+            .font(.headline)
+        }
         Text(L10n.string("statistics_scope", table: "Analytics"))
           .font(.caption).foregroundStyle(.secondary)
       }
@@ -47,6 +59,15 @@ struct StatisticsView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .mochiCard()
     .accessibilityIdentifier("analytics.statistics")
+    .onReceive(appSettings.$deviceSortOrder.removeDuplicates()) { newValue in
+      if deviceSortOrder != newValue { deviceSortOrder = newValue }
+    }
+    .onReceive(appSettings.$analysisDataSource.removeDuplicates()) { newValue in
+      if analysisDataSource != newValue { analysisDataSource = newValue }
+    }
+    .onReceive(appSettings.$accentColor.removeDuplicates()) { newValue in
+      if accentColor != newValue { accentColor = newValue }
+    }
   }
 
   @ViewBuilder
@@ -55,7 +76,7 @@ struct StatisticsView: View {
     let latest = records.max {
       if $0.logDate != $1.logDate { return $0.logDate < $1.logDate }
       if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
-      return $0.id.uuidString < $1.id.uuidString
+      return SelectedRecordDeletion.isUUIDAscending($0.id, $1.id)
     }
     if let latest {
       let first = records.filter {
@@ -64,31 +85,45 @@ struct StatisticsView: View {
       .min {
         if $0.logDate != $1.logDate { return $0.logDate < $1.logDate }
         if $0.createdAt != $1.createdAt { return $0.createdAt < $1.createdAt }
-        return $0.id.uuidString < $1.id.uuidString
+        return SelectedRecordDeletion.isUUIDAscending($0.id, $1.id)
       }
-      VStack(alignment: .leading, spacing: 18) {
-        VStack(alignment: .leading, spacing: 5) {
-          Text(DeviceLibrary.localizedName(for: name)).font(.headline)
-          Text(latest.logDate, style: .date)
-            .font(.caption).foregroundStyle(.secondary)
+      let latestHealth = health(latest)
+      let statusColor = healthColor(latestHealth)
+      let innerShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+
+      VStack(alignment: .leading, spacing: 16) {
+        HStack(alignment: .center, spacing: 10) {
+          MochiIconBadge(
+            systemName: MochiDeviceSymbol.systemName(for: name),
+            tint: accentColor.color,
+            size: 32,
+            iconFont: .subheadline.weight(.semibold)
+          )
+          VStack(alignment: .leading, spacing: 2) {
+            Text(DeviceLibrary.localizedName(for: name))
+              .font(.headline)
+            Text(latest.logDate, style: .date)
+              .font(.caption)
+              .foregroundStyle(.secondary)
+          }
         }
         VStack(alignment: .leading, spacing: 6) {
           Text(
             L10n.string(
-              appSettings.analysisDataSource == .nominal
+              analysisDataSource == .nominal
                 ? "stat_latest_nominal" : "stat_latest_actual", table: "Analytics")
           )
           .font(.caption).foregroundStyle(.secondary)
-          Text(percent(health(latest)))
-            .font(.system(.largeTitle, design: .rounded, weight: .semibold))
+          Text(percent(latestHealth))
+            .font(.system(.largeTitle, design: .rounded, weight: .bold))
             .monospacedDigit()
-            .foregroundStyle(healthColor(health(latest)))
+            .foregroundStyle(statusColor)
         }
         Divider()
         let layout =
           dynamicTypeSize.isAccessibilitySize
-          ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
-          : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+          ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+          : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
         layout {
           metric(
             L10n.string("record_count", table: "Analytics"), value: records.count.formatted(),
@@ -98,16 +133,18 @@ struct StatisticsView: View {
             icon: "arrow.triangle.2.circlepath")
         }
         VStack(alignment: .leading, spacing: 6) {
-          let canCompare = first != nil && health(latest).isFinite && health(latest) > 0
+          let canCompare = first != nil && latestHealth.isFinite && latestHealth > 0
           metric(
             L10n.string("stat_health_change", table: "Analytics"),
-            value: canCompare ? capacityChange(health(latest) - health(first!)) : "—",
+            value: canCompare ? capacityChange(latestHealth - health(first!)) : "—",
             icon: "arrow.left.arrow.right")
           if canCompare, let first {
             Text(
               "\(first.logDate.formatted(date: .abbreviated, time: .omitted)) – \(latest.logDate.formatted(date: .abbreviated, time: .omitted))"
             )
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.caption)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
             Text(L10n.string("stat_health_change_note", table: "Analytics"))
               .font(.caption).foregroundStyle(.secondary)
           } else {
@@ -116,19 +153,20 @@ struct StatisticsView: View {
           }
         }
       }
-      .padding(20)
+      .padding(18)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .background(
-        Color(uiColor: .tertiarySystemGroupedBackground),
-        in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-      )
+      .background(Color(uiColor: .tertiarySystemGroupedBackground), in: innerShape)
+      .overlay {
+        innerShape
+          .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
+      }
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("statistics.device.\(name)")
     }
   }
 
   private func health(_ record: BatteryRecord) -> Double {
-    appSettings.analysisDataSource == .nominal ? record.nominalHealthPercent : record.healthPercent
+    analysisDataSource == .nominal ? record.nominalHealthPercent : record.healthPercent
   }
 
   private func percent(_ value: Double) -> String {
@@ -157,7 +195,7 @@ struct StatisticsView: View {
     if !percent.isFinite { return .secondary }
     if percent < 80 { return .red }
     if percent < 90 { return .orange }
-    return appSettings.accentColor.color
+    return accentColor.color
   }
 }
 

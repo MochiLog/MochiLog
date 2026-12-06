@@ -100,10 +100,9 @@ struct LogParser {
     var result = ParseResult()
     var headerJSONString: String?
     var hardwareJSONString: String?
-    var lastBatteryJSONString: String?
-    var lastCompleteBatteryJSONString: String?
+    var batteryJSONCandidates: [String] = []
 
-    // 1パスで必要なJSONを走査する
+    // 1パスで必要なJSONを走査する（バッテリー候補は収集のみ行い、後段で末尾から逆順デコードする）
     text.enumerateLines { line, _ in
       if headerJSONString == nil, line.contains("timestamp") {
         headerJSONString = extractJSON(from: line)
@@ -115,27 +114,17 @@ struct LogParser {
 
       if line.contains("NominalChargeCapacity") {
         if let json = extractJSON(from: line) {
-          lastBatteryJSONString = json
-          // Watch logs can end with BatteryShutdownHistogram rows that contain
-          // NominalChargeCapacity but no cycle count or raw capacity. Keep the
-          // latest complete measurement instead of replacing it with that row.
-          if let data = json.data(using: .utf8),
-            let battery = try? JSONDecoder().decode(BatteryJSON.self, from: data),
-            let message = battery.message,
-            message.last_value_CycleCount != nil,
-            let nominal = message.last_value_NominalChargeCapacity, nominal > 0,
-            let raw = message.last_value_AppleRawMaxCapacity, raw > 0
-          {
-            lastCompleteBatteryJSONString = json
-          }
+          batteryJSONCandidates.append(json)
         }
       }
     }
 
+    let decoder = JSONDecoder()
+
     // 1. ヘッダー情報の取得 (timestamp, os_version)
     if let headerMatch = headerJSONString,
       let headerData = headerMatch.data(using: .utf8),
-      let header = try? JSONDecoder().decode(HeaderJSON.self, from: headerData)
+      let header = try? decoder.decode(HeaderJSON.self, from: headerData)
     {
 
       if let ts = header.timestamp {
@@ -148,15 +137,14 @@ struct LogParser {
     // 2. スペック情報の取得 (deviceCapacity, dramSize)
     if let hwMatch = hardwareJSONString,
       let hwData = hwMatch.data(using: .utf8),
-      let hw = try? JSONDecoder().decode(HardwareJSON.self, from: hwData)
+      let hw = try? decoder.decode(HardwareJSON.self, from: hwData)
     {
 
       if let cap = hw.deviceCapacity { result.storage = "\(cap) GB" }
       if let dram = hw.dramSize {
         if dram.isFinite, dram >= 0 {
           if dram.rounded() == dram {
-            // A valid JSON Double can exceed Int.max. Discard only this
-            // optional metadata field, without losing the battery measurement.
+            // JSONの数値がInt.maxを超える場合はこの任意項目のみ破棄し、計測本体は保持する
             if let whole = Int(exactly: dram) { result.ram = "\(whole) GB" }
           } else {
             result.ram = "\(dram) GB"
@@ -166,18 +154,23 @@ struct LogParser {
       result.productSku = hw.productSku?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    // 3. バッテリー情報の取得 (最後に見つかったものだけ採用)
-    guard let lastMatch = lastCompleteBatteryJSONString ?? lastBatteryJSONString,
-      let batData = lastMatch.data(using: .utf8),
-      let batObj = try? JSONDecoder().decode(BatteryJSON.self, from: batData),
-      let msg = batObj.message,
-      msg.last_value_CycleCount != nil,
-      let nominalValue = msg.last_value_NominalChargeCapacity, nominalValue > 0,
-      let rawValue = msg.last_value_AppleRawMaxCapacity, rawValue > 0
-    else {
+    // 3. バッテリー情報の取得（末尾から逆順に探索し、最新の完全な計測行が見つかった時点で打ち切る）
+    var matchedBattery: (obj: BatteryJSON, msg: BatteryJSON.Message)?
+    for candidate in batteryJSONCandidates.reversed() {
+      guard let data = candidate.data(using: .utf8),
+        let battery = try? decoder.decode(BatteryJSON.self, from: data),
+        let message = battery.message,
+        message.last_value_CycleCount != nil,
+        let nominal = message.last_value_NominalChargeCapacity, nominal > 0,
+        let raw = message.last_value_AppleRawMaxCapacity, raw > 0
+      else { continue }
+      matchedBattery = (battery, message)
+      break
+    }
 
+    guard let (batObj, msg) = matchedBattery else {
       let msg =
-        lastBatteryJSONString == nil
+        batteryJSONCandidates.isEmpty
         ? L10n.string("import_no_battery_measurements", table: "Home")
         : L10n.string("import_invalid_battery_format", table: "Home")
       result.failureDescription = msg

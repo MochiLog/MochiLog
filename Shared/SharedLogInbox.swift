@@ -4,10 +4,10 @@ import Foundation
 /// becomes visible to the app after every attachment has finished loading.
 enum SharedLogInbox {
   static let groupIdentifier = "group.net.ryuya-dev.MochiLog"
-  static var root: URL? {
-    FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupIdentifier)?
-      .appendingPathComponent("SharedLogInbox", isDirectory: true)
-  }
+  /// App Group のルートURLはプロセス実行中不変のためキャッシュする
+  static let root: URL? = FileManager.default.containerURL(
+    forSecurityApplicationGroupIdentifier: groupIdentifier)?
+    .appendingPathComponent("SharedLogInbox", isDirectory: true)
 
   static func begin(at root: URL) throws -> URL {
     let batch = root.appendingPathComponent("." + UUID().uuidString + ".pending", isDirectory: true)
@@ -52,7 +52,7 @@ enum SharedLogInbox {
     let batches = try FileManager.default.contentsOfDirectory(
       at: root, includingPropertiesForKeys: nil
     )
-    .filter { $0.pathExtension == "ready" }.sorted { $0.path < $1.path }
+    .filter { $0.pathExtension == "ready" }
     var files: [URL] = []
     for batch in batches {
       guard

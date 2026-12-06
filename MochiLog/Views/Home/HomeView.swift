@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 // MARK: - メインタブビュー
 struct MainTabView: View {
   @EnvironmentObject var dataStore: DataStore
-  @ObservedObject private var appSettings = AppSettings.shared
+  private let appSettings = AppSettings.shared
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @ObservedObject private var deviceProfiles = DeviceProfileStore.shared
   @State private var showingProfileConflicts = false
@@ -18,14 +18,19 @@ struct MainTabView: View {
   @State private var exactDuplicateExtraCount = 0
   @State private var selectedTab: AppTab
   @State private var accentColor: AppSettings.ThemeColor
+  @State private var liveBatteryEnabled: Bool
+  @State private var allowDuplicateRecords: Bool
 
   init() {
     // AppSettings.selectedTabIndexから初期値を取得
     let savedIndex = AppSettings.shared.selectedTabIndex
+    let liveEnabled = AppSettings.shared.liveBatteryEnabled
     _selectedTab = State(
-      initialValue: (savedIndex == 3 && !AppSettings.shared.liveBatteryEnabled)
+      initialValue: (savedIndex == 3 && !liveEnabled)
         ? .home : (AppTab(rawValue: savedIndex) ?? .home))
     _accentColor = State(initialValue: AppSettings.shared.accentColor)
+    _liveBatteryEnabled = State(initialValue: liveEnabled)
+    _allowDuplicateRecords = State(initialValue: AppSettings.shared.allowDuplicateRecords)
   }
 
   /// タブの定義
@@ -58,46 +63,94 @@ struct MainTabView: View {
 
   private var showsLiveBattery: Bool {
     if #available(iOS 17, *) {
-      return appSettings.liveBatteryEnabled && !ProcessInfo.processInfo.isiOSAppOnMac
+      return liveBatteryEnabled && !ProcessInfo.processInfo.isiOSAppOnMac
     }
     return false
   }
 
   var body: some View {
-    let _ = print("[Performance] MainTabView.body構築開始")
-    let startTime = CFAbsoluteTimeGetCurrent()
+    #if DEBUG
+      let _ = print("[Performance] MainTabView.body構築開始")
+      let startTime = CFAbsoluteTimeGetCurrent()
+    #endif
 
     return VStack(spacing: 0) {
       if #available(iOS 17, *), !ProcessInfo.processInfo.isiOSAppOnMac {
         LocalCollectionStatusView(compact: true)
       }
-      VStack(spacing: 0) {
-        if !deviceProfiles.conflicts.isEmpty {
-          Button {
-            showingProfileConflicts = true
-          } label: {
-            Label(
-              L10n.string("profile_conflict_banner", table: "Settings"),
-              systemImage: "exclamationmark.triangle"
-            )
-            .font(.subheadline).padding(12).frame(maxWidth: .infinity)
-            .background(.regularMaterial)
+      if !deviceProfiles.conflicts.isEmpty || (!allowDuplicateRecords && exactDuplicateExtraCount > 0) {
+        VStack(spacing: 6) {
+          if !deviceProfiles.conflicts.isEmpty {
+            Button {
+              showingProfileConflicts = true
+            } label: {
+              HStack(spacing: 10) {
+                MochiIconBadge(
+                  systemName: "exclamationmark.triangle.fill",
+                  tint: .orange,
+                  size: 26,
+                  iconFont: .caption.weight(.semibold)
+                )
+                Text(L10n.string("profile_conflict_banner", table: "Settings"))
+                  .font(.subheadline.weight(.medium))
+                  .foregroundStyle(.primary)
+                  .multilineTextAlignment(.leading)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(.tertiary)
+                  .accessibilityHidden(true)
+              }
+              .padding(.horizontal, 12)
+              .padding(.vertical, 10)
+              .mochiLoadingSurface(cornerRadius: 14)
+              .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                  .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
+              }
+            }
+            .buttonStyle(.plain)
+          }
+          if !allowDuplicateRecords && exactDuplicateExtraCount > 0 {
+            Button {
+              showingExactDuplicates = true
+            } label: {
+              HStack(spacing: 10) {
+                MochiIconBadge(
+                  systemName: "square.on.square",
+                  tint: accentColor.color,
+                  size: 26,
+                  iconFont: .caption.weight(.semibold)
+                )
+                Text(
+                  String(
+                    format: L10n.string("exact_duplicates_banner", table: "ExactDuplicates"),
+                    exactDuplicateExtraCount)
+                )
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(.tertiary)
+                  .accessibilityHidden(true)
+              }
+              .padding(.horizontal, 12)
+              .padding(.vertical, 10)
+              .mochiLoadingSurface(cornerRadius: 14)
+              .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                  .strokeBorder(accentColor.color.opacity(0.25), lineWidth: 1)
+              }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.exactDuplicatesBanner")
           }
         }
-        if !appSettings.allowDuplicateRecords && exactDuplicateExtraCount > 0 {
-          Button {
-            showingExactDuplicates = true
-          } label: {
-            Label(
-              String(
-                format: L10n.string("exact_duplicates_banner", table: "ExactDuplicates"),
-                exactDuplicateExtraCount), systemImage: "square.on.square"
-            )
-            .font(.subheadline).padding(12).frame(maxWidth: .infinity)
-            .background(.regularMaterial)
-          }
-          .accessibilityIdentifier("home.exactDuplicatesBanner")
-        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color(uiColor: .systemGroupedBackground))
       }
       Group {
         if #available(iOS 18.0, *) {
@@ -130,13 +183,13 @@ struct MainTabView: View {
       .environmentObject(dataStore)
     }
     .onAppear {
-      let elapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
-      print("[Performance] MainTabView.body構築完了: \(String(format: "%.2f", elapsed))ms")
+      #if DEBUG
+        let elapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+        print("[Performance] MainTabView.body構築完了: \(String(format: "%.2f", elapsed))ms")
+      #endif
 
       // 初回起動時にチュートリアルを表示（データがない場合のみ）
       let hasRecords = !dataStore.recordsDescending.isEmpty
-      scanExactDuplicates(
-        in: dataStore.recordsDescending, duplicatesAllowed: appSettings.allowDuplicateRecords)
 
       if !appSettings.hasCompletedTutorial {
         if hasRecords {
@@ -152,14 +205,24 @@ struct MainTabView: View {
         checkAndShowDiscordAnnouncement()
       }
     }
-    .onReceive(dataStore.$recordsDescending) { newRecords in
-      scanExactDuplicates(in: newRecords, duplicatesAllowed: appSettings.allowDuplicateRecords)
+    .onReceive(
+      dataStore.$recordsDescending.combineLatest(
+        appSettings.$allowDuplicateRecords.removeDuplicates())
+    ) { newRecords, duplicatesAllowed in
+      if allowDuplicateRecords != duplicatesAllowed {
+        allowDuplicateRecords = duplicatesAllowed
+      }
+      scanExactDuplicates(in: newRecords, duplicatesAllowed: duplicatesAllowed)
     }
-    .onReceive(appSettings.$allowDuplicateRecords.removeDuplicates()) { duplicatesAllowed in
-      scanExactDuplicates(in: dataStore.recordsDescending, duplicatesAllowed: duplicatesAllowed)
+    .onReceive(appSettings.$liveBatteryEnabled.removeDuplicates()) { newValue in
+      if liveBatteryEnabled != newValue {
+        liveBatteryEnabled = newValue
+      }
     }
     .onChange(of: selectedTab) { newValue in
-      print("[Performance] タブ切り替え: -> \(newValue.rawValue)")
+      #if DEBUG
+        print("[Performance] タブ切り替え: -> \(newValue.rawValue)")
+      #endif
     }
     .sheet(isPresented: $showingTutorial) {
       TutorialView()
@@ -410,8 +473,10 @@ struct HomeView: View {
   @State private var showPopupOnLoad = AppSettings.shared.showPopupOnLoad
   @State private var registeredWatches = AppSettings.shared.registeredWatches
   @State private var allowDuplicateRecords = AppSettings.shared.allowDuplicateRecords
+  @State private var accentColor = AppSettings.shared.accentColor
 
   @State private var viewportHeight: CGFloat = 0
+  @State private var lastReconciledRevision = -1
 
   // デバッグ用：このHomeViewインスタンスを識別するID
   private let instanceID = UUID()
@@ -420,17 +485,15 @@ struct HomeView: View {
   private static var lastProcessedLogHash: Int?
   private static var lastProcessedTime: Date?
 
-  /// 直近に追加されたログのキャッシュ（ログ日時: 追加時刻）。
-  /// SwiftDataの反映ラグによる多重追加を防ぐために使用。
-  static var recentlyAddedLogs: [String: Date] = [:]
-
   /// 現在処理中のcontentHash（複数のHomeViewインスタンスでの重複処理を防ぐ）
   static var processingContentHashes: Set<Int> = []
   static var processingLock = NSLock()
 
   var body: some View {
-    let startTime = CFAbsoluteTimeGetCurrent()
-    let _ = print("[Performance] HomeView.body構築開始")
+    #if DEBUG
+      let startTime = CFAbsoluteTimeGetCurrent()
+      let _ = print("[Performance] HomeView.body構築開始")
+    #endif
 
     NavigationStack {
       ZStack {
@@ -445,12 +508,13 @@ struct HomeView: View {
               .accessibilityIdentifier("home.selection.cancel")
           }
           ToolbarItem(placement: .navigationBarTrailing) {
+            let allIDs = allRecordIDs
+            let isAllSelected = selectedRecordIDs == allIDs
             Button(
               L10n.string(
-                selectedRecordIDs == allRecordIDs
-                  ? "records_deselect_all" : "records_select_all", table: "Home")
+                isAllSelected ? "records_deselect_all" : "records_select_all", table: "Home")
             ) {
-              selectedRecordIDs = selectedRecordIDs == allRecordIDs ? [] : allRecordIDs
+              selectedRecordIDs = isAllSelected ? [] : allIDs
             }
             .accessibilityIdentifier("home.selection.selectAll")
           }
@@ -488,6 +552,7 @@ struct HomeView: View {
                 selectedRecordIDs.count)
             )
             .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier("home.selection.count")
             Button(role: .destructive) {
@@ -497,12 +562,17 @@ struct HomeView: View {
               Label(L10n.string("delete", table: "Common"), systemImage: "trash")
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.regular)
             .tint(.red)
             .disabled(selectedRecordIDs.isEmpty)
             .accessibilityIdentifier("home.selection.delete")
           }
-          .padding()
+          .padding(.horizontal, 16)
+          .padding(.vertical, 12)
           .background(.bar)
+          .overlay(alignment: .top) {
+            Divider()
+          }
         }
       }
       .alert(
@@ -699,16 +769,22 @@ struct HomeView: View {
         TutorialView()
       }
       .onAppear {
-        let bodyElapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
-        print("[Performance] HomeView.body構築完了: \(String(format: "%.2f", bodyElapsed))ms")
-        print("[Performance] HomeView.onAppear開始")
+        #if DEBUG
+          let bodyElapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+          print("[Performance] HomeView.body構築完了: \(String(format: "%.2f", bodyElapsed))ms")
+          print("[Performance] HomeView.onAppear開始")
+        #endif
 
-        reconcileUnknownDeviceNames()
-        reconcileMissingDesignCapacities()
+        if lastReconciledRevision != dataStore.revision {
+          reconcileRecordsIfNeeded()
+          lastReconciledRevision = dataStore.revision
+        }
         // UserDefaultsフォールバックは廃止（MochiLogAppから直接Notificationが送信される）
       }
       .onReceive(dataStore.$recordsDescending) { updatedRecords in
-        selectedRecordIDs.formIntersection(Set(updatedRecords.map(\.id)))
+        if !selectedRecordIDs.isEmpty {
+          selectedRecordIDs.formIntersection(Set(updatedRecords.map(\.id)))
+        }
         finishBatchReviewIfSaved(in: updatedRecords)
       }
       .onChange(of: showingSampleData) { newValue in
@@ -737,6 +813,11 @@ struct HomeView: View {
           allowDuplicateRecords = newValue
         }
       }
+      .onReceive(appSettings.$accentColor.removeDuplicates()) { newValue in
+        if accentColor != newValue {
+          accentColor = newValue
+        }
+      }
       .sheet(isPresented: $showingWatchSelection) {
         // 登録済みWatchがある場合は登録済みリストから選択
         // ない場合は全Watchモデルから選択
@@ -755,10 +836,8 @@ struct HomeView: View {
               dataStore.insert(record)
             }
             // 保存はアニメーション外で行う
-            Task.detached(priority: .userInitiated) {
-              await MainActor.run {
-                self.dataStore.save()
-              }
+            Task { @MainActor in
+              self.dataStore.save()
             }
             selectedRecord = nil
             pendingParseResult = nil
@@ -806,10 +885,8 @@ struct HomeView: View {
               dataStore.insert(record)
             }
             // 保存はアニメーション外で行う
-            Task.detached(priority: .userInitiated) {
-              await MainActor.run {
-                self.dataStore.save()
-              }
+            Task { @MainActor in
+              self.dataStore.save()
             }
             selectedRecord = nil
             pendingParseResult = nil
@@ -923,7 +1000,9 @@ struct HomeView: View {
             if let sourceURL = result.sourceURL, let signature = result.reviewSignature {
               pendingBatchReview = PendingBatchReview(
                 sourceURL: sourceURL,
-                signature: signature, existingRecordIDs: Set(records.map(\.id)))
+                signature: signature,
+                existingRecordIDs: Set(records.map(\.id)),
+                expectedRecordID: result.transportRecordID)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
               guard canContinueBatchReview() else { return }
@@ -953,6 +1032,7 @@ struct HomeView: View {
     } else if !records.isEmpty {
       RecordListView(
         records: records,
+        recordsByDevice: dataStore.recordsByDevice,
         onRecordTap: { record in
           showRecordDetail(record)
         },
@@ -1002,32 +1082,32 @@ struct HomeView: View {
   private var noDataView: some View {
     GeometryReader { geo in
       ScrollView {
-        VStack(spacing: 12) {
-          Image(systemName: "battery.0")
-            .font(.system(size: 48))
-            .foregroundColor(.secondary)
-          Text(L10n.string("no_data", table: "Home"))
-            .font(.title2)
-            .fontWeight(.semibold)
-          Text(L10n.string("no_data_description", table: "Home"))
-            .font(.subheadline)
-            .foregroundColor(.secondary)
-            .multilineTextAlignment(.center)
-          VStack(spacing: 12) {
-            Button {
-              showingTutorial = true
-            } label: {
-              Label(L10n.string("view_tutorial", table: "Home"), systemImage: "play.circle")
-            }
-            .buttonStyle(.bordered)
-
+        MochiEmptyStateView(
+          systemImage: "battery.75",
+          title: L10n.string("no_data", table: "Home"),
+          description: L10n.string("no_data_description", table: "Home"),
+          tint: accentColor.color
+        ) {
+          VStack(spacing: 10) {
             Button {
               withAnimation { showingSampleData = true }
             } label: {
               Label(L10n.string("view_sample_data", table: "Home"), systemImage: "eye")
+                .frame(maxWidth: 260)
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+
+            Button {
+              showingTutorial = true
+            } label: {
+              Label(L10n.string("view_tutorial", table: "Home"), systemImage: "play.circle")
+                .frame(maxWidth: 260)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
           }
+          .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         // 「実スクロール」を作らないため、viewportより 1pt 小さくする
@@ -1049,18 +1129,22 @@ struct HomeView: View {
   @ViewBuilder
   private var processingOverlay: some View {
     if isProcessing {
-      Color.black.opacity(0.3)
+      Color.black.opacity(0.28)
         .ignoresSafeArea()
-      VStack(spacing: 16) {
+      VStack(spacing: 14) {
         ProgressView()
-          .scaleEffect(1.5)
-          .tint(.white)
+          .controlSize(.large)
         Text(L10n.string("parsing_log", table: "Home"))
-          .font(.headline)
-          .foregroundColor(.white)
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(.primary)
       }
-      .padding(32)
-      .mochiLoadingSurface()
+      .padding(.horizontal, 28)
+      .padding(.vertical, 24)
+      .mochiLoadingSurface(cornerRadius: 20)
+      .overlay {
+        RoundedRectangle(cornerRadius: 20, style: .continuous)
+          .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+      }
     }
   }
 }

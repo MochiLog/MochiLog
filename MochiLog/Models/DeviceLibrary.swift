@@ -689,28 +689,51 @@ struct DeviceLibrary {
 
   // MARK: - ヘルパーメソッド
 
+  /// 世代表記変換用の事前コンパイル済み正規表現
+  private static let generationRegex = try! NSRegularExpression(pattern: "第([0-9]+)世代")
+
+  /// プロセス実行中に不変な自端末の hw.machine キャッシュ
+  private static let cachedHardwareModelIdentifier: String? = {
+    var size: Int = 0
+    if sysctlbyname("hw.machine", nil, &size, nil, 0) != 0 {
+      return nil
+    }
+    var machine = [CChar](repeating: 0, count: Int(size))
+    if sysctlbyname("hw.machine", &machine, &size, nil, 0) != 0 {
+      return nil
+    }
+    return String(cString: machine)
+  }()
+
+  /// シリーズ分類用のキーワード
+  private static let seriesKeywords: [Substring] = ["Pro", "Air", "mini", "SE", "Ultra", "Plus"]
+  private static let seriesKeywordSet: Set<Substring> = Set(seriesKeywords)
+
   /// 識別子（例: iPhone16,1）から機種名を取得
   static func getDeviceName(for identifier: String) -> String? {
-    return deviceNames[identifier]
+    return DeviceProfileStore.shared.name(for: identifier)
   }
 
   /// 保存・集計に使う機種名は変えず、画面表示時だけ世代表記を選択言語へ変換する。
   static func localizedName(for canonicalName: String) -> String {
-    guard let regex = try? NSRegularExpression(pattern: "第([0-9]+)世代"),
-      let match = regex.firstMatch(
+    let language = L10n.language
+    if language == "ja" {
+      return canonicalName
+    }
+    if canonicalName == "iPhone Air MagSafeバッテリー" {
+      return "iPhone Air MagSafe Battery"
+    }
+    guard canonicalName.contains("第"),
+      let match = generationRegex.firstMatch(
         in: canonicalName, range: NSRange(canonicalName.startIndex..., in: canonicalName)),
       let numberRange = Range(match.range(at: 1), in: canonicalName),
       let wholeRange = Range(match.range(at: 0), in: canonicalName)
     else {
-      if canonicalName == "iPhone Air MagSafeバッテリー" {
-        return L10n.language == "ja" ? canonicalName : "iPhone Air MagSafe Battery"
-      }
       return canonicalName
     }
     let number = String(canonicalName[numberRange])
     let replacement: String
-    switch L10n.language {
-    case "ja": replacement = "第\(number)世代"
+    switch language {
     case "de": replacement = "\(number). Generation"
     case "es": replacement = "\(number).ª generación"
     case "fr": replacement = "\(number)e génération"
@@ -750,17 +773,7 @@ struct DeviceLibrary {
     if !overrideId.isEmpty {
       return overrideId
     }
-
-    var size: Int = 0
-    // 取得サイズをまず問い合わせ
-    if sysctlbyname("hw.machine", nil, &size, nil, 0) != 0 {
-      return nil
-    }
-    var machine = [CChar](repeating: 0, count: Int(size))
-    if sysctlbyname("hw.machine", &machine, &size, nil, 0) != 0 {
-      return nil
-    }
-    return String(cString: machine)
+    return cachedHardwareModelIdentifier
   }
 
   /// Board ID（例: D83AP）から識別子を取得
@@ -817,22 +830,23 @@ struct DeviceLibrary {
 
   /// カテゴリに属するシリーズ一覧を取得
   static func getSeries(for category: Category) -> [String] {
-    let keywords = ["Pro", "Air", "mini", "SE", "Ultra", "Plus"]
+    let prefix = category == .watch ? "Watch" : category.rawValue
     var seriesToMaxIdentifier: [String: String] = [:]
 
     for (identifier, name) in deviceNames {
-      guard identifier.hasPrefix(category == .watch ? "Watch" : category.rawValue) else { continue }
+      guard identifier.hasPrefix(prefix) else { continue }
 
-      let components = name.components(separatedBy: " ")
+      let components = name.split(separator: " ", omittingEmptySubsequences: false)
       var foundKeyword = false
-      for keyword in keywords {
+      for keyword in seriesKeywords {
         if components.contains(keyword) {
-          if let currentMax = seriesToMaxIdentifier[keyword] {
+          let key = String(keyword)
+          if let currentMax = seriesToMaxIdentifier[key] {
             if identifier.compare(currentMax, options: .numeric) == .orderedDescending {
-              seriesToMaxIdentifier[keyword] = identifier
+              seriesToMaxIdentifier[key] = identifier
             }
           } else {
-            seriesToMaxIdentifier[keyword] = identifier
+            seriesToMaxIdentifier[key] = identifier
           }
           foundKeyword = true
         }
@@ -859,19 +873,23 @@ struct DeviceLibrary {
 
   /// カテゴリとシリーズに属するモデル一覧を取得
   static func getModels(for category: Category, series: String) -> [String] {
-    let keywords = ["Pro", "Air", "mini", "SE", "Ultra", "Plus"]
+    let prefix = category == .watch ? "Watch" : category.rawValue
+    let targetSeries = Substring(series)
 
     // モデル名ごとに、そのモデルに属する最大の識別子を紐付ける
     var modelToMaxIdentifier: [String: String] = [:]
     for (identifier, name) in deviceNames {
-      guard identifier.hasPrefix(category == .watch ? "Watch" : category.rawValue) else { continue }
+      guard identifier.hasPrefix(prefix) else { continue }
 
-      let components = name.components(separatedBy: " ")
-      let isStandard = !components.contains(where: { keywords.contains($0) })
+      let components = name.split(separator: " ", omittingEmptySubsequences: false)
+      let matchesSeries: Bool
+      if series == "Standard" {
+        matchesSeries = !components.contains(where: { seriesKeywordSet.contains($0) })
+      } else {
+        matchesSeries = components.contains(targetSeries)
+      }
 
-      if (series == "Standard" && isStandard)
-        || (series != "Standard" && components.contains(series))
-      {
+      if matchesSeries {
         if let currentMax = modelToMaxIdentifier[name] {
           if identifier.compare(currentMax, options: .numeric) == .orderedDescending {
             modelToMaxIdentifier[name] = identifier

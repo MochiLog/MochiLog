@@ -89,15 +89,19 @@ nonisolated enum PairingTransport {
     switch endpoint {
     case .service: return "bonjour"
     case .hostPort(.ipv4(let address), _):
-      let bytes = Array(address.rawValue)
-      return bytes.count == 4 && bytes[0] == 100 && (64...127).contains(bytes[1])
-        ? "tailnet" : "ipv4"
+      return address.rawValue.withUnsafeBytes { bytes in
+        bytes.count == 4 && bytes[0] == 100 && (64...127).contains(bytes[1])
+          ? "tailnet" : "ipv4"
+      }
     default: return "direct"
     }
   }
 
   private final class Exchange: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "net.ryuya-dev.MochiLog.pairing")
+    private static let sharedTargetQueue = DispatchQueue(
+      label: "net.ryuya-dev.MochiLog.pairing-target", qos: .userInitiated)
+    private let queue = DispatchQueue(
+      label: "net.ryuya-dev.MochiLog.pairing", target: sharedTargetQueue)
     private let route: NWEndpoint
     private let payload: Data
     private let allowCellular: Bool
@@ -156,8 +160,10 @@ nonisolated enum PairingTransport {
               component: self.component + "-state", state: "connected")
             self.log("\(self.prefix); connected")
             self.phase = "sending"
+            var framed = self.payload
+            framed.append(10)
             connection.send(
-              content: self.payload + Data([10]),
+              content: framed,
               completion: .contentProcessed { [weak self] error in
                 guard let self, self.continuation != nil else { return }
                 if let error {
@@ -213,8 +219,9 @@ nonisolated enum PairingTransport {
       connection?.receive(minimumIncompleteLength: 1, maximumLength: 8192) {
         [weak self] data, _, complete, error in
         guard let self, self.continuation != nil else { return }
+        let searchStart = self.response.count
         if let data { self.response.append(data) }
-        if let end = self.response.firstIndex(of: 10) {
+        if let end = self.response[searchStart...].firstIndex(of: 10) {
           guard end <= 16_384 else {
             self.finish(.failure(TransferError.invalidPayload))
             return

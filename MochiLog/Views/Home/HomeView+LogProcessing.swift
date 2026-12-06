@@ -68,9 +68,6 @@ extension HomeView {
 
   private func saveRecord(_ record: BatteryRecord, deviceName: String) {
     guard canContinueBatchReview() else { return }
-    // キャッシュに追加（save前に行う）
-    let key = "\(record.logDate.timeIntervalSince1970)_\(deviceName)"
-    HomeView.recentlyAddedLogs[key] = Date()
 
     // UIアニメーションとデータ挿入
     withAnimation(.snappy) {
@@ -78,10 +75,8 @@ extension HomeView {
     }
 
     // 保存はアニメーション外で行う
-    Task.detached(priority: .userInitiated) {
-      await MainActor.run {
-        self.dataStore.save()
-      }
+    Task { @MainActor in
+      self.dataStore.save()
     }
   }
 
@@ -290,10 +285,8 @@ extension HomeView {
     withAnimation(.snappy) {
       dataStore.insert(record)
     }
-    Task.detached(priority: .userInitiated) {
-      await MainActor.run {
-        self.dataStore.save()
-      }
+    Task { @MainActor in
+      self.dataStore.save()
     }
 
     // 詳細画面を表示
@@ -550,34 +543,45 @@ extension HomeView {
       // A bounded window avoids holding dozens of large analytics logs in memory.
       for start in stride(from: 0, to: urls.count, by: 2) {
         let end = min(start + 2, urls.count)
-        let parsed = await withTaskGroup(of: (Int, String?, LogParser.ParseResult?).self) { group in
-          for index in start..<end {
-            let url = urls[index]
+        let chunkInputs = (start..<end).map { index in
+          (index: index, url: urls[index], physicalDeviceID: queue.physicalDeviceID(for: urls[index]))
+        }
+        let parsed = await withTaskGroup(of: (Int, String?, LogParser.ParseResult?, UUID?).self) {
+          group in
+          for input in chunkInputs {
             group.addTask {
               await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                   let started = ProcessInfo.processInfo.systemUptime
-                  let text = try? LogTextReader.read(url)
+                  let text = try? LogTextReader.read(input.url)
                   let result = text.map {
                     LogParser.parse(
                       text: $0, enableValidation: validation, validationThreshold: threshold)
                   }
-                  if #available(iOS 17, *), url.pathComponents.contains("MacTransferInbox") {
+                  // バックグラウンドで SHA-256 ダイジェストを算出し、メインスレッドでの再読込を回避する
+                  let transportID: UUID? = input.physicalDeviceID.flatMap { origin in
+                    guard let bytes = try? Data(contentsOf: input.url, options: .mappedIfSafe)
+                    else { return nil }
+                    let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }
+                      .joined()
+                    return CloudSharedLogToken.recordID(origin: origin, digest: digest)
+                  }
+                  if #available(iOS 17, *), input.url.pathComponents.contains("MacTransferInbox") {
                     let message =
-                      "Import trace: parsed \(url.lastPathComponent), elapsedMs=\(Int((ProcessInfo.processInfo.systemUptime - started) * 1000)), readable=\(text != nil), parsed=\(result != nil)"
+                      "Import trace: parsed \(input.url.lastPathComponent), elapsedMs=\(Int((ProcessInfo.processInfo.systemUptime - started) * 1000)), readable=\(text != nil), parsed=\(result != nil)"
                     Task { @MainActor in MacTransferManager.appendDebugEvent(message) }
                   }
-                  continuation.resume(returning: (index, text, result))
+                  continuation.resume(returning: (input.index, text, result, transportID))
                 }
               }
             }
           }
-          var values: [(Int, String?, LogParser.ParseResult?)] = []
+          var values: [(Int, String?, LogParser.ParseResult?, UUID?)] = []
           for await value in group { values.append(value) }
           return values.sorted { $0.0 < $1.0 }
         }
         // Deterministic insertion makes duplicate handling independent of parse completion order.
-        for (index, text, parsedResult) in parsed {
+        for (index, text, parsedResult, transportRecordID) in parsed {
           let id = offset + index
           let url = urls[index]
           if let text, let parsedResult {
@@ -587,15 +591,11 @@ extension HomeView {
               id: id, parseResult: parsedResult,
               filename: url.lastPathComponent, rawText: text,
               physicalDeviceID: queue.physicalDeviceID(for: url),
-              transportRecordID: queue.physicalDeviceID(for: url).flatMap { origin in
-                guard let bytes = try? Data(contentsOf: url, options: .mappedIfSafe) else {
-                  return nil
-                }
-                let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-                return CloudSharedLogToken.recordID(origin: origin, digest: digest)
-              }, foreignSource: CloudLogSharingState.sharedToken(in: url) != nil,
+              transportRecordID: transportRecordID,
+              foreignSource: CloudLogSharingState.sharedToken(in: url) != nil,
               importAllowed: CloudLogSharingState.allowsImport(url))
             item.sourceURL = url
+            item.transportRecordID = transportRecordID
             if let date = parsedResult.logDate, let cycles = parsedResult.cycleCount,
               let nominal = parsedResult.nominalCapacity, let raw = parsedResult.rawCapacity
             {
@@ -650,13 +650,15 @@ extension HomeView {
   @MainActor
   func finishBatchReviewIfSaved(in updatedRecords: [BatteryRecord]) {
     guard let pending = pendingBatchReview else { return }
-    let expectedID: UUID? = pending.signature.physicalDeviceID.flatMap { origin in
-      guard let bytes = try? Data(contentsOf: pending.sourceURL, options: .mappedIfSafe) else {
-        return nil
+    let expectedID: UUID? =
+      pending.expectedRecordID
+      ?? pending.signature.physicalDeviceID.flatMap { origin in
+        guard let bytes = try? Data(contentsOf: pending.sourceURL, options: .mappedIfSafe) else {
+          return nil
+        }
+        let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        return CloudSharedLogToken.recordID(origin: origin, digest: digest)
       }
-      let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-      return CloudSharedLogToken.recordID(origin: origin, digest: digest)
-    }
     guard
       updatedRecords.contains(where: {
         (!pending.existingRecordIDs.contains($0.id) || $0.id == expectedID)
@@ -869,8 +871,6 @@ extension HomeView {
     dataStore.insert(record)
     do {
       try dataStore.saveChanges()
-      let key = "\(record.logDate.timeIntervalSince1970)_\(actualDeviceName)"
-      HomeView.recentlyAddedLogs[key] = Date()
     } catch {
       return FileImportResult(
         id: id, filename: filename, parsedDate: logDate,

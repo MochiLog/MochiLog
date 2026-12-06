@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 struct AnalyticsContentView: View {
   let records: [BatteryRecord]
+  var dataRevision: Int = 0
   @Binding var selectedDevice: String?
   let cachedDeviceNames: [String]
   @Binding var selectedRange: RangePreset
@@ -26,6 +27,8 @@ struct AnalyticsContentView: View {
   @State private var cachedStartDay: Date = Date()
   @State private var cachedEndDay: Date = Date()
   @State private var cachedUnit: AppSettings.ChartUnit = .day
+  @State private var cachedCanMoveNext: Bool = false
+  @State private var cachedCanMovePrevious: Bool = false
   @State private var lastQuickSignature: Int?
   @State private var lastParametersHash: Int?
   @State private var isPreparingChartData: Bool = false
@@ -88,16 +91,21 @@ struct AnalyticsContentView: View {
       initialRange: selectedRange, allDeviceNames: cachedAllDeviceNames,
       sharedSelectedRange: independentCharts ? $cycleRange : $selectedRange,
       sharedWindowEnd: independentCharts ? $cycleWindowEnd : $windowEnd,
-      sharedCanMoveNext: independentCharts ? nil : canMoveNext,
-      sharedCanMovePrevious: independentCharts ? nil : canMovePrevious,
+      sharedCanMoveNext: independentCharts ? nil : cachedCanMoveNext,
+      sharedCanMovePrevious: independentCharts ? nil : cachedCanMovePrevious,
       sharedShiftWindow: cycleShiftWindow,
-      sharedWindowEndValue: independentCharts ? cycleWindowEnd : windowEnd)
+      sharedWindowEndValue: independentCharts ? cycleWindowEnd : windowEnd,
+      sharedVisibleRecords: independentCharts ? nil : cachedChartRecords,
+      sharedStartDay: independentCharts ? nil : cachedStartDay,
+      sharedEndDay: independentCharts ? nil : cachedEndDay)
   }
 
   var body: some View {
-    let _ = print(
-      "[Performance] AnalyticsContentView.body構築 - isLoading: \(isLoading), cachedVisibleRecords: \(cachedVisibleRecords.count)件"
-    )
+    #if DEBUG
+      let _ = print(
+        "[Performance] AnalyticsContentView.body構築 - isLoading: \(isLoading), cachedVisibleRecords: \(cachedVisibleRecords.count)件"
+      )
+    #endif
 
     ZStack {
       if isLoading && cachedVisibleRecords.isEmpty {
@@ -132,8 +140,8 @@ struct AnalyticsContentView: View {
                     endDay: cachedEndDay,
                     unit: cachedUnit,
                     selectedRange: $selectedRange,
-                    canMoveNext: canMoveNext,
-                    canMovePrevious: canMovePrevious,
+                    canMoveNext: cachedCanMoveNext,
+                    canMovePrevious: cachedCanMovePrevious,
                     shiftWindow: shiftWindow,
                     allDeviceNames: cachedAllDeviceNames
                   )
@@ -157,8 +165,8 @@ struct AnalyticsContentView: View {
                 endDay: cachedEndDay,
                 unit: cachedUnit,
                 selectedRange: $selectedRange,
-                canMoveNext: canMoveNext,
-                canMovePrevious: canMovePrevious,
+                canMoveNext: cachedCanMoveNext,
+                canMovePrevious: cachedCanMovePrevious,
                 shiftWindow: shiftWindow,
                 allDeviceNames: cachedAllDeviceNames
               )
@@ -199,15 +207,19 @@ struct AnalyticsContentView: View {
       }
     }
     .onAppear {
-      let startTime = CFAbsoluteTimeGetCurrent()
-      print("[Performance] AnalyticsContentView.onAppear開始")
+      #if DEBUG
+        let startTime = CFAbsoluteTimeGetCurrent()
+        print("[Performance] AnalyticsContentView.onAppear開始")
+      #endif
 
       prepareFilteredRecordsIfNeeded()
 
-      let elapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
-      print("[Performance] AnalyticsContentView.onAppear完了: \(String(format: "%.2f", elapsed))ms")
+      #if DEBUG
+        let elapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+        print("[Performance] AnalyticsContentView.onAppear完了: \(String(format: "%.2f", elapsed))ms")
+      #endif
     }
-    .onChange(of: Self.quickSignature(records: records, selectedDevice: selectedDevice)) { _ in
+    .onChange(of: dataRevision) { _ in
       prepareFilteredRecordsIfNeeded()
     }
     .onChange(of: selectedDevice) { _ in
@@ -223,15 +235,21 @@ struct AnalyticsContentView: View {
 
   // MARK: - フィルタ済みレコードを準備
   private func prepareFilteredRecordsIfNeeded() {
-    let startTime = CFAbsoluteTimeGetCurrent()
+    #if DEBUG
+      let startTime = CFAbsoluteTimeGetCurrent()
+    #endif
 
     let quickSignature = Self.quickSignature(records: records, selectedDevice: selectedDevice)
     if quickSignature == lastQuickSignature, !cachedFilteredRecords.isEmpty {
-      print("[Performance] prepareFilteredRecordsIfNeededスキップ（キャッシュ有効）")
+      #if DEBUG
+        print("[Performance] prepareFilteredRecordsIfNeededスキップ（キャッシュ有効）")
+      #endif
       return
     }
 
-    print("[Performance] prepareFilteredRecordsIfNeeded開始")
+    #if DEBUG
+      print("[Performance] prepareFilteredRecordsIfNeeded開始")
+    #endif
     isLoading = true
 
     if let device = selectedDevice {
@@ -242,8 +260,10 @@ struct AnalyticsContentView: View {
 
     lastQuickSignature = quickSignature
 
-    let elapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
-    print("[Performance] prepareFilteredRecordsIfNeeded完了: \(String(format: "%.2f", elapsed))ms")
+    #if DEBUG
+      let elapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+      print("[Performance] prepareFilteredRecordsIfNeeded完了: \(String(format: "%.2f", elapsed))ms")
+    #endif
 
     prepareChartDataIfNeeded()
   }
@@ -251,7 +271,9 @@ struct AnalyticsContentView: View {
   // MARK: - バックグラウンドでチャートデータを準備
   @MainActor
   private func prepareChartDataIfNeeded() {
-    let startTime = CFAbsoluteTimeGetCurrent()
+    #if DEBUG
+      let startTime = CFAbsoluteTimeGetCurrent()
+    #endif
 
     // パラメータの同値チェック（Hasherを1インスタンスで完結させることでiOS 16の再現性を保証）
     let parametersHash = Self.makeParametersHash(
@@ -263,19 +285,25 @@ struct AnalyticsContentView: View {
 
     // 変更がなければスキップ
     if parametersHash == lastParametersHash {
-      print("[Performance] prepareChartDataIfNeededスキップ（パラメータ未変更）")
+      #if DEBUG
+        print("[Performance] prepareChartDataIfNeededスキップ（パラメータ未変更）")
+      #endif
       return
     }
 
     if isPreparingChartData {
       pendingParametersHash = parametersHash
-      print("[Performance] prepareChartDataIfNeeded保留（処理中）- メインスレッドブロック対策")
+      #if DEBUG
+        print("[Performance] prepareChartDataIfNeeded保留（処理中）- メインスレッドブロック対策")
+      #endif
       return
     }
 
-    print(
-      "[Performance] prepareChartDataIfNeeded開始 - records: \(cachedFilteredRecords.count)件, range: \(selectedRange.rawValue)"
-    )
+    #if DEBUG
+      print(
+        "[Performance] prepareChartDataIfNeeded開始 - records: \(cachedFilteredRecords.count)件, range: \(selectedRange.rawValue)"
+      )
+    #endif
     isPreparingChartData = true
     isLoading = true
 
@@ -285,38 +313,55 @@ struct AnalyticsContentView: View {
     let currentWindowEnd = windowEnd
     let currentRange = selectedRange
 
-    // 全デバイス名を全レコードから計算（色を固定するため、フィルタ前のデータを使用）
-    let allDeviceNamesSnapshot = Array(Set(records.map { $0.deviceName })).sorted()
+    // DataStore が保持するソート済みデバイス名リストをそのまま再利用する
+    let allDeviceNamesSnapshot = cachedDeviceNames
 
     // ウィンドウ計算はMainActorで実行（軽量）
-    let windowStartTime = CFAbsoluteTimeGetCurrent()
+    #if DEBUG
+      let windowStartTime = CFAbsoluteTimeGetCurrent()
+    #endif
     let result = computeWindow(
       recordDates: recordDates,
       windowEnd: currentWindowEnd,
       range: currentRange
     )
-    let windowElapsed = (CFAbsoluteTimeGetCurrent() - windowStartTime) * 1000
-    print(
-      "[Performance] prepareChartDataIfNeeded - ウィンドウ計算: \(String(format: "%.2f", windowElapsed))ms"
-    )
+    #if DEBUG
+      let windowElapsed = (CFAbsoluteTimeGetCurrent() - windowStartTime) * 1000
+      print(
+        "[Performance] prepareChartDataIfNeeded - ウィンドウ計算: \(String(format: "%.2f", windowElapsed))ms"
+      )
+    #endif
 
     // Task.detached で非同期実行（DispatchQueue + @MainActor の混在を排除）
     Task.detached(priority: .userInitiated) {
-      let bgStartTime = CFAbsoluteTimeGetCurrent()
+      #if DEBUG
+        let bgStartTime = CFAbsoluteTimeGetCurrent()
+      #endif
 
-      // 可視インデックスをバックグラウンドで計算
+      // 可視インデックスをバックグラウンドで計算（日範囲比較で startOfDay の反復を排除）
       let calendar = Calendar.current
       let startDay = result.startDay
       let endDay = result.endDay
-      let visibleIndexes = recordDates.enumerated().compactMap { index, date -> Int? in
-        let d = calendar.startOfDay(for: date)
-        return (d >= startDay && d <= endDay) ? index : nil
+      let nextDayAfterEnd = calendar.date(byAdding: .day, value: 1, to: endDay)
+      var visibleIndexes: [Int] = []
+      visibleIndexes.reserveCapacity(recordDates.count)
+      for (index, date) in recordDates.enumerated() {
+        let inWindow: Bool
+        if let nextDayAfterEnd {
+          inWindow = date >= startDay && date < nextDayAfterEnd
+        } else {
+          let d = calendar.startOfDay(for: date)
+          inWindow = d >= startDay && d <= endDay
+        }
+        if inWindow { visibleIndexes.append(index) }
       }
 
-      let bgElapsed = (CFAbsoluteTimeGetCurrent() - bgStartTime) * 1000
-      print(
-        "[Performance] prepareChartDataIfNeeded - バックグラウンド処理: \(String(format: "%.2f", bgElapsed))ms, 可視レコード: \(visibleIndexes.count)件"
-      )
+      #if DEBUG
+        let bgElapsed = (CFAbsoluteTimeGetCurrent() - bgStartTime) * 1000
+        print(
+          "[Performance] prepareChartDataIfNeeded - バックグラウンド処理: \(String(format: "%.2f", bgElapsed))ms, 可視レコード: \(visibleIndexes.count)件"
+        )
+      #endif
 
       // MainActor に戻って UI 更新
       await MainActor.run {
@@ -329,7 +374,9 @@ struct AnalyticsContentView: View {
           prepareChartDataIfNeeded()
           return
         }
-        let uiUpdateStartTime = CFAbsoluteTimeGetCurrent()
+        #if DEBUG
+          let uiUpdateStartTime = CFAbsoluteTimeGetCurrent()
+        #endif
 
         let visibleStart = result.startDay
         let visibleEnd = result.endDay
@@ -348,17 +395,28 @@ struct AnalyticsContentView: View {
         cachedEndDay = visibleEnd
         cachedUnit = result.unit
         cachedAllDeviceNames = allDeviceNamesSnapshot
+        if currentRange == .auto {
+          cachedCanMoveNext = false
+          cachedCanMovePrevious = false
+        } else {
+          cachedCanMoveNext = ChartWindowNavigator.canMoveNext(
+            currentEnd: currentWindowEnd, range: currentRange, records: filteredSnapshot)
+          cachedCanMovePrevious = ChartWindowNavigator.canMovePrevious(
+            currentEnd: currentWindowEnd, range: currentRange, records: filteredSnapshot)
+        }
         lastParametersHash = parametersHash
 
-        let uiUpdateElapsed = (CFAbsoluteTimeGetCurrent() - uiUpdateStartTime) * 1000
-        let totalElapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
-        print(
-          "[Performance] prepareChartDataIfNeeded - UI更新: \(String(format: "%.2f", uiUpdateElapsed))ms"
-        )
-        print(
-          "[Performance] prepareChartDataIfNeeded完了（合計）: \(String(format: "%.2f", totalElapsed))ms"
-        )
-        print("[Performance] isLoadingをfalseに設定")
+        #if DEBUG
+          let uiUpdateElapsed = (CFAbsoluteTimeGetCurrent() - uiUpdateStartTime) * 1000
+          let totalElapsed = (CFAbsoluteTimeGetCurrent() - startTime) * 1000
+          print(
+            "[Performance] prepareChartDataIfNeeded - UI更新: \(String(format: "%.2f", uiUpdateElapsed))ms"
+          )
+          print(
+            "[Performance] prepareChartDataIfNeeded完了（合計）: \(String(format: "%.2f", totalElapsed))ms"
+          )
+          print("[Performance] isLoadingをfalseに設定")
+        #endif
 
         isLoading = false
         isPreparingChartData = false
@@ -373,7 +431,9 @@ struct AnalyticsContentView: View {
 
         if parametersHash != currentHash || pendingParametersHash != nil {
           pendingParametersHash = nil
-          print("[Performance] prepareChartDataIfNeeded - パラメータ変更検出、再実行")
+          #if DEBUG
+            print("[Performance] prepareChartDataIfNeeded - パラメータ変更検出、再実行")
+          #endif
           prepareChartDataIfNeeded()
         }
       }

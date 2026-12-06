@@ -22,6 +22,9 @@ final class DataStore {
   init(_ records: [BatteryRecord]) { persisted = records; refreshRecords() }
   func refreshRecords() { working = persisted; recordsDescending = persisted }
   func delete(_ record: BatteryRecord) { working.removeAll { $0.id == record.id } }
+  func deleteBatch(_ records: [BatteryRecord]) {
+    for record in records { delete(record) }
+  }
   func saveChanges() throws {
     saveCount += 1
     if failSave { refreshRecords(); throw Failure.diskFull }

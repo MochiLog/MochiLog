@@ -200,7 +200,7 @@ final class SwiftDataStore: DataStore {
     if record.id.uuid.6 >> 4 == 5 {
       let target: UUID? = record.id
       let query = FetchDescriptor<SDBatteryRecord>(predicate: #Predicate { $0.recordID == target })
-      if (try? modelContext.fetch(query).isEmpty) == false { return }
+      if ((try? modelContext.fetchCount(query)) ?? 0) > 0 { return }
     }
     let sdRecord = SDBatteryRecord(from: record)
     modelContext.insert(sdRecord)
@@ -218,6 +218,37 @@ final class SwiftDataStore: DataStore {
       // record, including cloud copies that were displayed as one row.
       for copy in record.id.uuid.6 >> 4 == 5 ? copies : Array(copies.prefix(1)) {
         modelContext.delete(copy)
+      }
+    }
+  }
+
+  override func deleteBatch(_ records: [BatteryRecord]) {
+    guard records.count > 1 else {
+      if let first = records.first { delete(first) }
+      return
+    }
+    // 2件以上の削除は1回のフェッチで対象を特定し、N+1 クエリを回避する
+    var v5IDs = Set<UUID>()
+    var nonV5Counts: [UUID: Int] = [:]
+    for record in records {
+      if record.id.uuid.6 >> 4 == 5 {
+        v5IDs.insert(record.id)
+      } else {
+        nonV5Counts[record.id, default: 0] += 1
+      }
+    }
+    guard let all = try? modelContext.fetch(FetchDescriptor<SDBatteryRecord>()) else { return }
+    for copy in all {
+      guard let id = copy.recordID else { continue }
+      if v5IDs.contains(id) {
+        modelContext.delete(copy)
+      } else if let remaining = nonV5Counts[id], remaining > 0 {
+        modelContext.delete(copy)
+        if remaining == 1 {
+          nonV5Counts.removeValue(forKey: id)
+        } else {
+          nonV5Counts[id] = remaining - 1
+        }
       }
     }
   }
@@ -284,10 +315,15 @@ final class SwiftDataStore: DataStore {
     from oldID: UUID, to newID: UUID,
     matchingModelCode: String
   ) throws -> Int {
-    let all = try modelContext.fetch(FetchDescriptor<SDBatteryRecord>())
-    let matches = all.filter {
-      $0.physicalDeviceID == oldID && $0.deviceModelCode == matchingModelCode
-    }
+    let targetOldID: UUID? = oldID
+    let targetModelCode: String? = matchingModelCode
+    let descriptor = FetchDescriptor<SDBatteryRecord>(
+      predicate: #Predicate {
+        $0.physicalDeviceID == targetOldID && $0.deviceModelCode == targetModelCode
+      }
+    )
+    let matches = try modelContext.fetch(descriptor)
+    guard !matches.isEmpty else { return 0 }
     for record in matches { record.physicalDeviceID = newID }
     do { try modelContext.save() } catch {
       modelContext.rollback()
@@ -314,6 +350,7 @@ final class SwiftDataStore: DataStore {
     let matches = all.filter {
       names.contains($0.deviceName) || identifiers.contains($0.deviceModelCode ?? "")
     }
+    guard !matches.isEmpty else { return 0 }
     for record in matches {
       record.deviceName = profile.name
       record.designCapacity = profile.capacity
@@ -341,41 +378,48 @@ final class SwiftDataStore: DataStore {
     var identityRepairEvents: [String] = []
     if !ProcessInfo.processInfo.isiOSAppOnMac {
       let known = LogSourceIdentityStore.models()
-      for record in sdRecords {
-        guard let id = record.recordID,
-          let model = LogSourceIdentity.shouldRepair(
-            recordID: id, origin: record.physicalDeviceID,
-            model: record.deviceModelCode, known: known),
-          let name = DeviceLibrary.getDeviceName(for: model),
-          let capacity = DeviceProfileStore.shared.capacityVariant(
-            for: name,
-            productSku: record.productSku)?.capacity ?? DeviceLibrary.getCapacity(for: name),
-          capacity > 0
-        else { continue }
-        let previous = record.deviceModelCode ?? "unknown"
-        record.deviceModelCode = model
-        record.deviceName = name
-        record.designCapacity = capacity
-        let ratio = Double(record.rawCapacity) / Double(capacity) * 100
-        record.diagnosticResult = L10n.string(
-          ratio < 80
-            ? "diag_replace_recommended" : ratio < 90 ? "diag_slightly_degraded" : "diag_normal",
-          table: "Records")
-        identityRepairEvents.append(
-          "Import identity repair: record=\(id.uuidString), source=\(record.physicalDeviceID!.uuidString), previousModel=\(previous), correctedModel=\(model); measured values and record ID unchanged"
-        )
+      if !known.isEmpty {
+        for record in sdRecords {
+          guard let id = record.recordID,
+            let model = LogSourceIdentity.shouldRepair(
+              recordID: id, origin: record.physicalDeviceID,
+              model: record.deviceModelCode, known: known),
+            let name = DeviceLibrary.getDeviceName(for: model),
+            let capacity = DeviceProfileStore.shared.capacityVariant(
+              for: name,
+              productSku: record.productSku)?.capacity ?? DeviceLibrary.getCapacity(for: name),
+            capacity > 0
+          else { continue }
+          let previous = record.deviceModelCode ?? "unknown"
+          record.deviceModelCode = model
+          record.deviceName = name
+          record.designCapacity = capacity
+          let ratio = Double(record.rawCapacity) / Double(capacity) * 100
+          record.diagnosticResult = L10n.string(
+            ratio < 80
+              ? "diag_replace_recommended" : ratio < 90 ? "diag_slightly_degraded" : "diag_normal",
+            table: "Records")
+          identityRepairEvents.append(
+            "Import identity repair: record=\(id.uuidString), source=\(record.physicalDeviceID!.uuidString), previousModel=\(previous), correctedModel=\(model); measured values and record ID unchanged"
+          )
+        }
       }
     }
     let redundant =
       ProcessInfo.processInfo.isiOSAppOnMac
       ? []
       : CloudSharedLogToken.redundantCopies(
-        sdRecords, id: { $0.recordID ?? UUID() },
+        sdRecords, optionalID: { $0.recordID },
         origin: { $0.physicalDeviceID }, date: { $0.logDate }, createdAt: { $0.createdAt })
-    let redundantIDs = Set(redundant.map { ObjectIdentifier($0) })
-    for copy in redundant { modelContext.delete(copy) }
-    let records = sdRecords.filter { !redundantIDs.contains(ObjectIdentifier($0)) }.map {
-      $0.toBatteryRecord()
+    let records: [BatteryRecord]
+    if redundant.isEmpty {
+      records = sdRecords.map { $0.toBatteryRecord() }
+    } else {
+      let redundantIDs = Set(redundant.map { ObjectIdentifier($0) })
+      for copy in redundant { modelContext.delete(copy) }
+      records = sdRecords.filter { !redundantIDs.contains(ObjectIdentifier($0)) }.map {
+        $0.toBatteryRecord()
+      }
     }
     // The canonical keeper uses persisted createdAt, not local object IDs.
     // Two devices seeing copies in opposite orders can never delete different keepers.

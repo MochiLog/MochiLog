@@ -18,10 +18,15 @@ nonisolated struct WatchBatteryRecord: Codable, Identifiable, Hashable, Sendable
   /// ログ日付
   let logDate: Date
 
+  /// ログ日付フォーマット用のスレッドセーフな共有フォーマッタ
+  private static let isoFormatterLock = NSLock()
+  private static let isoFormatter = ISO8601DateFormatter()
+
   /// ログ日付の文字列表現（ID生成用）
   private var logDateString: String {
-    let formatter = ISO8601DateFormatter()
-    return formatter.string(from: logDate)
+    Self.isoFormatterLock.lock()
+    defer { Self.isoFormatterLock.unlock() }
+    return Self.isoFormatter.string(from: logDate)
   }
 
   /// 充放電サイクル回数
@@ -48,13 +53,14 @@ nonisolated struct WatchBatteryRecord: Codable, Identifiable, Hashable, Sendable
     self.cycleCount = record.cycleCount
     self.nominalHealthPercent = record.nominalHealthPercent
     self.healthPercent = record.healthPercent
-    self.diagnosticResult = record.dynamicDiagnosticResult
     let health =
       AppSettings.shared.analysisDataSource == .nominal
       ? record.nominalHealthPercent : record.healthPercent
-    self.diagnosticCode =
+    let code =
       health < 80
       ? "diag_replace_recommended" : (health < 90 ? "diag_slightly_degraded" : "diag_normal")
+    self.diagnosticCode = code
+    self.diagnosticResult = L10n.string(String.LocalizationValue(code), table: "Records")
   }
 
   // MARK: - Codable用イニシャライザ

@@ -25,8 +25,14 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   private var session: WCSession?
   private let deliveryQueue = DispatchQueue(
     label: "net.ryuya-dev.MochiLog.watch-delivery", qos: .utility)
-  // Accessed only on deliveryQueue. Keep data until activation/installation completes.
+  // deliveryQueue 上からのみアクセス。アクティベーション・インストール完了まで保持する
   private var pendingSnapshot: WatchRecordSnapshot<WatchBatteryRecord>?
+  private var cachedRecordsData: Data?
+  private let snapshotEncoder: JSONEncoder = {
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .iso8601
+    return encoder
+  }()
 
   // MARK: - 初期化
 
@@ -63,6 +69,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
         now: Date().timeIntervalSince1970)
       if let pending = self.pendingSnapshot, snapshot.hasSameContent(as: pending) { return }
       self.pendingSnapshot = snapshot
+      self.cachedRecordsData = nil
       self.deliverPendingSnapshot()
     }
   }
@@ -73,7 +80,16 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   }
 
   private func snapshotContext() throws -> [String: Any]? {
-    try pendingSnapshot?.context(
+    guard let pendingSnapshot else { return nil }
+    let encoded: Data
+    if let cachedRecordsData {
+      encoded = cachedRecordsData
+    } else {
+      encoded = try pendingSnapshot.encodedRecordsData(using: snapshotEncoder)
+      cachedRecordsData = encoded
+    }
+    return pendingSnapshot.context(
+      encodedRecords: encoded,
       appLanguage: UserDefaults.standard.string(forKey: L10n.preferenceKey) ?? "system")
   }
 
@@ -108,9 +124,11 @@ extension WatchConnectivityManager: WCSessionDelegate {
       switch activationState {
       case .activated:
         print("[WatchConnectivity] セッションがアクティベートされました")
-        isWatchPaired = session.isPaired
-        isWatchAppInstalled = session.isWatchAppInstalled
-        isReachable = session.isReachable
+        if isWatchPaired != session.isPaired { isWatchPaired = session.isPaired }
+        if isWatchAppInstalled != session.isWatchAppInstalled {
+          isWatchAppInstalled = session.isWatchAppInstalled
+        }
+        if isReachable != session.isReachable { isReachable = session.isReachable }
         resendLatestSnapshot()
       case .inactive:
         print("[WatchConnectivity] セッションが非アクティブです")
@@ -138,7 +156,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
   nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
     Task { @MainActor in
-      isReachable = session.isReachable
+      if isReachable != session.isReachable { isReachable = session.isReachable }
       if session.isReachable { resendLatestSnapshot() }
       print("[WatchConnectivity] 到達可能性が変更されました: \(session.isReachable)")
     }
@@ -146,8 +164,10 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
   nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
     Task { @MainActor in
-      isWatchPaired = session.isPaired
-      isWatchAppInstalled = session.isWatchAppInstalled
+      if isWatchPaired != session.isPaired { isWatchPaired = session.isPaired }
+      if isWatchAppInstalled != session.isWatchAppInstalled {
+        isWatchAppInstalled = session.isWatchAppInstalled
+      }
       resendLatestSnapshot()
       print("[WatchConnectivity] Watchアプリのインストール状態が変更されました: \(session.isWatchAppInstalled)")
     }

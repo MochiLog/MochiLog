@@ -13,8 +13,11 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   /// iPhoneアプリが到達可能かどうか
   @Published private(set) var isReachable = false
 
-  /// 受信したバッテリーレコード
+  /// 受信したバッテリーレコード（降順ソート済み）
   @Published private(set) var records: [WatchBatteryRecord] = []
+
+  /// デバイスごとに事前グルーピングされたレコード
+  @Published private(set) var groupedDevices: [DeviceGroup] = []
 
   /// 最後の同期日時
   @Published private(set) var lastSyncDate: Date?
@@ -52,8 +55,10 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
             .appendingPathComponent("store-screenshot-records.json")
           let decoder = JSONDecoder()
           decoder.dateDecodingStrategy = .iso8601
-          records = try decoder.decode([WatchBatteryRecord].self, from: Data(contentsOf: file))
+          let decoded = try decoder.decode([WatchBatteryRecord].self, from: Data(contentsOf: file))
             .sorted { $0.logDate > $1.logDate }
+          records = decoded
+          groupedDevices = Self.buildGroupedDevices(fromSortedRecords: decoded)
           isSampleMode = true
         } catch { print("Screenshot fixture load failed: \(error)") }
         return
@@ -126,13 +131,16 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       let unchanged = receivedSnapshot.map { snapshot.hasSameContent(as: $0) } ?? false
       receivedSnapshot = snapshot
       if !unchanged {
-        records = snapshot.records.sorted { $0.logDate > $1.logDate }
+        let sorted = snapshot.records.sorted { $0.logDate > $1.logDate }
+        records = sorted
+        groupedDevices = Self.buildGroupedDevices(fromSortedRecords: sorted)
         isSampleMode = snapshot.isSampleMode
         lastSyncDate = snapshot.syncTimestamp.map { Date(timeIntervalSince1970: $0) }
         print("[WatchConnectivity] Applied \(snapshot.records.count) records")
       }
       if let language = data["appLanguage"] as? String,
-        let selection = AppLanguage(rawValue: language)
+        let selection = AppLanguage(rawValue: language),
+        LanguageSettings.shared.selection != selection
       {
         LanguageSettings.shared.selection = selection
       }
@@ -141,6 +149,22 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       syncError = L10n.string("watch_load_failed", table: "Language")
       print("[WatchConnectivity] データのデコードに失敗: \(error)")
     }
+  }
+
+  /// 降順ソート済みレコードからデバイス別グループを1回で構築する
+  private static func buildGroupedDevices(fromSortedRecords sortedRecords: [WatchBatteryRecord])
+    -> [DeviceGroup]
+  {
+    let grouped = Dictionary(grouping: sortedRecords) { $0.deviceName }
+    return grouped.compactMap { name, deviceRecords in
+      guard let latestRecord = deviceRecords.first else { return nil }
+      return DeviceGroup(
+        name: name,
+        latestHealth: latestRecord.displayedHealthPercent,
+        latestCycleCount: latestRecord.cycleCount,
+        records: deviceRecords
+      )
+    }.sorted { $0.name < $1.name }
   }
 }
 
@@ -163,7 +187,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
       switch activationState {
       case .activated:
         print("[WatchConnectivity] セッションがアクティベートされました")
-        isReachable = session.isReachable
+        if isReachable != session.isReachable { isReachable = session.isReachable }
         // アクティベート後、Application Contextから既存データを読み込む
         handleReceivedData(session.receivedApplicationContext)
       case .inactive:
@@ -178,7 +202,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
   nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
     Task { @MainActor in
-      isReachable = session.isReachable
+      if isReachable != session.isReachable { isReachable = session.isReachable }
       print("[WatchConnectivity] 到達可能性が変更されました: \(session.isReachable)")
     }
   }

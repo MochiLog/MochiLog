@@ -76,9 +76,12 @@ struct RecordDetailView: View {
               .font(.caption)
               .foregroundStyle(.secondary)
 
-            Text(formatDateFull(record.logDate))
-              .font(.subheadline)
-              .fontWeight(.medium)
+            Text(
+              record.logDate,
+              format: Date.FormatStyle(date: .long, time: .shortened).locale(L10n.locale)
+            )
+            .font(.subheadline)
+            .fontWeight(.medium)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(10)
@@ -110,22 +113,6 @@ struct RecordDetailView: View {
     }
     .navigationTitle(record.deviceName)
     .navigationBarTitleDisplayMode(.inline)
-  }
-
-  /// 日付をフォーマット
-  private func formatDate(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.dateFormat = "M/d HH:mm"
-    return formatter.string(from: date)
-  }
-
-  /// 日付を詳細フォーマット
-  private func formatDateFull(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.locale = L10n.locale
-    formatter.dateStyle = .long
-    formatter.timeStyle = .short
-    return formatter.string(from: date)
   }
 }
 

@@ -4,8 +4,8 @@ import MetricKit
 /// OS crash and hang reports are retained on-device and shared only from a support form.
 final class CrashDiagnostics: NSObject, MXMetricManagerSubscriber {
   static let shared = CrashDiagnostics()
-  private let lock = NSLock()
-  private let url: URL = {
+  nonisolated private let lock = NSLock()
+  nonisolated private let url: URL = {
     let directory = FileManager.default.urls(
       for: .applicationSupportDirectory,
       in: .userDomainMask)[0]
@@ -17,7 +17,7 @@ final class CrashDiagnostics: NSObject, MXMetricManagerSubscriber {
     if #available(iOS 27, *) {
       guard observer == nil else { return }
       let manager = MetricManager()
-      observer = Task.detached { [manager] in
+      observer = Task.detached { [weak self, manager] in
         for await report in manager.diagnosticReports {
           let kind: String
           switch report.result {
@@ -26,17 +26,22 @@ final class CrashDiagnostics: NSObject, MXMetricManagerSubscriber {
           default: continue
           }
           guard let diagnostic = try? JSONEncoder().encode(report) else { continue }
-          await CrashDiagnostics.shared.save(kind: kind, diagnostic: diagnostic)
+          self?.save(kind: kind, diagnostic: diagnostic)
         }
       }
     } else {
       MXMetricManager.shared.add(self)
-      // A subscriber may be installed after a report was delivered; recover recent payloads.
-      didReceive(MXMetricManager.shared.pastDiagnosticPayloads)
+      // 過去の診断ペイロード処理はバックグラウンドで実行し、起動時のメインスレッドをブロックしない
+      let pastPayloads = MXMetricManager.shared.pastDiagnosticPayloads
+      if !pastPayloads.isEmpty {
+        Task.detached(priority: .utility) { [weak self] in
+          self?.didReceive(pastPayloads)
+        }
+      }
     }
   }
 
-  func didReceive(_ payloads: [MXDiagnosticPayload]) {
+  nonisolated func didReceive(_ payloads: [MXDiagnosticPayload]) {
     for payload in payloads
     where
       !(payload.crashDiagnostics ?? []).isEmpty || !(payload.hangDiagnostics ?? []).isEmpty
@@ -46,13 +51,13 @@ final class CrashDiagnostics: NSObject, MXMetricManagerSubscriber {
     }
   }
 
-  func latest() -> Data? {
+  nonisolated func latest() -> Data? {
     lock.lock()
     defer { lock.unlock() }
     return try? Data(contentsOf: url)
   }
 
-  func summary() -> String? {
+  nonisolated func summary() -> String? {
     guard let data = latest(),
       let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
       let kind = object["kind"] as? String,
@@ -61,7 +66,7 @@ final class CrashDiagnostics: NSObject, MXMetricManagerSubscriber {
     return "OS diagnostic: \(kind) received \(receivedAt)"
   }
 
-  private func save(kind: String, diagnostic: Data) {
+  nonisolated private func save(kind: String, diagnostic: Data) {
     guard diagnostic.count <= 1_048_576,
       let report = try? JSONSerialization.jsonObject(with: diagnostic),
       let data = try? JSONSerialization.data(

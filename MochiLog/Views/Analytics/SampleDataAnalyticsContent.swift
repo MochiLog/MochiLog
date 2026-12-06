@@ -18,7 +18,7 @@ struct SampleDataAnalyticsContent: View {
   @State private var windowEnd: Date = Date()
   @State private var hasInitialized = false
 
-  private let sampleRecords = SampleDataProvider.generateSampleRecords()
+  @State private var sampleRecords: [BatteryRecord] = SampleDataProvider.generateSampleRecords()
 
   private var deviceNames: [String] {
     SampleDataProvider.sampleDeviceNames
@@ -60,21 +60,67 @@ struct SampleDataAnalyticsContent: View {
     return { shiftWindow(backward: $0) }
   }
 
-  private func cycleTrend(unit: AppSettings.ChartUnit) -> some View {
+  private func cycleTrend(
+    unit: AppSettings.ChartUnit,
+    filtered: [BatteryRecord],
+    chartRecords: [BatteryRecord],
+    startDay: Date,
+    endDay: Date,
+    canNext: Bool,
+    canPrev: Bool
+  ) -> some View {
     CycleTrendView(
-      allRecords: filteredRecords, unit: unit,
+      allRecords: filtered, unit: unit,
       initialRange: selectedRange, allDeviceNames: sortedAllDeviceNames,
       sharedSelectedRange: independentCharts ? $cycleRange : $selectedRange,
       sharedWindowEnd: independentCharts ? $cycleWindowEnd : $windowEnd,
-      sharedCanMoveNext: independentCharts ? nil : canMoveNext,
-      sharedCanMovePrevious: independentCharts ? nil : canMovePrevious,
+      sharedCanMoveNext: independentCharts ? nil : canNext,
+      sharedCanMovePrevious: independentCharts ? nil : canPrev,
       sharedShiftWindow: cycleShiftWindow,
-      sharedWindowEndValue: independentCharts ? cycleWindowEnd : windowEnd)
+      sharedWindowEndValue: independentCharts ? cycleWindowEnd : windowEnd,
+      sharedVisibleRecords: independentCharts ? nil : chartRecords,
+      sharedStartDay: independentCharts ? nil : startDay,
+      sharedEndDay: independentCharts ? nil : endDay)
   }
 
   var body: some View {
-    let _ = print("[Performance] SampleDataAnalyticsContent.body構築開始")
-    let bodyStartTime = CFAbsoluteTimeGetCurrent()
+    #if DEBUG
+      let _ = print("[Performance] SampleDataAnalyticsContent.body構築開始")
+      let bodyStartTime = CFAbsoluteTimeGetCurrent()
+    #endif
+
+    let currentFiltered = filteredRecords
+    let dates = currentFiltered.map { $0.logDate }
+    let window = computeWindow(recordDates: dates, windowEnd: windowEnd, range: selectedRange)
+    let calendar = Calendar.current
+    let startDay = window.startDay
+    let endDay = window.endDay
+    let nextDayAfterEnd = calendar.date(byAdding: .day, value: 1, to: endDay)
+    let visibleRecords = currentFiltered.filter { record in
+      if let nextDayAfterEnd {
+        return record.logDate >= startDay && record.logDate < nextDayAfterEnd
+      }
+      let d = calendar.startOfDay(for: record.logDate)
+      return d >= startDay && d <= endDay
+    }
+    let chartRecords = ChartWindowNavigator.visibleRecordsWithContext(
+      in: currentFiltered,
+      start: startDay,
+      end: endDay
+    )
+    let unit = window.unit
+    let canNext = ChartWindowNavigator.canMoveNext(
+      currentEnd: windowEnd, range: selectedRange, records: currentFiltered)
+    let canPrev = ChartWindowNavigator.canMovePrevious(
+      currentEnd: windowEnd, range: selectedRange, records: currentFiltered)
+
+    #if DEBUG
+      let _ = {
+        let elapsed = (CFAbsoluteTimeGetCurrent() - bodyStartTime) * 1000
+        print(
+          "[Performance] SampleDataAnalyticsContent.body計算完了: \(String(format: "%.2f", elapsed))ms")
+      }()
+    #endif
 
     return VStack(spacing: 20) {
       // サンプルデータバナー
@@ -90,34 +136,6 @@ struct SampleDataAnalyticsContent: View {
       // デバイス選択ピッカー
       DevicePickerView(deviceNames: deviceNames, selectedDevice: $selectedDevice)
 
-      // 期間計算（共通ロジック）
-      let dates = filteredRecords.map { $0.logDate }
-      let window = computeWindow(recordDates: dates, windowEnd: windowEnd, range: selectedRange)
-
-      let calendar = Calendar.current
-      let startDay = window.startDay
-      let endDay = window.endDay
-
-      let visibleRecords = filteredRecords.filter {
-        let d = calendar.startOfDay(for: $0.logDate)
-        return d >= startDay && d <= endDay
-      }
-
-      // チャート用：ウィンドウ外の前後コンテキストレコードを含む（補間線描画用）
-      let chartRecords = ChartWindowNavigator.visibleRecordsWithContext(
-        in: filteredRecords,
-        start: startDay,
-        end: endDay
-      )
-
-      let unit = window.unit
-
-      let _ = {
-        let elapsed = (CFAbsoluteTimeGetCurrent() - bodyStartTime) * 1000
-        print(
-          "[Performance] SampleDataAnalyticsContent.body計算完了: \(String(format: "%.2f", elapsed))ms")
-      }()
-
       // iPad: 2列レイアウト、iPhone: 1列レイアウト
       if horizontalSizeClass == .regular && availableWidth >= 740
         && !dynamicTypeSize.isAccessibilitySize
@@ -132,14 +150,16 @@ struct SampleDataAnalyticsContent: View {
               endDay: endDay,
               unit: unit,
               selectedRange: $selectedRange,
-              canMoveNext: canMoveNext,
-              canMovePrevious: canMovePrevious,
+              canMoveNext: canNext,
+              canMovePrevious: canPrev,
               shiftWindow: shiftWindow,
               allDeviceNames: sortedAllDeviceNames
             )
 
             // サイクル推移グラフ（iPadは独立動作、initialRangeで初期化）
-            cycleTrend(unit: unit)
+            cycleTrend(
+              unit: unit, filtered: currentFiltered, chartRecords: chartRecords,
+              startDay: startDay, endDay: endDay, canNext: canNext, canPrev: canPrev)
           }
 
           // 統計情報（iPad）
@@ -155,14 +175,16 @@ struct SampleDataAnalyticsContent: View {
           endDay: endDay,
           unit: unit,
           selectedRange: $selectedRange,
-          canMoveNext: canMoveNext,
-          canMovePrevious: canMovePrevious,
+          canMoveNext: canNext,
+          canMovePrevious: canPrev,
           shiftWindow: shiftWindow,
           allDeviceNames: sortedAllDeviceNames
         )
 
         // サイクル推移グラフ（iPhoneでは親と期間を共有）
-        cycleTrend(unit: unit)
+        cycleTrend(
+          unit: unit, filtered: currentFiltered, chartRecords: chartRecords,
+          startDay: startDay, endDay: endDay, canNext: canNext, canPrev: canPrev)
 
         // 統計情報（iPhone）
         StatisticsView(filteredRecords: visibleRecords)

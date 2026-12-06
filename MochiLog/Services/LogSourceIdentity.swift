@@ -2,8 +2,13 @@ import Foundation
 
 /// A receiving device is not evidence of the device that made a shared log.
 nonisolated enum LogSourceIdentity {
+  /// ホストモデル識別子検証用の事前コンパイル済み正規表現
+  private static let hostModelRegex = try! NSRegularExpression(
+    pattern: #"^(iPhone|iPad)[0-9]+,[0-9]+$"#)
+
   static func validHostModel(_ model: String) -> Bool {
-    model.range(of: #"^(iPhone|iPad)[0-9]+,[0-9]+$"#, options: .regularExpression) != nil
+    let range = NSRange(model.startIndex..., in: model)
+    return hostModelRegex.firstMatch(in: model, range: range) != nil
   }
 
   static func resolve(
