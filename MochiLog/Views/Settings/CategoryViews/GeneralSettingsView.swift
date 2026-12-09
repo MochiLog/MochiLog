@@ -8,6 +8,7 @@ struct GeneralSettingsView: View {
       Section {
         RecordInfoToggle()
         RenderingSettingsRow()
+        BatteryTemperatureUnitPicker()
         Picker(selection: $appSettings.accentColor) {
           ForEach(AppSettings.ThemeColor.allCases) { theme in
             Text(theme.localizedName).tag(theme)
@@ -50,6 +51,24 @@ struct GeneralSettingsView: View {
     .background(Color(uiColor: .systemGroupedBackground))
     .groupBoxStyle(SettingsCardGroupBoxStyle())
     .environment(\.defaultMinListRowHeight, 52)
+  }
+}
+
+struct BatteryTemperatureUnitPicker: View {
+  @AppStorage(BatteryTemperatureUnit.preferenceKey) private var temperatureUnit =
+    BatteryTemperatureUnit.automatic
+
+  var body: some View {
+    Picker(selection: $temperatureUnit) {
+      Text(L10n.string("temperature_unit_automatic", table: "Settings"))
+        .tag(BatteryTemperatureUnit.automatic)
+      Text(verbatim: "°C").tag(BatteryTemperatureUnit.celsius)
+      Text(verbatim: "°F").tag(BatteryTemperatureUnit.fahrenheit)
+    } label: {
+      Label(L10n.string("temperature_unit", table: "Settings"), systemImage: "thermometer")
+    }
+    .pickerStyle(.menu)
+    .accessibilityIdentifier("settings.temperatureUnit")
   }
 }
 

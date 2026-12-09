@@ -455,6 +455,7 @@ struct SettingsView: View {
 
       RecordInfoToggle()
       RenderingSettingsRow()
+      BatteryTemperatureUnitPicker()
 
       // サンプルデータ表示
       Button {

@@ -1,5 +1,5 @@
 4.2.0
 
-Refreshed the UI across Home, Records, Analytics, and Settings with cleaner card hierarchy, spacing, and typography. Also optimized log parsing, storage, chart rendering, and PC transfer internals to improve responsiveness and memory efficiency.
+You can now display battery temperatures in Celsius (°C) or Fahrenheit (°F). Go to Settings → General → Temperature Unit. Automatic follows your device’s regional and temperature preferences.
 
-Please check the updated visuals, chart switching, record browsing and search, and Mac / Windows transfer (log delivery and Live Battery) to verify everything works smoothly.
+Open an existing record and check that the average, highest, and lowest temperatures and the temperature help text use the selected unit.

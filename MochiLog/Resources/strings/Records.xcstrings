@@ -1491,49 +1491,49 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Tagesverlauf erfasste Batterietemperatur. Unter 0 °C oder über 35 °C kann der Verschleiß zunehmen."
+            "value" : "Im Tagesverlauf erfasste Batterietemperatur. Unter %1$@ oder über %2$@ kann der Verschleiß zunehmen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The battery temperature recorded during the day. Temperatures below 0°C or above 35°C can accelerate battery wear."
+            "value" : "The battery temperature recorded during the day. Temperatures below %1$@ or above %2$@ can accelerate battery wear."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temperatura registrada durante el día. Menos de 0 °C o más de 35 °C puede acelerar el desgaste."
+            "value" : "Temperatura registrada durante el día. Menos de %1$@ o más de %2$@ puede acelerar el desgaste."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Température enregistrée dans la journée. En dessous de 0 °C ou au-dessus de 35 °C, l’usure peut s’accélérer."
+            "value" : "Température enregistrée dans la journée. En dessous de %1$@ ou au-dessus de %2$@, l’usure peut s’accélérer."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "その日に記録されたバッテリーの温度です。0°C以下または35°C以上の温度はバッテリーの劣化を加速させる可能性があります。"
+            "value" : "その日に記録されたバッテリーの温度です。%1$@以下または%2$@以上の温度はバッテリーの劣化を加速させる可能性があります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "해당 날짜에 기록된 배터리 온도입니다. 0°C 미만 또는 35°C 초과 온도는 마모를 빠르게 할 수 있습니다."
+            "value" : "해당 날짜에 기록된 배터리 온도입니다. %1$@ 미만 또는 %2$@ 초과 온도는 마모를 빠르게 할 수 있습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当天记录的电池温度。低于0°C或高于35°C的温度可能加速电池损耗。"
+            "value" : "当天记录的电池温度。低于%1$@或高于%2$@的温度可能加速电池损耗。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "當天記錄的電池溫度。低於0°C或高於35°C的溫度可能加速電池耗損。"
+            "value" : "當天記錄的電池溫度。低於%1$@或高於%2$@的溫度可能加速電池耗損。"
           }
         }
       }

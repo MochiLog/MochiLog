@@ -1024,6 +1024,74 @@ final class LanguageAndLayoutTests: XCTestCase {
     XCTAssertEqual(toggle.value as? String, original)
   }
 
+  func testAutomaticTemperatureUnitUsesRegion() {
+    setTemperatureUnit("Automatic")
+    let defaultArguments = app.launchArguments
+    for (locale, unit) in [
+      ("en_BS", "°F"), ("en_BZ", "°F"), ("en_KY", "°F"), ("en_PW", "°F"),
+      ("es_PR", "°F"), ("en_US", "°F"), ("ja_JP", "°C"),
+    ] {
+      app.terminate()
+      app.launchArguments = defaultArguments + ["-AppleLocale", locale, "-appLanguage", "en"]
+      app.launch()
+      verifySampleTemperatureUnit(unit, context: locale)
+    }
+  }
+
+  func testTemperatureUnitOverridePersists() {
+    app.launchArguments += ["-AppleLocale", "ja_JP", "-appLanguage", "en"]
+    setTemperatureUnit("°F")
+    app.terminate()
+    app.launch()
+    verifySampleTemperatureUnit("°F", context: "manual Fahrenheit in Japan")
+
+    app.terminate()
+    app.launchArguments += ["-AppleLocale", "en_US"]
+    setTemperatureUnit("°C")
+    verifySampleTemperatureUnit("°C", context: "manual Celsius in the US")
+  }
+
+  private func setTemperatureUnit(_ unit: String) {
+    app.launch()
+    let settings = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label == %@", "Settings")
+    ).firstMatch
+    XCTAssertTrue(settings.waitForExistence(timeout: 10))
+    settings.tap()
+    let general = app.buttons["settings.category.general"]
+    if general.exists { general.tap() }
+    let picker = app.descendants(matching: .any).matching(
+      identifier: "settings.temperatureUnit"
+    ).firstMatch
+    for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
+    XCTAssertTrue(picker.isHittable, app.debugDescription)
+    picker.tap()
+    let option = app.buttons[unit].firstMatch
+    XCTAssertTrue(option.waitForExistence(timeout: 5), app.debugDescription)
+    option.tap()
+  }
+
+  private func verifySampleTemperatureUnit(_ unit: String, context: String) {
+    let home = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label == %@", "Home")
+    ).firstMatch
+    if home.isHittable && !home.isSelected { home.tap() }
+    let sample = app.buttons["View Sample Data"]
+    XCTAssertTrue(sample.waitForExistence(timeout: 10), app.debugDescription)
+    sample.tap()
+    let record = app.buttons.matching(
+      NSPredicate(format: "identifier BEGINSWITH %@", "home.record.")
+    ).firstMatch
+    XCTAssertTrue(record.waitForExistence(timeout: 10), app.debugDescription)
+    record.tap()
+    XCTAssertTrue(app.navigationBars["Details"].waitForExistence(timeout: 10))
+    let temperature = app.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS %@", unit)
+    ).firstMatch
+    for _ in 0..<9 where !temperature.isHittable { app.swipeUp() }
+    XCTAssertTrue(temperature.isHittable, "\(context): \(app.debugDescription)")
+  }
+
   func testStatisticsCards() {
     app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
     app.launch()

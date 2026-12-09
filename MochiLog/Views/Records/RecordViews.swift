@@ -403,6 +403,8 @@ struct RecordDetailView: View {
   let record: BatteryRecord
   var showsCloseButton = false
   @StateObject private var appSettings = AppSettings.shared
+  @AppStorage(BatteryTemperatureUnit.preferenceKey) private var temperatureUnit =
+    BatteryTemperatureUnit.automatic
   @Environment(\.dismiss) private var dismiss
   @Environment(\.displayScale) private var displayScale
   @Environment(\.colorScheme) private var colorScheme
@@ -419,6 +421,34 @@ struct RecordDetailView: View {
 
   private var isMagSafe: Bool {
     record.deviceName == "iPhone Air MagSafeバッテリー"
+  }
+
+  private var hasTemperature: Bool {
+    record.avgTemp != nil || record.maxTemp != nil || record.minTemp != nil
+  }
+
+  @ViewBuilder
+  private var temperatureRows: some View {
+    let hint = String(
+      format: L10n.string("hint_temperature", table: "Records"),
+      temperatureUnit.format(celsius: 0, fractionDigits: 0),
+      temperatureUnit.format(celsius: 35, fractionDigits: 0)
+    )
+    if let average = record.avgTemp {
+      InfoLabeledContent(
+        L10n.string("average", table: "Analytics"), hint: hint,
+        value: temperatureUnit.format(celsius: average))
+    }
+    if let maximum = record.maxTemp {
+      InfoLabeledContent(
+        L10n.string("maximum", table: "Analytics"), hint: hint,
+        value: temperatureUnit.format(celsius: maximum))
+    }
+    if let minimum = record.minTemp {
+      InfoLabeledContent(
+        L10n.string("minimum", table: "Analytics"), hint: hint,
+        value: temperatureUnit.format(celsius: minimum))
+    }
   }
 
   var body: some View {
@@ -697,30 +727,13 @@ struct RecordDetailView: View {
                 spacing: 20
               ) {
                 // Temperature (optional)
-                if record.avgTemp != nil || record.maxTemp != nil || record.minTemp != nil {
+                if hasTemperature {
                   DetailCard(
                     title: L10n.string("temperature_daily", table: "Records"),
                     systemImage: "thermometer"
                   ) {
                     VStack(alignment: .leading, spacing: 8) {
-                      if let avg = record.avgTemp {
-                        InfoLabeledContent(
-                          L10n.string("average", table: "Analytics"),
-                          hint: L10n.string("hint_temperature", table: "Records"),
-                          value: String(format: "%.1f°C", avg))
-                      }
-                      if let max = record.maxTemp {
-                        InfoLabeledContent(
-                          L10n.string("maximum", table: "Analytics"),
-                          hint: L10n.string("hint_temperature", table: "Records"),
-                          value: String(format: "%.1f°C", max))
-                      }
-                      if let min = record.minTemp {
-                        InfoLabeledContent(
-                          L10n.string("minimum", table: "Analytics"),
-                          hint: L10n.string("hint_temperature", table: "Records"),
-                          value: String(format: "%.1f°C", min))
-                      }
+                      temperatureRows
                     }
                     .padding(.vertical, 4)
                   }
@@ -935,26 +948,9 @@ struct RecordDetailView: View {
                 .foregroundStyle(.secondary)
             }
 
-            if record.avgTemp != nil || record.maxTemp != nil || record.minTemp != nil {
+            if hasTemperature {
               Section(L10n.string("temperature_daily", table: "Records")) {
-                if let avg = record.avgTemp {
-                  InfoLabeledContent(
-                    L10n.string("average", table: "Analytics"),
-                    hint: L10n.string("hint_temperature", table: "Records"),
-                    value: String(format: "%.1f°C", avg))
-                }
-                if let max = record.maxTemp {
-                  InfoLabeledContent(
-                    L10n.string("maximum", table: "Analytics"),
-                    hint: L10n.string("hint_temperature", table: "Records"),
-                    value: String(format: "%.1f°C", max))
-                }
-                if let min = record.minTemp {
-                  InfoLabeledContent(
-                    L10n.string("minimum", table: "Analytics"),
-                    hint: L10n.string("hint_temperature", table: "Records"),
-                    value: String(format: "%.1f°C", min))
-                }
+                temperatureRows
               }
             }
 
