@@ -838,49 +838,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "過去データ持ち越しの整理"
+            "value": "異常・過去データ重複の整理"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review Carried-Over Records"
+            "value": "Review Stale & Anomalous Records"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Übernommene Einträge prüfen"
+            "value": "Veraltete & anomale Einträge prüfen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revisar registros arrastrados"
+            "value": "Revisar registros repetidos o anómalos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Examiner les relevés reportés"
+            "value": "Vérifier les relevés obsolètes ou anormaux"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이전 데이터 이월 기록 정리"
+            "value": "비정상·과거 데이터 중복 정리"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查沿用的历史记录"
+            "value": "整理异常与重复的历史记录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檢查沿用的歷史記錄"
+            "value": "整理異常與重複的歷史記錄"
           }
         }
       }
@@ -890,49 +890,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "日付は新しくなっているものの、iOSの仕様により前日以前とまったく同じ測定値が持ち越された記録の候補を表示します。各グループで最も古い元の記録を残し、選択した後続日の記録だけを削除できます。"
+            "value": "日付だけ新しく中身が過去日のまま保存された記録や、異常な数値に巻き戻った記録の候補を表示します。過去データの重複は最も古い元の記録を残して後続分のみを削除し、異常な巻き戻りデータは対象の日付をすべて削除します。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows later-dated records whose measurements are identical to an earlier day due to iOS carrying over cached battery data. The earliest original record in each group is kept, and only the selected later records are deleted."
+            "value": "Shows records saved under a newer date with unchanged data from an earlier day, as well as anomalous regressed records. For repeated past data, the earliest original record is kept; for anomalous regressed records, all listed dates are removed."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigt Einträge mit neuerem Datum, die aufgrund zwischengespeicherter iOS-Batteriedaten identische Messwerte eines früheren Tages enthalten. Der älteste Originaleintrag jeder Gruppe bleibt erhalten; nur ausgewählte Folgeeinträge werden gelöscht."
+            "value": "Zeigt Einträge mit neuerem Datum und unveränderten Werten eines früheren Tages sowie anomale zurückgesetzte Einträge. Bei wiederholten Altdaten bleibt der älteste Originaleintrag erhalten; anomale Einträge werden vollständig entfernt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Muestra registros con fecha posterior cuyas mediciones son idénticas a las de un día anterior porque iOS arrastró datos en caché. Se conserva el registro original más antiguo de cada grupo y solo se eliminan los registros posteriores seleccionados."
+            "value": "Muestra registros guardados con una fecha posterior y valores idénticos a un día anterior, así como registros anómalos retrocedidos. En datos repetidos se conserva el registro original más antiguo; en los anómalos se eliminan todas las fechas listadas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Affiche les relevés plus récents dont les mesures sont identiques à un jour précédent en raison de données mises en cache par iOS. Le relevé d'origine le plus ancien de chaque groupe est conservé et seuls les relevés suivants sélectionnés sont supprimés."
+            "value": "Affiche les relevés enregistrés à une date ultérieure avec des valeurs identiques à un jour précédent, ainsi que les relevés anormaux régressés. Pour les données répétées, le relevé d'origine le plus ancien est conservé ; pour les relevés anormaux, toutes les dates affichées sont supprimées."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "날짜는 최신이지만 iOS의 캐시 이월로 인해 이전 날짜와 완전히 동일한 측정값이 기록된 후보를 표시합니다. 각 그룹에서 가장 오래된 원본 기록을 유지하고 선택한 후속 날짜 기록만 삭제합니다."
+            "value": "날짜만 최신이고 이전 날짜와 동일한 측정값이 저장된 기록이나 비정상적으로 역행한 기록 후보를 표시합니다. 과거 데이터 중복은 가장 오래된 원본을 유지하고 이후 항목만 삭제하며, 비정상 역행 데이터는 표시된 날짜를 모두 삭제합니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示日期较新、但因 iOS 沿用缓存而与之前日期测量值完全相同的记录候选。每组会保留最早的原始记录，仅删除所选的后续日期记录。"
+            "value": "显示日期较新但内容仍为过去日期的重复记录，以及数值异常回退的记录。重复的历史数据会保留最早的原始记录，仅删除后续重复项；异常回退记录将删除所列的全部日期。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "顯示日期較新、但因 iOS 沿用快取而與先前日期測量值完全相同的記錄候選。每組會保留最早的原始記錄，僅刪除所選的後續日期記錄。"
+            "value": "顯示日期較新但內容仍為過去日期的重複記錄，以及數值異常回退的記錄。重複的歷史資料會保留最早的原始記錄，僅刪除後續重複項；異常回退記錄將刪除所列的全部日期。"
           }
         }
       }
@@ -942,49 +942,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "過去データの持ち越し候補はありません"
+            "value": "整理が必要な異常・過去データの重複はありません"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No carried-over records found"
+            "value": "No stale or anomalous records found"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keine übernommenen Einträge gefunden"
+            "value": "Keine veralteten oder anomalen Einträge gefunden"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No se encontraron registros arrastrados"
+            "value": "No se encontraron registros repetidos ni anómalos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aucun relevé reporté trouvé"
+            "value": "Aucun relevé obsolète ou anormal trouvé"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이전 데이터 이월 후보가 없습니다"
+            "value": "정리가 필요한 비정상·과거 데이터 중복이 없습니다"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未发现沿用的历史记录"
+            "value": "未发现需要整理的异常或重复历史记录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未發現沿用的歷史記錄"
+            "value": "未發現需要整理的異常或重複歷史記錄"
           }
         }
       }
@@ -994,49 +994,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d件のグループで%d件の持ち越し候補があります"
+            "value": "%d件のグループで%d件の整理候補があります"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d groups contain %d carried-over records"
+            "value": "%d groups contain %d records to clean up"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d Gruppen enthalten %d übernommene Einträge"
+            "value": "%d Gruppen enthalten %d Einträge zum Bereinigen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d grupos contienen %d registros arrastrados"
+            "value": "%d grupos contienen %d registros para limpiar"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d groupes contiennent %d relevés reportés"
+            "value": "%d groupes contiennent %d relevés à nettoyer"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d개 그룹에 %d건의 이월 후보가 있습니다"
+            "value": "%d개 그룹에 %d건의 정리 후보가 있습니다"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 组中包含 %d 条沿用记录"
+            "value": "%d 组中有 %d 条待整理记录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d 組中包含 %d 筆沿用記錄"
+            "value": "%d 組中有 %d 筆待整理記錄"
           }
         }
       }
@@ -1098,49 +1098,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "持ち越し候補: %@"
+            "value": "削除候補の日付: %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carried over: %@"
+            "value": "Dates to remove: %@"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Übernommen: %@"
+            "value": "Zu entfernende Daten: %@"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrastrado: %@"
+            "value": "Fechas a eliminar: %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reporté : %@"
+            "value": "Dates à supprimer : %@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이월 후보: %@"
+            "value": "삭제 후보 날짜: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "沿用日期：%@"
+            "value": "待删除日期：%@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "沿用日期：%@"
+            "value": "待刪除日期：%@"
           }
         }
       }
@@ -1202,49 +1202,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "持ち越し記録を削除しますか？"
+            "value": "選択した整理候補を削除しますか？"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove carried-over records?"
+            "value": "Remove selected records?"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Übernommene Einträge entfernen?"
+            "value": "Ausgewählte Einträge entfernen?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Eliminar los registros arrastrados?"
+            "value": "¿Eliminar los registros seleccionados?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Supprimer les relevés reportés ?"
+            "value": "Supprimer les relevés sélectionnés ?"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이월된 기록을 삭제하시겠습니까?"
+            "value": "선택한 정리 후보를 삭제하시겠습니까?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除沿用的历史记录？"
+            "value": "删除所选的待整理记录？"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "刪除沿用的歷史記錄？"
+            "value": "刪除所選的待整理記錄？"
           }
         }
       }
@@ -1254,49 +1254,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "最も古い元の記録を残し、選択した%d件の持ち越し記録を削除します。削除前にYAMLバックアップを自動作成します。"
+            "value": "選択した%d件の記録を削除します（過去データの重複は最も古い元の記録を残します）。削除前にYAMLバックアップを自動作成します。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep the earliest original record in each group and delete %d selected carried-over records. A YAML backup will be created before deletion."
+            "value": "Delete %d selected records (for repeated past data, the earliest original record is kept). A YAML backup will be created before deletion."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Behält den ältesten Originaleintrag jeder Gruppe und löscht %d ausgewählte übernommene Einträge. Vor dem Löschen wird ein YAML-Backup erstellt."
+            "value": "Löscht %d ausgewählte Einträge (bei wiederholten Altdaten bleibt der älteste Originaleintrag erhalten). Vor dem Löschen wird ein YAML-Backup erstellt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conserva el registro original más antiguo de cada grupo y elimina %d registros arrastrados seleccionados. Se creará una copia de seguridad YAML antes de eliminar."
+            "value": "Elimina %d registros seleccionados (en datos repetidos se conserva el registro original más antiguo). Se creará una copia de seguridad YAML antes de eliminar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conserve le relevé d'origine le plus ancien de chaque groupe et supprime %d relevés reportés sélectionnés. Une sauvegarde YAML sera créée avant la suppression."
+            "value": "Supprime %d relevés sélectionnés (pour les données répétées, le relevé d'origine le plus ancien est conservé). Une sauvegarde YAML sera créée avant la suppression."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "각 그룹의 가장 오래된 원본 기록을 유지하고 선택한 %d건의 이월 기록을 삭제합니다. 삭제 전에 YAML 백업이 자동으로 생성됩니다."
+            "value": "선택한 %d건의 기록을 삭제합니다(과거 데이터 중복은 가장 오래된 원본 기록을 유지합니다). 삭제 전에 YAML 백업이 자동으로 생성됩니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将保留每组中最早的原始记录，并删除所选的 %d 条沿用记录。删除前会自动创建 YAML 备份。"
+            "value": "将删除所选的 %d 条记录（重复的历史数据会保留最早的原始记录）。删除前会自动创建 YAML 备份。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "將保留每組中最早的原始記錄，並刪除所選的 %d 筆沿用記錄。刪除前會自動建立 YAML 備份。"
+            "value": "將刪除所選的 %d 筆記錄（重複的歷史資料會保留最早的原始記錄）。刪除前會自動建立 YAML 備份。"
           }
         }
       }
@@ -1306,49 +1306,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "過去データの持ち越し候補が%d件あります。確認して整理できます。"
+            "value": "過去データの重複や異常な記録が%d件見つかりました。確認して整理できます。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d carried-over battery records can be reviewed and cleaned up."
+            "value": "%d stale or anomalous battery records found. Tap to review and clean up."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d übernommene Batterieeinträge können geprüft und bereinigt werden."
+            "value": "%d veraltete oder anomale Batterieeinträge gefunden. Zum Prüfen und Bereinigen tippen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hay %d registros de batería arrastrados para revisar y limpiar."
+            "value": "Se encontraron %d registros repetidos o anómalos. Toca para revisar y limpiar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%d relevés de batterie reportés peuvent être vérifiés et nettoyés."
+            "value": "%d relevés obsolètes ou anormaux détectés. Touchez pour vérifier et nettoyer."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이전 데이터가 이월된 기록 후보가 %d건 있습니다. 확인 후 정리할 수 있습니다."
+            "value": "과거 데이터 중복 또는 비정상 기록이 %d건 발견되었습니다. 확인 후 정리할 수 있습니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发现 %d 条沿用历史数据的电池记录，可查看并清理。"
+            "value": "发现 %d 条重复的历史数据或异常记录，可查看并整理。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "發現 %d 筆沿用歷史資料的電池記錄，可檢視並清理。"
+            "value": "發現 %d 筆重複的歷史資料或異常記錄，可檢視並整理。"
           }
         }
       }
