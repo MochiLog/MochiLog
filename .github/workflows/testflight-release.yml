@@ -27,10 +27,13 @@ permissions:
 
 jobs:
   testflight:
-    runs-on: xcode-27
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
       - name: Install JWT gem
         run: gem install jwt --no-document
       - name: Verify existing tester group assignment
