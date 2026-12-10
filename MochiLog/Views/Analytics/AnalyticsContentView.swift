@@ -377,7 +377,8 @@ struct AnalyticsContentView: View {
       await MainActor.run {
         let latestHash = Self.makeParametersHash(
           records: cachedFilteredRecords,
-          windowEnd: windowEnd, selectedRange: selectedRange, selectedDevice: selectedDevice)
+          windowEnd: windowEnd, selectedRange: selectedRange, selectedDevice: selectedDevice,
+          allDeviceNames: cachedDeviceNames)
         guard latestHash == parametersHash else {
           isPreparingChartData = false
           pendingParametersHash = nil
