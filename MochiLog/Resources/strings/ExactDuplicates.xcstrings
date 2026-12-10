@@ -1352,6 +1352,58 @@
           }
         }
       }
+    },
+    "stale_carryover_anomalous_regression_label": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "異常な巻き戻りデータ（環境データ欠落・全件削除対象）"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anomalous regressed records (missing telemetry; all listed will be removed)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anomale zurückgesetzte Einträge (fehlende Sensordaten; alle werden entfernt)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registros anómalos retrocedidos (sin telemetría; se eliminarán todos)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relevés anormaux régressés (télémétrie absente ; tous seront supprimés)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "비정상적인 역행 데이터(환경 데이터 누락·표시된 항목 전체 삭제 대상)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "异常回退记录（缺少环境数据，所列记录将全部删除）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "異常回退記錄（缺少環境資料，所列記錄將全部刪除）"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -190,6 +190,35 @@ struct BatchLogParserTests {
     assert(staleNoTimeParsed.failureDescription == "import_stale_battery_measurement")
     print("PASS: stale cached battery detection, UTC window date resolution, and BatteryPackID=0 DOFU preservation")
 
+    // Watch OS 26 等で BatteryConfigValueHistogramFinal_V2 の後ろに別イベントや補助測定値欠落行が並んでも、
+    // イベント種別・鮮度・補助測定値完備を優先して正常実測行を選ぶこと
+    let watchConfigPlusNoiseLog = """
+      {"timestamp":"2026-12-08 09:00:00.00 +0900","os_version":"Watch OS 26.6.1 (23U95)","bug_type":"211"}
+      {"_marker":"<metadata>","startTimestamp":"2026-12-07T00:00:00Z","deviceCapacity":32,"dramSize":1.5,"productSku":"LL/A"}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"last_value_CycleCount":68,"last_value_NominalChargeCapacity":289,"last_value_AppleRawMaxCapacity":287,"last_value_MinimumQmax":291,"last_value_MaximumCapacityPercent":98,"last_value_AverageTemperature":26,"last_value_MaximumPackVoltage":4341,"last_value_DailyMinSoc":41,"last_value_UpdateTime":1796646820}}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"last_value_CycleCount":1,"last_value_NominalChargeCapacity":305,"last_value_AppleRawMaxCapacity":301,"last_value_MinimumQmax":311,"last_value_MaximumCapacityPercent":104}}
+      {"name":"BatteryShutdownHistogram","message":{"last_value_CycleCount":1,"last_value_NominalChargeCapacity":305,"last_value_AppleRawMaxCapacity":301,"last_value_MinimumQmax":311,"last_value_MaximumCapacityPercent":104}}
+      """
+    let watchConfigParsed = LogParser.parse(text: watchConfigPlusNoiseLog, enableValidation: false)
+    assert(watchConfigParsed.failureDescription == nil)
+    assert(
+      watchConfigParsed.cycleCount == 68 && watchConfigParsed.nominalCapacity == 289
+        && watchConfigParsed.rawCapacity == 287 && watchConfigParsed.hasAuxiliaryMetrics,
+      "補助測定値・更新時刻が揃った BatteryConfigValueHistogramFinal_V2 が後続の不完全行・別イベントより優先されること")
+
+    // iOS 26 の V1 / DOFU / Final_V2 が並ぶログでも Final_V2 を優先すること
+    let multiVersionConfigLog = """
+      {"timestamp":"2025-12-18 09:00:00.00 +0900","os_version":"iPhone OS 26.1 (23B85)","bug_type":"211"}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"last_value_CycleCount":10,"last_value_NominalChargeCapacity":3703,"last_value_AppleRawMaxCapacity":3700,"last_value_AverageTemperature":23,"last_value_DOFU":1764201600.0}}
+      {"name":"BatteryConfigValueHistogramFinal_V1","message":{"last_value_CycleCount":10,"last_value_NominalChargeCapacity":3703,"last_value_AppleRawMaxCapacity":3700,"last_value_AverageTemperature":23}}
+      """
+    let multiVersionParsed = LogParser.parse(text: multiVersionConfigLog, enableValidation: false)
+    assert(
+      multiVersionParsed.failureDescription == nil
+        && multiVersionParsed.firstUseDate == Date(timeIntervalSince1970: 1_764_201_600),
+      "Final_V2 が後続の Final_V1 より優先され DOFU を保持すること")
+    print("PASS: battery candidate ranking prefers fresh/complete BatteryConfigValueHistogramFinal_V2 over incomplete/other events")
+
     print("PASS: generation matrix: model present/absent, LF/CRLF, zero cycles, missing/invalid measurements")
     if let path = CommandLine.arguments.dropFirst().first {
       let result = LogParser.parse(text: try LogTextReader.read(URL(fileURLWithPath: path)))

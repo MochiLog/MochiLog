@@ -252,11 +252,18 @@ struct AnalyticsContentView: View {
     #endif
     isLoading = true
 
+    let deviceFiltered: [BatteryRecord]
     if let device = selectedDevice {
-      cachedFilteredRecords = records.filter { $0.deviceName == device }
+      deviceFiltered = records.filter { $0.deviceName == device }
     } else {
-      cachedFilteredRecords = records
+      deviceFiltered = records
     }
+    // 補助測定値欠落の異常なサイクル巻き戻り記録（Watch等の初期値再送スパイク）はグラフ・統計から除外する
+    let anomalousIDs = StaleCarryoverRecords.anomalousRegressionRecordIDs(in: deviceFiltered)
+    cachedFilteredRecords =
+      anomalousIDs.isEmpty
+      ? deviceFiltered
+      : deviceFiltered.filter { !anomalousIDs.contains($0.id) }
 
     lastQuickSignature = quickSignature
 

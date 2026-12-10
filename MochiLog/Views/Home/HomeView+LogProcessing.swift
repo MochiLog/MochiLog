@@ -142,6 +142,27 @@ extension HomeView {
         return (repaired, silent)
       }
 
+      // 補助測定値が欠落した異常なサイクル巻き戻りログ（初期値の誤再送など）は新規保存しない
+      if StaleCarryoverRecords.isAnomalousRegressionImport(
+        parseResult: result,
+        deviceName: registeredWatch,
+        physicalDeviceID: pendingSourcePhysicalDeviceID,
+        existingRecords: records)
+      {
+        if !silent {
+          DispatchQueue.main.async {
+            NotificationCenter.default.post(
+              name: NSNotification.Name("ShowImportError"),
+              object: nil,
+              userInfo: [
+                "errorMessage": L10n.string("import_stale_battery_measurement", table: "Home")
+              ]
+            )
+          }
+        }
+        return (nil, true)
+      }
+
       // 重複チェック（設定に応じて。過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
       if (!AppSettings.shared.allowDuplicateRecords || result.isStaleCachedMeasurement),
         hasDuplicateRecord(
@@ -237,6 +258,27 @@ extension HomeView {
     {
       pendingSourcePhysicalDeviceID = nil
       return repaired
+    }
+
+    // 補助測定値が欠落した異常なサイクル巻き戻りログは新規保存しない
+    if StaleCarryoverRecords.isAnomalousRegressionImport(
+      parseResult: result,
+      deviceName: deviceName,
+      physicalDeviceID: pendingSourcePhysicalDeviceID,
+      existingRecords: records)
+    {
+      if !silent {
+        DispatchQueue.main.async {
+          NotificationCenter.default.post(
+            name: NSNotification.Name("ShowImportError"),
+            object: nil,
+            userInfo: [
+              "errorMessage": L10n.string("import_stale_battery_measurement", table: "Home")
+            ]
+          )
+        }
+      }
+      return nil
     }
 
     // 重複チェック（設定に応じて。過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
@@ -967,6 +1009,20 @@ extension HomeView {
         id: id, filename: filename, parsedDate: logDate,
         deviceName: actualDeviceName, rawText: rawText, status: .error,
         errorMessage: error.localizedDescription)
+    }
+
+    // 補助測定値が欠落した異常なサイクル巻き戻りログは保存せずスキップする
+    // （PC自動転送・一括取り込みで無限再送やエラー割り込みを起こさないよう duplicate 扱いとする）
+    if StaleCarryoverRecords.isAnomalousRegressionImport(
+      parseResult: parseResult,
+      deviceName: actualDeviceName,
+      physicalDeviceID: sourcePhysicalID,
+      existingRecords: records)
+    {
+      return FileImportResult(
+        id: id, filename: filename, parsedDate: logDate,
+        deviceName: actualDeviceName, rawText: nil, status: .duplicate,
+        errorMessage: "anomalous cycle regression skipped")
     }
 
     // 同一端末のタグ付き記録を優先して重複判定する。

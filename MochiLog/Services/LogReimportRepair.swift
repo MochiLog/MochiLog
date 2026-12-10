@@ -55,7 +55,24 @@ enum LogReimportRepair {
       )
     }
 
-    // 正常ログの原本が再取り込みされた場合: 既存レコードの欠落した初使用日（DOFU）を補完する
+    // 正常ログの原本が再取り込みされた場合:
+    // 1. 同日に補助測定値欠落の異常サイクル巻き戻り記録（旧パーサーの誤抽出など）が残っていれば除去し、
+    //    呼び出し元の通常保存経路で正しい実測値に差し替える。
+    if parseResult.hasAuxiliaryMetrics {
+      let brokenSameDay = existingRecords.filter { existing in
+        matchesDevice(existing, deviceName: deviceName, physicalDeviceID: physicalDeviceID)
+          && calendar.isDate(existing.logDate, inSameDayAs: resolvedLogDate)
+          && !hasAuxiliaryMetrics(existing)
+          && cycleCount - existing.cycleCount >= 5
+      }
+      if !brokenSameDay.isEmpty {
+        store.deleteBatch(brokenSameDay)
+        try store.saveChanges()
+        return .noMatch
+      }
+    }
+
+    // 2. 既存レコードの欠落した初使用日（DOFU）を補完する
     let target = findFreshTargetRecord(
       resolvedLogDate: resolvedLogDate,
       cycleCount: cycleCount,
@@ -254,5 +271,11 @@ enum LogReimportRepair {
     record.cycleCount == cycleCount
       && record.nominalCapacity == nominalCapacity
       && record.rawCapacity == rawCapacity
+  }
+
+  /// 温度・電圧・SoC などの補助測定値が1つ以上含まれているか判定する
+  private static func hasAuxiliaryMetrics(_ record: BatteryRecord) -> Bool {
+    record.minSoC != nil || record.maxSoC != nil || record.avgTemp != nil || record.maxTemp != nil
+      || record.minTemp != nil || record.maxVoltage != nil || record.minVoltage != nil
   }
 }

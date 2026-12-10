@@ -346,5 +346,213 @@ struct SelectedRecordDeletionTests {
         && idempotentStore.persisted[0].firstUseDate == expectedDOFU,
       "何度再送されても追加の書き込みや重複発生がないこと")
     print("PASS: repeated resend idempotency and multi-copy stale cleanup")
+
+    // シナリオ4: Apple Watch SE (第2世代) 実データ再現（補助測定値なし cycleCount=1 の間欠巻き戻りスパイク検出・グラフ除外・整理）
+    let watchPID = UUID(uuidString: "CF903BB4-FED3-5DB0-A648-8DD8607DDF91")!
+    func utcDate(_ year: Int, _ month: Int, _ day: Int) -> Date {
+      var comps = DateComponents()
+      comps.year = year
+      comps.month = month
+      comps.day = day
+      return utcCalendar.date(from: comps)!
+    }
+    func watchRecord(
+      _ y: Int, _ m: Int, _ d: Int,
+      model: String = "Watch6,11",
+      pid: UUID? = watchPID,
+      cycles: Int,
+      nominal: Int,
+      raw: Int,
+      low: Int = 291,
+      disp: Int = 98,
+      hasAux: Bool = true
+    ) -> BatteryRecord {
+      BatteryRecord(
+        logDate: utcDate(y, m, d),
+        deviceName: "Apple Watch SE (第2世代) (44mm)",
+        deviceModelCode: model,
+        osVersion: "Watch OS 26.6.1 (23U95)",
+        physicalDeviceID: pid,
+        cycleCount: cycles,
+        designCapacity: 296,
+        nominalCapacity: nominal,
+        rawCapacity: raw,
+        lowRateCapacity: low,
+        settingsDisplayPercent: disp,
+        avgTemp: hasAux ? 26.0 : nil,
+        maxTemp: hasAux ? 47.9 : nil,
+        minTemp: hasAux ? 10.9 : nil,
+        maxVoltage: hasAux ? 4341.0 : nil,
+        minVoltage: hasAux ? 3616.0 : nil,
+        minSoC: hasAux ? 50 : nil,
+        maxSoC: hasAux ? 99 : nil
+      )
+    }
+
+    let watchDay1 = watchRecord(2026, 7, 27, model: "Watch6,17", pid: nil, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchDay2 = watchRecord(2026, 7, 28, model: "Watch6,17", pid: nil, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalJul29 = watchRecord(2026, 7, 29, model: "Watch6,17", pid: nil, cycles: 2, nominal: 303, raw: 302, low: 309, disp: 104, hasAux: true)
+    let watchSpikeAug14 = watchRecord(2026, 8, 14, pid: nil, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchSpikeAug15 = watchRecord(2026, 8, 15, pid: nil, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalAug16 = watchRecord(2026, 8, 16, pid: nil, cycles: 11, nominal: 304, raw: 300, low: 309, disp: 104, hasAux: true)
+    let watchNormalOct02 = watchRecord(2026, 10, 2, pid: nil, cycles: 35, nominal: 288, raw: 285, low: 293, disp: 98, hasAux: true)
+    let watchSpikeOct03 = watchRecord(2026, 10, 3, pid: nil, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchSpikeOct05 = watchRecord(2026, 10, 5, pid: nil, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalOct18 = watchRecord(2026, 10, 18, pid: nil, cycles: 44, nominal: 289, raw: 285, hasAux: true)
+    let watchSpikeOct20 = watchRecord(2026, 10, 20, pid: watchPID, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalOct21 = watchRecord(2026, 10, 21, pid: nil, cycles: 45, nominal: 287, raw: 284, hasAux: true)
+    let watchSpikeOct24 = watchRecord(2026, 10, 24, pid: watchPID, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalOct26 = watchRecord(2026, 10, 26, pid: watchPID, cycles: 48, nominal: 287, raw: 282, hasAux: true)
+    let watchNormalNov13 = watchRecord(2026, 11, 13, pid: watchPID, cycles: 56, nominal: 288, raw: 283, hasAux: true)
+    let watchSpikeNov15 = watchRecord(2026, 11, 15, pid: watchPID, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalNov16 = watchRecord(2026, 11, 16, pid: watchPID, cycles: 58, nominal: 289, raw: 286, hasAux: true)
+    let watchNormalNov29 = watchRecord(2026, 11, 29, pid: watchPID, cycles: 64, nominal: 289, raw: 281, hasAux: true)
+    let watchSpikeNov30 = watchRecord(2026, 11, 30, pid: watchPID, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalDec03 = watchRecord(2026, 12, 3, pid: watchPID, cycles: 66, nominal: 289, raw: 286, hasAux: true)
+    let watchSpikeDec05 = watchRecord(2026, 12, 5, pid: watchPID, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalDec06 = watchRecord(2026, 12, 6, pid: watchPID, cycles: 68, nominal: 289, raw: 287, hasAux: true)
+    let watchSpikeDec08 = watchRecord(2026, 12, 8, pid: watchPID, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104, hasAux: false)
+    let watchNormalDec09 = watchRecord(2026, 12, 9, pid: watchPID, cycles: 69, nominal: 289, raw: 286, hasAux: true)
+
+    let expectedSpikeIDs: Set<UUID> = [
+      watchSpikeAug14.id, watchSpikeAug15.id, watchSpikeOct03.id, watchSpikeOct05.id,
+      watchSpikeOct20.id, watchSpikeOct24.id, watchSpikeNov15.id, watchSpikeNov30.id,
+      watchSpikeDec05.id, watchSpikeDec08.id,
+    ]
+    let fullWatchTimeline = [
+      watchDay1, watchDay2, watchNormalJul29, watchSpikeAug14, watchSpikeAug15, watchNormalAug16,
+      watchNormalOct02, watchSpikeOct03, watchSpikeOct05, watchNormalOct18, watchSpikeOct20,
+      watchNormalOct21, watchSpikeOct24, watchNormalOct26, watchNormalNov13, watchSpikeNov15,
+      watchNormalNov16, watchNormalNov29, watchSpikeNov30, watchNormalDec03, watchSpikeDec05,
+      watchNormalDec06, watchSpikeDec08, watchNormalDec09,
+    ]
+    let detectedSpikeIDs = StaleCarryoverRecords.anomalousRegressionRecordIDs(
+      in: fullWatchTimeline, calendar: utcCalendar)
+    assert(
+      detectedSpikeIDs == expectedSpikeIDs,
+      "Watch SE の異常サイクル巻き戻り10件だけが正確に検出され、初日(7/27,28)や正常記録は除外されないこと")
+
+    let watchStore = DataStore(fullWatchTimeline)
+    let watchGroups = StaleCarryoverRecords.groups(
+      in: watchStore.recordsDescending, calendar: utcCalendar)
+    assert(
+      watchGroups.count == 1 && watchGroups[0].kind == .anomalousCycleRegression
+        && watchGroups[0].removableCount == 10,
+      "異常巻き戻り10件が1つの anomalousCycleRegression グループに集約されること")
+    let deletedSpikes = try StaleCarryoverRecords.removeSelected(
+      [watchGroups[0].id], from: watchStore, calendar: utcCalendar)
+    assert(deletedSpikes == 10)
+    assert(
+      Set(watchStore.persisted.map(\.id)).isDisjoint(with: expectedSpikeIDs)
+        && watchStore.persisted.contains { $0.id == watchDay1.id }
+        && watchStore.persisted.contains { $0.id == watchNormalDec09.id },
+      "異常スパイク10件のみが削除され、初日記録と正常記録がすべて保持されること")
+
+    // 最新日がスパイク（12/08）で12/09がまだ届いていない状態でも検出されること
+    let trailingWatchTimeline = fullWatchTimeline.filter { $0.id != watchNormalDec09.id }
+    let trailingDetected = StaleCarryoverRecords.anomalousRegressionRecordIDs(
+      in: trailingWatchTimeline, calendar: utcCalendar)
+    assert(
+      trailingDetected.contains(watchSpikeDec08.id),
+      "最新日付側の異常巻き戻りスパイク(12/08)も翌日ログ到着前に検出されること")
+
+    // 先頭側がスパイク（10/20 cyc=1 の2日後に 10/26 cyc=48）でも検出されること
+    let leadingDetected = StaleCarryoverRecords.anomalousRegressionRecordIDs(
+      in: [watchSpikeOct20, watchSpikeOct24, watchNormalOct26], calendar: utcCalendar)
+    assert(
+      leadingDetected == [watchSpikeOct20.id, watchSpikeOct24.id],
+      "先頭側にある物理的に不可能な急増直前の無補助記録も検出されること")
+
+    // 新規取り込み時ガード: 既存履歴が cyc=68 の端末へ無補助 cyc=1 が来た場合はブロックし、正常 cyc=69 は通すこと
+    var badIncoming = LogParser.ParseResult()
+    badIncoming.logDate = utcDate(2026, 12, 10)
+    badIncoming.cycleCount = 1
+    badIncoming.nominalCapacity = 305
+    badIncoming.rawCapacity = 301
+    badIncoming.lowRateCapacity = 311
+    badIncoming.settingsDisplayPercent = 104
+    assert(
+      StaleCarryoverRecords.isAnomalousRegressionImport(
+        parseResult: badIncoming,
+        deviceName: "Apple Watch SE (第2世代) (44mm)",
+        physicalDeviceID: watchPID,
+        existingRecords: [watchNormalDec06, watchNormalDec09],
+        calendar: utcCalendar),
+      "無補助の異常サイクル巻き戻りログの新規取り込みは拒否されること")
+
+    var goodIncoming = badIncoming
+    goodIncoming.cycleCount = 70
+    goodIncoming.nominalCapacity = 289
+    goodIncoming.rawCapacity = 286
+    goodIncoming.avgTemp = 26.0
+    assert(
+      !StaleCarryoverRecords.isAnomalousRegressionImport(
+        parseResult: goodIncoming,
+        deviceName: "Apple Watch SE (第2世代) (44mm)",
+        physicalDeviceID: watchPID,
+        existingRecords: [watchNormalDec06, watchNormalDec09],
+        calendar: utcCalendar),
+      "補助測定値ありの正常ログは通過すること")
+
+    // 誤検出防止1: 実際のバッテリー交換（cyc=400 → cyc=0/1 → cyc=2 → cyc=3）は異常扱いしないこと
+    let batteryReplacementNormal = [
+      watchRecord(2026, 11, 1, cycles: 400, nominal: 230, raw: 228, hasAux: true),
+      watchRecord(2026, 11, 2, cycles: 0, nominal: 305, raw: 304, hasAux: true),
+      watchRecord(2026, 11, 3, cycles: 1, nominal: 305, raw: 303, hasAux: true),
+      watchRecord(2026, 11, 4, cycles: 2, nominal: 304, raw: 302, hasAux: true),
+    ]
+    assert(
+      StaleCarryoverRecords.anomalousRegressionRecordIDs(
+        in: batteryReplacementNormal, calendar: utcCalendar
+      ).isEmpty,
+      "バッテリー交換による正常なサイクルリセットは誤検出しないこと")
+
+    let batteryReplacementDay1NoAux = [
+      watchRecord(2026, 11, 1, cycles: 400, nominal: 230, raw: 228, hasAux: true),
+      watchRecord(2026, 11, 2, cycles: 1, nominal: 305, raw: 304, hasAux: false),
+      watchRecord(2026, 11, 3, cycles: 2, nominal: 304, raw: 302, hasAux: true),
+    ]
+    assert(
+      StaleCarryoverRecords.anomalousRegressionRecordIDs(
+        in: batteryReplacementDay1NoAux, calendar: utcCalendar
+      ).isEmpty,
+      "交換初日のみ補助値欠落で翌日も低サイクルが継続する場合は誤検出しないこと")
+
+    // 誤検出防止2: 同名モデルの別個体（異なる physicalDeviceID）同士は干渉しないこと
+    let watchSecondID = UUID()
+    let twoWatchesSameModel = [
+      watchRecord(2026, 12, 6, pid: watchPID, cycles: 68, nominal: 289, raw: 287, hasAux: true),
+      watchRecord(2026, 12, 8, pid: watchSecondID, cycles: 1, nominal: 305, raw: 301, hasAux: false),
+      watchRecord(2026, 12, 9, pid: watchPID, cycles: 69, nominal: 289, raw: 286, hasAux: true),
+    ]
+    assert(
+      StaleCarryoverRecords.anomalousRegressionRecordIDs(
+        in: twoWatchesSameModel, calendar: utcCalendar
+      ).isEmpty,
+      "別 physicalDeviceID を持つ同名端末の低サイクル記録は誤検出しないこと")
+
+    // 原本再取り込み修復: 同日に旧パーサーの無補助 cyc=1 記録がある場合、正常ログ再取り込みで除去され差し替え可能になること
+    let brokenDec08 = watchRecord(
+      2026, 12, 8, pid: watchPID, cycles: 1, nominal: 305, raw: 301, low: 311, disp: 104,
+      hasAux: false)
+    let watchRepairStore = DataStore([brokenDec08])
+    var fixedDec08Parsed = LogParser.ParseResult()
+    fixedDec08Parsed.logDate = utcDate(2026, 12, 8)
+    fixedDec08Parsed.cycleCount = 68
+    fixedDec08Parsed.nominalCapacity = 289
+    fixedDec08Parsed.rawCapacity = 287
+    fixedDec08Parsed.avgTemp = 26.0
+    let repairBrokenOutcome = try LogReimportRepair.attemptRepair(
+      parseResult: fixedDec08Parsed, transportRecordID: nil,
+      deviceName: "Apple Watch SE (第2世代) (44mm)", physicalDeviceID: watchPID,
+      in: watchRepairStore, calendar: utcCalendar)
+    if case .noMatch = repairBrokenOutcome {
+      assert(
+        watchRepairStore.persisted.isEmpty,
+        "同日の破損無補助記録が除去され、呼び出し元で正常記録を保存できる状態になること")
+    } else {
+      fatalError("破損無補助記録の差し替え時は .noMatch を返すべき")
+    }
+    print("PASS: Watch anomalous cycle-regression detection, chart exclusion, import guard, battery-replacement safety, and reimport replacement")
   }
 }

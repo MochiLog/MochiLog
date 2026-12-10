@@ -71,13 +71,23 @@ struct StaleRecordsReviewView: View {
                   Text(group.originRecord.localizedDeviceName)
                     .font(.headline)
                     .foregroundStyle(.primary)
-                  Text(
-                    String(
-                      format: L10n.string("stale_carryover_origin_date", table: "ExactDuplicates"),
-                      group.originRecord.logDate.formatted(date: .abbreviated, time: .omitted))
-                  )
-                  .font(.subheadline)
-                  .foregroundStyle(.secondary)
+                  if group.kind == .anomalousCycleRegression {
+                    Text(
+                      L10n.string(
+                        "stale_carryover_anomalous_regression_label", table: "ExactDuplicates")
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                  } else {
+                    Text(
+                      String(
+                        format: L10n.string(
+                          "stale_carryover_origin_date", table: "ExactDuplicates"),
+                        group.originRecord.logDate.formatted(date: .abbreviated, time: .omitted))
+                    )
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                  }
                   Text(
                     String(
                       format: L10n.string(

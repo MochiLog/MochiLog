@@ -45,6 +45,12 @@ struct LogParser {
     var dailyMaxSoC: Int?
     var dailyMinSoC: Int?
 
+    /// 温度・電圧・SoC などの補助測定値が1つ以上取得できたか
+    var hasAuxiliaryMetrics: Bool {
+      avgTemp != nil || maxTemp != nil || minTemp != nil || maxVoltage != nil || minVoltage != nil
+        || dailyMinSoC != nil || dailyMaxSoC != nil
+    }
+
     var diagnosticResult: String?
     // 検出された識別子 (board id -> identifier から決定される場合あり)
     var detectedIdentifier: String?
@@ -98,9 +104,87 @@ struct LogParser {
       let last_value_UpdateTime: Double?  // UNIX Time（バッテリー構成の最終更新時刻）
       let last_value_TotalOperatingTime: Double?  // おそらくHours?
     }
+    let name: String?
     let message: Message?
     // モデル名はルートにあることが多いが、headerから取るか、ここにあれば使う
     let hardwareModel: String?  // "iPhone14,2" etc
+  }
+
+  /// バッテリー候補行の優先順位（イベント種別 → 鮮度 → 補助測定値の有無 → BatteryPackID → 更新時刻 → 出現順）
+  private struct BatteryCandidateRank: Comparable {
+    let eventPriority: Int
+    let freshnessPriority: Int
+    let hasAuxiliaryMetrics: Int
+    let packPriority: Int
+    let auxiliaryMetricCount: Int
+    let updateTime: Double
+    let lineIndex: Int
+
+    static func < (lhs: Self, rhs: Self) -> Bool {
+      if lhs.eventPriority != rhs.eventPriority { return lhs.eventPriority < rhs.eventPriority }
+      if lhs.freshnessPriority != rhs.freshnessPriority {
+        return lhs.freshnessPriority < rhs.freshnessPriority
+      }
+      if lhs.hasAuxiliaryMetrics != rhs.hasAuxiliaryMetrics {
+        return lhs.hasAuxiliaryMetrics < rhs.hasAuxiliaryMetrics
+      }
+      if lhs.packPriority != rhs.packPriority { return lhs.packPriority < rhs.packPriority }
+      if lhs.auxiliaryMetricCount != rhs.auxiliaryMetricCount {
+        return lhs.auxiliaryMetricCount < rhs.auxiliaryMetricCount
+      }
+      if lhs.updateTime != rhs.updateTime { return lhs.updateTime < rhs.updateTime }
+      return lhs.lineIndex < rhs.lineIndex
+    }
+  }
+
+  /// CoreAnalytics イベント名からバッテリー構成計測としての信頼度ランクを返す
+  private static func batteryEventPriority(for name: String?) -> Int {
+    guard let name else {
+      // 旧形式や最小テストフィクスチャなど name 未指定行は標準候補として扱う
+      return 1
+    }
+    switch name {
+    case "BatteryConfigValueHistogramFinal_V2":
+      return 5
+    case "BatteryConfigValueHistogram_DOFU":
+      return 4
+    case "BatteryConfigValueHistogramFinal_V1":
+      return 3
+    case "BatteryConfigValueHistogram_WithAllSafetyKeys_V2":
+      return 2
+    default:
+      if name.hasPrefix("BatteryConfigValueHistogram") { return 1 }
+      // シャットダウン系や別目的イベントは BatteryConfig 行より常に低く扱う
+      return 0
+    }
+  }
+
+  /// 温度・電圧・SoC などの補助測定値がいくつ揃っているかを返す
+  private static func auxiliaryMetricCount(in message: BatteryJSON.Message) -> Int {
+    var count = 0
+    if message.last_value_AverageTemperature != nil { count += 1 }
+    if message.last_value_MaximumTemperature != nil { count += 1 }
+    if message.last_value_MinimumTemperature != nil { count += 1 }
+    if message.last_value_MaximumPackVoltage != nil { count += 1 }
+    if message.last_value_MinimumPackVoltage != nil { count += 1 }
+    if message.last_value_DailyMaxSoc != nil { count += 1 }
+    if message.last_value_DailyMinSoc != nil { count += 1 }
+    return count
+  }
+
+  /// last_value_UpdateTime が集計期間より古い過去分キャッシュかを判定する
+  private static func isUpdateDateStale(
+    _ updateDate: Date,
+    metadataStartDate: Date?,
+    headerLogDate: Date?
+  ) -> Bool {
+    if let startDate = metadataStartDate {
+      return updateDate < startDate
+    }
+    if let headerDate = headerLogDate {
+      return headerDate.timeIntervalSince(updateDate) >= 86400
+    }
+    return false
   }
 
   // ★メインの解析関数
@@ -184,17 +268,17 @@ struct LogParser {
     }
 
     // 3. バッテリー情報の取得
-    // iOS 27以降の正常ログでは BatteryPackID=0（実測行・DOFUあり）の後に
-    // BatteryPackID=255（6時間タイマーによるキャッシュ再送行・DOFU欠落）が出力される。
-    // 実測行（BatteryPackID == 0）を最優先し、次に旧OS向け（BatteryPackID未指定 / 255以外）、
-    // 最後にキャッシュ再送行（BatteryPackID == 255）へフォールバックする。
-    typealias BatteryMatch = (obj: BatteryJSON, msg: BatteryJSON.Message)
-    var primaryPackMatch: BatteryMatch?
-    var unspecifiedPackMatch: BatteryMatch?
-    var otherNonCachedPackMatch: BatteryMatch?
-    var cachedPackMatch: BatteryMatch?
+    // CoreAnalytics ログには BatteryConfigValueHistogramFinal_V2 以外にも別イベントや
+    // BatteryPackID=255（6時間タイマーによるキャッシュ再送行・DOFU欠落）、
+    // 温度・電圧・SoCが欠落した不完全行が混在し得るため、
+    // イベント種別 → 鮮度 → 補助測定値の有無 → BatteryPackID → 更新時刻 → 出現順で最良行を選ぶ。
+    typealias BatteryMatch = (
+      obj: BatteryJSON, msg: BatteryJSON.Message, rank: BatteryCandidateRank
+    )
+    var bestMatch: BatteryMatch?
+    var hasNonCachedConfigCandidate = false
 
-    for candidate in batteryJSONCandidates.reversed() {
+    for (index, candidate) in batteryJSONCandidates.enumerated() {
       guard let data = candidate.data(using: .utf8),
         let battery = try? decoder.decode(BatteryJSON.self, from: data),
         let message = battery.message,
@@ -203,28 +287,57 @@ struct LogParser {
         let raw = message.last_value_AppleRawMaxCapacity, raw > 0
       else { continue }
 
-      switch message.BatteryPackID {
-      case 0:
-        if primaryPackMatch == nil { primaryPackMatch = (battery, message) }
-      case nil:
-        if unspecifiedPackMatch == nil { unspecifiedPackMatch = (battery, message) }
-      case 255:
-        if cachedPackMatch == nil { cachedPackMatch = (battery, message) }
-      default:
-        if otherNonCachedPackMatch == nil { otherNonCachedPackMatch = (battery, message) }
+      let eventPriority = Self.batteryEventPriority(for: battery.name)
+      if eventPriority >= 1 && message.BatteryPackID != 255 {
+        hasNonCachedConfigCandidate = true
       }
 
-      // 最優先の BatteryPackID == 0 が見つかれば探索を打ち切る
-      if primaryPackMatch != nil { break }
+      let validUpdateTime: Double? = {
+        guard let updateTime = message.last_value_UpdateTime,
+          updateTime.isFinite, updateTime > 86400
+        else { return nil }
+        return updateTime
+      }()
+
+      let freshnessPriority: Int
+      if let updateTime = validUpdateTime {
+        let updateDate = Date(timeIntervalSince1970: updateTime)
+        freshnessPriority =
+          Self.isUpdateDateStale(
+            updateDate, metadataStartDate: metadataStartDate, headerLogDate: result.headerLogDate)
+          ? 0 : 2
+      } else {
+        freshnessPriority = 1
+      }
+
+      let auxCount = Self.auxiliaryMetricCount(in: message)
+      let packPriority: Int
+      switch message.BatteryPackID {
+      case 0: packPriority = 3
+      case nil: packPriority = 2
+      case 255: packPriority = 0
+      default: packPriority = 1
+      }
+
+      let rank = BatteryCandidateRank(
+        eventPriority: eventPriority,
+        freshnessPriority: freshnessPriority,
+        hasAuxiliaryMetrics: auxCount > 0 ? 1 : 0,
+        packPriority: packPriority,
+        auxiliaryMetricCount: auxCount,
+        updateTime: validUpdateTime ?? -1,
+        lineIndex: index
+      )
+
+      if bestMatch == nil || bestMatch!.rank < rank {
+        bestMatch = (battery, message, rank)
+      }
     }
 
     let isCachedPackOnly =
-      primaryPackMatch == nil && unspecifiedPackMatch == nil && otherNonCachedPackMatch == nil
-      && cachedPackMatch != nil
-    let matchedBattery =
-      primaryPackMatch ?? unspecifiedPackMatch ?? otherNonCachedPackMatch ?? cachedPackMatch
+      !hasNonCachedConfigCandidate && bestMatch?.msg.BatteryPackID == 255
 
-    guard let (batObj, msg) = matchedBattery else {
+    guard let matched = bestMatch else {
       let msg =
         batteryJSONCandidates.isEmpty
         ? L10n.string("import_no_battery_measurements", table: "Home")
@@ -236,6 +349,8 @@ struct LogParser {
       result.hasErrorSaved = true
       return result
     }
+    let batObj = matched.obj
+    let msg = matched.msg
 
     // 3.5. 過去分キャッシュ再送（Stale）の判定と日付補正
     // バッテリーの最終更新時刻が集計開始時刻より前、またはヘッダー時刻より24時間以上前の場合は
@@ -244,18 +359,11 @@ struct LogParser {
       result.measurementUpdateDate = Date(timeIntervalSince1970: updateTime)
     }
 
-    let isOlderThanCollectionWindow: Bool
-    if let updateDate = result.measurementUpdateDate {
-      if let startDate = metadataStartDate {
-        isOlderThanCollectionWindow = updateDate < startDate
-      } else if let headerDate = result.headerLogDate {
-        isOlderThanCollectionWindow = headerDate.timeIntervalSince(updateDate) >= 86400
-      } else {
-        isOlderThanCollectionWindow = false
-      }
-    } else {
-      isOlderThanCollectionWindow = false
-    }
+    let isOlderThanCollectionWindow =
+      result.measurementUpdateDate.map {
+        Self.isUpdateDateStale(
+          $0, metadataStartDate: metadataStartDate, headerLogDate: result.headerLogDate)
+      } ?? false
 
     if isOlderThanCollectionWindow || (isCachedPackOnly && result.measurementUpdateDate == nil) {
       result.isStaleCachedMeasurement = true
