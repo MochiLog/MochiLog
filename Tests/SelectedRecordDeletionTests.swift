@@ -292,5 +292,59 @@ struct SelectedRecordDeletionTests {
       fatalError("日付修正済み記録へ正常原本からDOFUが補完されるべき")
     }
     print("PASS: reimport repair (DOFU restoration, stale duplicate removal, missing-day relocation)")
+
+    // シナリオ3: 何度再送されても平気（完全冪等性）＆誤日付に複数コピーがあっても一掃されること
+    let dupCopy1 = BatteryRecord(
+      id: UUID(), logDate: dec04Date, deviceName: "iPhone 17",
+      physicalDeviceID: phoneID, firstUseDate: nil,
+      cycleCount: 170, designCapacity: 3692, nominalCapacity: 3684, rawCapacity: 3738)
+    let dupCopy2 = BatteryRecord(
+      id: UUID(), logDate: dec04Date, deviceName: "iPhone 17",
+      physicalDeviceID: phoneID, firstUseDate: nil,
+      cycleCount: 170, designCapacity: 3692, nominalCapacity: 3684, rawCapacity: 3738)
+    let origDec03 = BatteryRecord(
+      id: idDec03, logDate: dec03Date, deviceName: "iPhone 17",
+      physicalDeviceID: phoneID, firstUseDate: nil,
+      cycleCount: 170, designCapacity: 3692, nominalCapacity: 3684, rawCapacity: 3738)
+    let idempotentStore = DataStore([dupCopy1, dupCopy2, origDec03])
+
+    // 1回目のStale再送で誤日付2件がまとめて消えること
+    let cleaned = try LogReimportRepair.attemptRepair(
+      parseResult: staleResult, transportRecordID: dupCopy1.id,
+      deviceName: "iPhone 17", physicalDeviceID: phoneID, in: idempotentStore, calendar: utcCalendar)
+    if case .removedStaleDuplicate = cleaned {
+      assert(idempotentStore.persisted.count == 1 && idempotentStore.persisted[0].id == idDec03)
+    } else {
+      fatalError("誤日付の複数コピーが一括で削除されるべき")
+    }
+
+    // 正常原本でDOFU復元
+    let restored = try LogReimportRepair.attemptRepair(
+      parseResult: freshResult, transportRecordID: idDec03,
+      deviceName: "iPhone 17", physicalDeviceID: phoneID, in: idempotentStore, calendar: utcCalendar)
+    if case .repairedFirstUseDate(let updated) = restored {
+      assert(updated.firstUseDate == expectedDOFU)
+    } else {
+      fatalError("DOFUが復元されるべき")
+    }
+
+    // その後さらに5回ずつ再送されてもレコード数・内容・保存回数が一切変わらないこと
+    let savesBefore = idempotentStore.saveCount
+    for _ in 0..<5 {
+      let rFresh = try LogReimportRepair.attemptRepair(
+        parseResult: freshResult, transportRecordID: idDec03,
+        deviceName: "iPhone 17", physicalDeviceID: phoneID, in: idempotentStore, calendar: utcCalendar)
+      if case .alreadyUpToDate = rFresh {} else { fatalError("再送2回目以降はalreadyUpToDateであるべき") }
+
+      let rStale = try LogReimportRepair.attemptRepair(
+        parseResult: staleResult, transportRecordID: dupCopy1.id,
+        deviceName: "iPhone 17", physicalDeviceID: phoneID, in: idempotentStore, calendar: utcCalendar)
+      if case .noMatch = rStale {} else { fatalError("削除済みStaleの再送はnoMatchであるべき") }
+    }
+    assert(
+      idempotentStore.saveCount == savesBefore && idempotentStore.persisted.count == 1
+        && idempotentStore.persisted[0].firstUseDate == expectedDOFU,
+      "何度再送されても追加の書き込みや重複発生がないこと")
+    print("PASS: repeated resend idempotency and multi-copy stale cleanup")
   }
 }

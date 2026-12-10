@@ -101,76 +101,98 @@ enum LogReimportRepair {
     in store: DataStore,
     calendar: Calendar
   ) throws -> Outcome {
-    // 1. 誤った最新日付（headerLogDate）側に保存された既存レコードを特定する
-    var staleExisting: BatteryRecord?
+    // 1. 誤った最新日付（headerLogDate）側に保存された既存レコードをすべて特定する
+    var staleMatches: [BatteryRecord] = []
+    var seenIDs = Set<UUID>()
     if let transportRecordID,
       let byID = existingRecords.first(where: { $0.id == transportRecordID })
     {
-      staleExisting = byID
-    } else if let headerDate = parseResult.headerLogDate,
+      staleMatches.append(byID)
+      seenIDs.insert(byID.id)
+    }
+    if let headerDate = parseResult.headerLogDate,
       !calendar.isDate(headerDate, inSameDayAs: resolvedLogDate)
     {
-      staleExisting = existingRecords.first { record in
-        matchesDevice(record, deviceName: deviceName, physicalDeviceID: physicalDeviceID)
+      for record in existingRecords where !seenIDs.contains(record.id) {
+        let effectiveDeviceName = deviceName ?? staleMatches.first?.deviceName
+        let effectivePhysicalID = physicalDeviceID ?? staleMatches.first?.physicalDeviceID
+        if matchesDevice(
+          record, deviceName: effectiveDeviceName, physicalDeviceID: effectivePhysicalID)
           && calendar.isDate(record.logDate, inSameDayAs: headerDate)
           && matchesCoreMeasurements(
             record, cycleCount: cycleCount,
             nominalCapacity: nominalCapacity, rawCapacity: rawCapacity)
+        {
+          staleMatches.append(record)
+          seenIDs.insert(record.id)
+        }
       }
     }
 
-    guard let staleRecord = staleExisting else {
+    guard let primaryStale = staleMatches.first else {
       return .noMatch
     }
 
     // すでに本来の日付（resolvedLogDate）に配置済みなら修復不要
-    if calendar.isDate(staleRecord.logDate, inSameDayAs: resolvedLogDate) {
-      if staleRecord.firstUseDate == nil, let firstUseDate = parseResult.firstUseDate {
+    if staleMatches.count == 1, calendar.isDate(primaryStale.logDate, inSameDayAs: resolvedLogDate) {
+      if primaryStale.firstUseDate == nil, let firstUseDate = parseResult.firstUseDate {
         if try store.repairRecord(
-          id: staleRecord.id, firstUseDateIfMissing: firstUseDate, correctedLogDate: nil)
+          id: primaryStale.id, firstUseDateIfMissing: firstUseDate, correctedLogDate: nil)
         {
           let updated =
-            store.recordsDescending.first(where: { $0.id == staleRecord.id }) ?? staleRecord
+            store.recordsDescending.first(where: { $0.id == primaryStale.id }) ?? primaryStale
           return .repairedFirstUseDate(updated)
         }
       }
-      return .alreadyUpToDate(staleRecord)
+      return .alreadyUpToDate(primaryStale)
     }
 
     // 誤日付レコードの端末情報を使って、本来の日付（resolvedLogDate）に既存の正常レコードがあるか確認する
-    let effectivePhysicalID = staleRecord.physicalDeviceID ?? physicalDeviceID
-    let effectiveDeviceName = deviceName ?? staleRecord.deviceName
+    let effectivePhysicalID = primaryStale.physicalDeviceID ?? physicalDeviceID
+    let effectiveDeviceName = deviceName ?? primaryStale.deviceName
+    let misplacedRecords = staleMatches.filter {
+      !calendar.isDate($0.logDate, inSameDayAs: resolvedLogDate)
+    }
     let originalDayRecord = existingRecords.first { record in
-      record.id != staleRecord.id
+      !seenIDs.contains(record.id)
         && matchesDevice(
           record, deviceName: effectiveDeviceName, physicalDeviceID: effectivePhysicalID)
         && calendar.isDate(record.logDate, inSameDayAs: resolvedLogDate)
     }
 
     if let original = originalDayRecord {
-      // 本来の日付の記録がすでに存在するため、誤って最新日付に登録されたキャッシュ記録を削除する
-      store.delete(staleRecord)
-      try store.saveChanges()
+      // 本来の日付の記録がすでに存在するため、誤って最新日付に登録されたキャッシュ記録をすべて削除する
+      if !misplacedRecords.isEmpty {
+        store.deleteBatch(misplacedRecords)
+        try store.saveChanges()
+      }
       if original.firstUseDate == nil, let firstUseDate = parseResult.firstUseDate {
         _ = try? store.repairRecord(
           id: original.id, firstUseDateIfMissing: firstUseDate, correctedLogDate: nil)
       }
       let kept = store.recordsDescending.first(where: { $0.id == original.id }) ?? original
-      return .removedStaleDuplicate(deletedRecordID: staleRecord.id, keptOriginal: kept)
+      return .removedStaleDuplicate(
+        deletedRecordID: misplacedRecords.first?.id ?? primaryStale.id, keptOriginal: kept)
     }
 
-    // 本来の日付が欠測していたため、誤った最新日付を本来の測定日へ修正する
+    // 本来の日付が欠測していたため、代表1件を本来の測定日へ修正し、誤日付の余剰コピーがあれば削除する
+    let targetToMove = misplacedRecords.first ?? primaryStale
+    let extraMisplaced = misplacedRecords.filter { $0.id != targetToMove.id }
+    if !extraMisplaced.isEmpty {
+      store.deleteBatch(extraMisplaced)
+      try store.saveChanges()
+    }
     let didRepair = try store.repairRecord(
-      id: staleRecord.id,
+      id: targetToMove.id,
       firstUseDateIfMissing: parseResult.firstUseDate,
       correctedLogDate: resolvedLogDate
     )
     if didRepair {
       let updated =
-        store.recordsDescending.first(where: { $0.id == staleRecord.id }) ?? staleRecord
+        store.recordsDescending.first(where: { $0.id == targetToMove.id }) ?? targetToMove
       return .relocatedStaleRecord(updated)
     }
-    return .alreadyUpToDate(staleRecord)
+    return .alreadyUpToDate(targetToMove)
   }
 
   /// 正常ログの再取り込み対象となる既存レコードを特定する

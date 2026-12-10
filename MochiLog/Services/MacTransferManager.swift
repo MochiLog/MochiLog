@@ -142,6 +142,8 @@ final class MacTransferManager: ObservableObject {
   private var cachedDailyReceipt: DailyTransferReceipt?
   private var cachedDailyImportFailures: DailyImportFailures?
   private var cachedReceivedDigestLedger: [String: [String: Double]]?
+  private var cachedRepairV1CompletedHosts: Set<String>?
+  private var repairV1ProbedDayByHost: [String: String] = [:]
   private var pendingAck: String?
 
   /// NWConnection のコールバックキュー上でチャンクを蓄積し、毎チャンクの MainActor ホップを回避するバッファ
@@ -190,6 +192,7 @@ final class MacTransferManager: ObservableObject {
       decision: String
     )?
   private static let receivedDigestKey = "MacTransferReceivedSHA256"
+  private static let repairV1CompletedHostsKey = "MacTransferRepairV1CompletedHosts"
   private var unconfirmedKey: String { scopedKey("MacTransferUnconfirmedFiles") }
   private var confirmedKey: String { scopedKey("MacTransferConfirmedFiles") }
   private var macDiagnosticsKey: String { scopedKey("MacTransferLastMacDiagnostics") }
@@ -340,8 +343,44 @@ final class MacTransferManager: ObservableObject {
       expectedWatches: expectedWatchCount())
   }
 
+  private var repairV1CompletedHosts: Set<String> {
+    get {
+      if let cached = cachedRepairV1CompletedHosts { return cached }
+      let loaded = Set(UserDefaults.standard.stringArray(forKey: Self.repairV1CompletedHostsKey) ?? [])
+      cachedRepairV1CompletedHosts = loaded
+      return loaded
+    }
+    set {
+      cachedRepairV1CompletedHosts = newValue
+      UserDefaults.standard.set(Array(newValue).sorted(), forKey: Self.repairV1CompletedHostsKey)
+    }
+  }
+
+  /// このPCに対して修復対応版同士の初回アーカイブ再送ハンドシェイクがまだ未完了かつ当日未確認か
+  private func shouldBypassDailyHoldForArchiveRepair(
+    hostID: UUID,
+    day: String = DailyLogCollectionPolicy.dayKey()
+  ) -> Bool {
+    let key = hostID.uuidString
+    return !repairV1CompletedHosts.contains(key) && repairV1ProbedDayByHost[key] != day
+  }
+
+  private func markArchiveRepairCompleted(for hostID: UUID) {
+    let key = hostID.uuidString
+    repairV1ProbedDayByHost.removeValue(forKey: key)
+    var completed = repairV1CompletedHosts
+    if completed.insert(key).inserted {
+      repairV1CompletedHosts = completed
+      Self.appendDebugEvent("Automatic archive repair handshake completed for computer \(key)")
+    }
+  }
+
   private func automaticWait() -> UInt64? {
     let now = Date()
+    let day = DailyLogCollectionPolicy.dayKey(now)
+    if pairings.contains(where: { shouldBypassDailyHoldForArchiveRepair(hostID: $0.hostID, day: day) }) {
+      return nil
+    }
     let receipt = dailyReceipt
     let decision = DailyLogCollectionPolicy.decide(
       now: now, complete: dailyComplete(receipt),
@@ -1013,7 +1052,8 @@ final class MacTransferManager: ObservableObject {
         return
       }
       if dailyComplete(dailyReceipt),
-        dailyReceipt.pausedHosts.contains(pairing.hostID.uuidString)
+        dailyReceipt.pausedHosts.contains(pairing.hostID.uuidString),
+        !shouldBypassDailyHoldForArchiveRepair(hostID: pairing.hostID)
       {
         let key = "\(DailyLogCollectionPolicy.dayKey())|\(pairing.hostID.uuidString)"
         if skippedHostKeys.insert(key).inserted {
@@ -1643,6 +1683,7 @@ final class MacTransferManager: ObservableObject {
     if !usingLegacyTransfer {
       request["cloudSharingVersion"] = "1"
       request["logSourceIdentityVersion"] = "1"
+      request["reimportRepairVersion"] = "1"
       request["cloudSharingScope"] =
         AppSettings.shared.iCloudSyncEnabled ? CloudLogSharingState.shared.scope ?? "" : ""
     }
@@ -1663,7 +1704,9 @@ final class MacTransferManager: ObservableObject {
     }
     let receipt = dailyReceipt
     let pauseUntil: String? =
-      !manualReceive && pendingAck == nil && !debugArchiveNeedsSync() && dailyComplete(receipt)
+      !manualReceive && pendingAck == nil && !debugArchiveNeedsSync()
+        && !shouldBypassDailyHoldForArchiveRepair(hostID: pairing.hostID)
+        && dailyComplete(receipt)
         && receipt.terminalHosts.contains(pairing.hostID.uuidString)
         && !receipt.pausedHosts.contains(pairing.hostID.uuidString)
       ? String(Int(DailyLogCollectionPolicy.nextCollectionWindow().timeIntervalSince1970)) : nil
@@ -2106,6 +2149,13 @@ final class MacTransferManager: ObservableObject {
           saved.removeValue(forKey: "archiveChunk")
           if let data = try? JSONSerialization.data(withJSONObject: saved) {
             UserDefaults.standard.set(data, forKey: macDiagnosticsKey)
+          }
+        }
+        if !usingLegacyTransfer {
+          if reportDictionary?["reimportRepairVersion"] as? String == "1" {
+            markArchiveRepairCompleted(for: pairing.hostID)
+          } else {
+            repairV1ProbedDayByHost[pairing.hostID.uuidString] = DailyLogCollectionPolicy.dayKey()
           }
         }
         recordConfirmedFiles(for: pairing)

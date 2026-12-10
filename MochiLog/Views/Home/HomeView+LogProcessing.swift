@@ -948,7 +948,11 @@ extension HomeView {
         return FileImportResult(
           id: id, filename: filename, parsedDate: keptOriginal.logDate,
           deviceName: keptOriginal.deviceName, rawText: nil, status: .success, errorMessage: nil)
-      case .alreadyUpToDate, .noMatch:
+      case .alreadyUpToDate(let record):
+        return FileImportResult(
+          id: id, filename: filename, parsedDate: record.logDate,
+          deviceName: record.deviceName, rawText: nil, status: .duplicate, errorMessage: nil)
+      case .noMatch:
         break
       }
     } catch {
