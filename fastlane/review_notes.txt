@@ -1,6 +1,6 @@
-MochiLog 4.1.2 — App Review guide
+MochiLog 4.2.0 — App Review guide
 
-This update includes the Apple Watch battery-record synchronization fix first tested in build 1075. Build 1076 also updates the libraries used to load device data and export support ZIP archives. To verify the Watch change, import a battery record on the iPhone and confirm that the latest record and sync time update together on Apple Watch. Reopen the Watch app and check that it still shows the latest record.
+This update refreshes the UI and performance (including smoother iPad Home scrolling), adds Celsius (°C) / Fahrenheit (°F) battery temperature unit selection (Settings → General → Temperature Unit), improves iCloud sync reliability, fixes stale cached and anomalous regressed battery logs (including iOS 27+ first-use date restoration), and adds a safe review screen with automatic YAML backup to clean up existing affected records (Settings → Advanced).
 
 No account or login is required. On a fresh installation, open Sample Mode on Home to load sample records and inspect Home, Details, charts, settings, and the Watch companion. The main app supports iOS/iPadOS 16+, and optional iCloud synchronization requires 17+. Existing manual analytics-file import remains available without a computer or VPN.
 

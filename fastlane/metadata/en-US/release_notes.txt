@@ -1,4 +1,9 @@
-4.1.2
+4.2.0
 
-• Fixed an issue where Apple Watch could continue showing older battery records after the sync time updated.
-• Improved loading of device data and ZIP exports for support diagnostics.
+• Refreshed the UI across Home, Records, Analytics, and Settings for cleaner hierarchy and readability.
+• Added a setting to display battery temperatures in Celsius (°C) or Fahrenheit (°F) in Settings → General → Temperature Unit.
+• Optimized log parsing, chart rendering, and iPad Home scrolling for smoother overall performance.
+• Fixed issues where earlier cached data could be saved under a newer date, and where anomalous values on devices such as Apple Watch could cause jagged analytics charts.
+• Added a review screen with automatic YAML backup to inspect and clean up existing stale or anomalous records (with automatic repair when original logs remain in the Mac/Windows archive).
+• Fixed an issue on iOS 27 and later where the battery first-use date could be omitted from daily records.
+• Improved iCloud sync reliability so changes reflect more consistently across devices.
