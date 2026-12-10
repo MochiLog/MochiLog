@@ -64,6 +64,7 @@ platform :ios do
       export_method: "app-store",
       output_directory: "./build",
       output_name: "MochiLog.ipa",
+      cloned_source_packages_path: "./Build/SourcePackages",
       clean: true
     )
   end

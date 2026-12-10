@@ -14,6 +14,11 @@ on:
         required: false
         default: false
         type: boolean
+      publish_testflight:
+        description: 'アップロード完了後にTestFlightノート・グループ公開まで自動で続けるか'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   # ============================================
@@ -31,38 +36,32 @@ jobs:
           xcodebuild -version
           test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" = 27
 
-      - name: Verify cloud log sharing and safe convergence
-        run: |
-          bash scripts/test-cloud-sharing.sh
-          bash scripts/test-log-source-identity-store.sh
+      - name: Restore cached local diagnostics XCFramework
+        id: local-diagnostics-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            Build/LocalDiagnostics/idevice.xcframework
+            MochiLog/Resources/LICENSE-LocalDiagnostics.txt
+          key: local-diagnostics-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-local-diagnostics.sh', 'scripts/patch-local-diagnostics.py', 'scripts/local-diagnostics-licenses.py', 'third_party/local-diagnostics-licenses/**') }}
 
-      - name: Verify safe selected record deletion
-        run: bash scripts/test-selected-record-deletion.sh
+      - name: Restore SwiftPM packages cache
+        uses: actions/cache@v4
+        with:
+          path: Build/SourcePackages
+          key: ios-spm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MochiLog.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            ios-spm-v1-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Verify device references and multi-file action registration
-        run: |
-          bash scripts/test-device-library.sh
-          bash scripts/test-device-catalog.sh
-          bash scripts/device-catalog.sh verify device-catalog/catalog.signed.json device-catalog/catalog.json
-          python3 scripts/check-share-extension.py
-
-      - name: Verify idempotent diagnostic archive retries
-        run: bash scripts/test-diagnostic-archive-chunks.sh
-
-      - name: Verify diagnostic and error log viewer
-        run: bash scripts/test-diagnostic-log-viewer.sh
-
-      - name: Verify own-device pairing address boundary
-        run: bash scripts/test-local-pairing.sh
-
-      - name: Verify live battery comparison
-        run: bash scripts/test-live-battery-comparison.sh
-
-      - name: Verify pairing transport and complete support export
-        run: bash scripts/test-pairing-support.sh
+      - name: Run all CI verification suites in parallel
+        run: bash scripts/run-ci-verifications.sh
 
       - name: Build maintained local diagnostics library
         run: |
+          if [[ -f "Build/LocalDiagnostics/idevice.xcframework/Info.plist" && -f "MochiLog/Resources/LICENSE-LocalDiagnostics.txt" ]]; then
+            echo "Using cached LocalDiagnostics XCFramework and bundled licenses."
+            exit 0
+          fi
           if ! command -v rustup >/dev/null; then curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y; fi
           export PATH="$HOME/.cargo/bin:$PATH"
           rustup update stable
@@ -71,9 +70,13 @@ jobs:
       - name: Check bundled third-party licenses
         run: python3 scripts/check-third-party-licenses.py
 
-      - name: Install fastlane
+      - name: Ensure fastlane is installed
         run: |
-          gem install fastlane
+          if command -v fastlane >/dev/null 2>&1; then
+            fastlane --version
+          else
+            gem install fastlane --no-document
+          fi
 
       - name: Build IPA
         env:
@@ -82,6 +85,7 @@ jobs:
           BUILD_NUMBER: ${{ github.event.inputs.build_number }}
         run: |
           export BUILD_NUMBER="${BUILD_NUMBER:-$((1000 + GITHUB_RUN_NUMBER))}"
+          echo "RESOLVED_BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
           fastlane build_appstore
 
       - name: Upload to TestFlight
@@ -99,6 +103,21 @@ jobs:
           name: MochiLog-Signed
           path: build/MochiLog.ipa
 
+      - name: Publish TestFlight notes and groups
+        if: github.event.inputs.upload_to_testflight == 'true' && github.event.inputs.publish_testflight == 'true'
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: |
+          set -euo pipefail
+          gem list -i jwt >/dev/null 2>&1 || gem install jwt --no-document
+          ruby scripts/test-testflight-groups.rb
+          MARKETING_VERSION="$(awk -F' = ' '/MARKETING_VERSION = /{gsub(/;/,"",$2); print $2; exit}' MochiLog.xcodeproj/project.pbxproj)"
+          test -n "$MARKETING_VERSION"
+          echo "Publishing TestFlight $MARKETING_VERSION ($RESOLVED_BUILD_NUMBER)"
+          ruby scripts/testflight-release.rb publish "$MARKETING_VERSION" "$RESOLVED_BUILD_NUMBER"
+
   # ============================================
   # 署名なしIPA（開発・配布用）
   # ============================================
@@ -115,11 +134,31 @@ jobs:
           xcodebuild -version
           test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" = 27
 
+      - name: Restore cached local diagnostics XCFramework
+        uses: actions/cache@v4
+        with:
+          path: |
+            Build/LocalDiagnostics/idevice.xcframework
+            MochiLog/Resources/LICENSE-LocalDiagnostics.txt
+          key: local-diagnostics-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-local-diagnostics.sh', 'scripts/patch-local-diagnostics.py', 'scripts/local-diagnostics-licenses.py', 'third_party/local-diagnostics-licenses/**') }}
+
+      - name: Restore SwiftPM packages cache
+        uses: actions/cache@v4
+        with:
+          path: Build/SourcePackages
+          key: ios-spm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MochiLog.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            ios-spm-v1-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Verify pairing transport and complete support export
         run: bash scripts/test-pairing-support.sh
 
       - name: Build maintained local diagnostics library
         run: |
+          if [[ -f "Build/LocalDiagnostics/idevice.xcframework/Info.plist" && -f "MochiLog/Resources/LICENSE-LocalDiagnostics.txt" ]]; then
+            echo "Using cached LocalDiagnostics XCFramework and bundled licenses."
+            exit 0
+          fi
           if ! command -v rustup >/dev/null; then curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y; fi
           export PATH="$HOME/.cargo/bin:$PATH"
           rustup update stable
@@ -135,6 +174,7 @@ jobs:
             -scheme MochiLog \
             -configuration Release \
             -archivePath build/MochiLog.xcarchive \
+            -clonedSourcePackagesDirPath Build/SourcePackages \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \

@@ -2,8 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.cargo/bin:$PATH"
-# Limit local memory use; CI may opt into more parallel compilation.
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
+# ローカル開発時はメモリ節約のため 1 並列を既定とし、CI では CPU コア数で並列ビルドして高速化する
+if [[ -z "${CARGO_BUILD_JOBS:-}" ]]; then
+  if [[ "${CI:-}" == "true" ]]; then
+    export CARGO_BUILD_JOBS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+  else
+    export CARGO_BUILD_JOBS="1"
+  fi
+fi
 revision=d32c8189c51c2789496b0768039419c3705498c3
 root="$PWD/Build/local-diagnostics-source"
 out="$PWD/Build/LocalDiagnostics"
