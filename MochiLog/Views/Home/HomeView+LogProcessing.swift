@@ -151,15 +151,16 @@ extension HomeView {
         if silent {
           return (nil, true)
         } else {
-          let messageKey =
+          let errorText =
             result.isStaleCachedMeasurement
-            ? "import_stale_battery_measurement" : "duplicate_record"
+            ? L10n.string("import_stale_battery_measurement", table: "Home")
+            : L10n.string("duplicate_record", table: "Home")
           // すべてのHomeViewインスタンスにエラーを通知
           DispatchQueue.main.async {
             NotificationCenter.default.post(
               name: NSNotification.Name("ShowImportError"),
               object: nil,
-              userInfo: ["errorMessage": L10n.string(messageKey, table: "Home")]
+              userInfo: ["errorMessage": errorText]
             )
           }
           return (nil, true)
@@ -247,15 +248,16 @@ extension HomeView {
       if silent {
         return nil
       } else {
-        let messageKey =
+        let errorText =
           result.isStaleCachedMeasurement
-          ? "import_stale_battery_measurement" : "duplicate_record"
+          ? L10n.string("import_stale_battery_measurement", table: "Home")
+          : L10n.string("duplicate_record", table: "Home")
         // すべてのHomeViewインスタンスにエラーを通知
         DispatchQueue.main.async {
           NotificationCenter.default.post(
             name: NSNotification.Name("ShowImportError"),
             object: nil,
-            userInfo: ["errorMessage": L10n.string(messageKey, table: "Home")]
+            userInfo: ["errorMessage": errorText]
           )
         }
         return nil
@@ -290,14 +292,15 @@ extension HomeView {
         on: logDate, deviceName: name,
         physicalDeviceID: pendingSourcePhysicalDeviceID)
     {
-      let messageKey =
+      let errorText =
         result.isStaleCachedMeasurement
-        ? "import_stale_battery_measurement" : "duplicate_record"
+        ? L10n.string("import_stale_battery_measurement", table: "Home")
+        : L10n.string("duplicate_record", table: "Home")
       DispatchQueue.main.async {
         NotificationCenter.default.post(
           name: NSNotification.Name("ShowImportError"),
           object: nil,
-          userInfo: ["errorMessage": L10n.string(messageKey, table: "Home")]
+          userInfo: ["errorMessage": errorText]
         )
       }
       pendingParseResult = nil

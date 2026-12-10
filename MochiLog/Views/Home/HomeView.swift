@@ -910,14 +910,15 @@ struct HomeView: View {
                 on: logDate, deviceName: selectedWatch,
                 physicalDeviceID: pendingSourcePhysicalDeviceID)
             {
-              let messageKey =
+              let errorText =
                 result.isStaleCachedMeasurement
-                ? "import_stale_battery_measurement" : "duplicate_record"
+                ? L10n.string("import_stale_battery_measurement", table: "Home")
+                : L10n.string("duplicate_record", table: "Home")
               DispatchQueue.main.async {
                 NotificationCenter.default.post(
                   name: NSNotification.Name("ShowImportError"),
                   object: nil,
-                  userInfo: ["errorMessage": L10n.string(messageKey, table: "Home")]
+                  userInfo: ["errorMessage": errorText]
                 )
               }
               selectedRecord = nil
