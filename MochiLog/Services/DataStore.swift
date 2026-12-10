@@ -106,14 +106,75 @@ class DataStore: ObservableObject {
     // デフォルト実装: 何もしない
   }
 
+  /// キャッシュ差分比較用の軽量スナップショット（未変更リフレッシュ時の無駄な再描画・Watch再送を防ぐ）
+  private struct RecordCacheSnapshot: Equatable {
+    let id: UUID
+    let logDate: Date
+    let deviceName: String
+    let deviceModelCode: String?
+    let osVersion: String?
+    let productSku: String?
+    let physicalDeviceID: UUID?
+    let firstUseDate: Date?
+    let cycleCount: Int
+    let designCapacity: Int
+    let nominalCapacity: Int
+    let rawCapacity: Int
+    let lowRateCapacity: Int?
+    let settingsDisplayPercent: Int?
+    let diagnosticResult: String?
+    let avgTemp: Double?
+    let maxTemp: Double?
+    let minTemp: Double?
+    let maxVoltage: Double?
+    let minVoltage: Double?
+    let minSoC: Int?
+    let maxSoC: Int?
+    let createdAt: Date
+
+    init(_ r: BatteryRecord) {
+      id = r.id
+      logDate = r.logDate
+      deviceName = r.deviceName
+      deviceModelCode = r.deviceModelCode
+      osVersion = r.osVersion
+      productSku = r.productSku
+      physicalDeviceID = r.physicalDeviceID
+      firstUseDate = r.firstUseDate
+      cycleCount = r.cycleCount
+      designCapacity = r.designCapacity
+      nominalCapacity = r.nominalCapacity
+      rawCapacity = r.rawCapacity
+      lowRateCapacity = r.lowRateCapacity
+      settingsDisplayPercent = r.settingsDisplayPercent
+      diagnosticResult = r.diagnosticResult
+      avgTemp = r.avgTemp
+      maxTemp = r.maxTemp
+      minTemp = r.minTemp
+      maxVoltage = r.maxVoltage
+      minVoltage = r.minVoltage
+      minSoC = r.minSoC
+      maxSoC = r.maxSoC
+      createdAt = r.createdAt
+    }
+  }
+
+  private var lastCachedSnapshot: [RecordCacheSnapshot]?
+
   // MARK: - キャッシュ更新ヘルパー
 
-  /// 取得したレコードでキャッシュを更新
+  /// 取得したレコードでキャッシュを更新（前回と同一内容なら @Published 再発行・revision 更新をスキップ）
   func updateCachedRecords(_ records: [BatteryRecord]) {
     // 両ストアとも日付降順で取得するため、再ソートせず1パスで派生キャッシュを構築する
     let sorted = CloudSharedLogToken.coalesced(
       records, id: { $0.id },
       origin: { $0.physicalDeviceID }, date: { $0.logDate })
+    let snapshot = sorted.map(RecordCacheSnapshot.init)
+    if let previous = lastCachedSnapshot, previous == snapshot {
+      return
+    }
+    lastCachedSnapshot = snapshot
+
     var grouped: [String: [BatteryRecord]] = [:]
     var nameSet = Set<String>()
     for record in sorted {
@@ -127,6 +188,10 @@ class DataStore: ObservableObject {
     if deviceNames != names { deviceNames = names }
     revision &+= 1
   }
+
+  /// 永続化済みレコードの「Unknown」デバイス名と未登録設計容量（0）を管理オブジェクト上で直接補完する
+  @discardableResult
+  func reconcileUnknownDevicesAndCapacities() -> Int { 0 }
 
   /// Update only device metadata; measured capacities, dates and record IDs stay intact.
   func applyDeviceProfile(_ profile: DeviceProfile, names: Set<String>, identifiers: Set<String>)

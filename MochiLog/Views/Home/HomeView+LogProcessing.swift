@@ -107,7 +107,10 @@ extension HomeView {
     if let pending = pendingBatchReview,
       CloudLogSharingState.sharedToken(in: pending.sourceURL) != nil
     {
-      guard canContinueBatchReview() else { return (nil, true) }
+      guard canContinueBatchReview() else {
+        clearPendingImportState()
+        return (nil, true)
+      }
       // This log belongs to another iPhone. Its Watch cannot be inferred from
       // this receiver's sole registered Watch; require an explicit choice.
       pendingParseResult = result
@@ -138,7 +141,7 @@ extension HomeView {
         deviceName: registeredWatch,
         physicalDeviceID: pendingSourcePhysicalDeviceID)
       {
-        pendingSourcePhysicalDeviceID = nil
+        clearPendingImportState()
         return (repaired, silent)
       }
 
@@ -149,6 +152,7 @@ extension HomeView {
         physicalDeviceID: pendingSourcePhysicalDeviceID,
         existingRecords: records)
       {
+        clearPendingImportState()
         if !silent {
           DispatchQueue.main.async {
             NotificationCenter.default.post(
@@ -169,6 +173,7 @@ extension HomeView {
           on: logDate, deviceName: registeredWatch,
           physicalDeviceID: pendingSourcePhysicalDeviceID)
       {
+        clearPendingImportState()
         if silent {
           return (nil, true)
         } else {
@@ -189,6 +194,9 @@ extension HomeView {
       }
 
       // レコード作成
+      let isForeign =
+        pendingBatchReview.map { CloudLogSharingState.sharedToken(in: $0.sourceURL) != nil }
+        == true
       let registeredModelCode =
         DeviceLibrary.getIdentifierForDeviceName(registeredWatch) ?? modelCode
       let registeredDesignCap = DeviceLibrary.getCapacity(for: registeredWatch)
@@ -196,13 +204,14 @@ extension HomeView {
         from: result,
         deviceName: registeredWatch,
         deviceModelCodeOverride: registeredModelCode,
-        designCapacityOverride: registeredDesignCap
+        designCapacityOverride: registeredDesignCap,
+        physicalDeviceIDOverride: pendingSourcePhysicalDeviceID,
+        allowLocalIdentityTagging: !isForeign
       )
-      newRecord.physicalDeviceID = pendingSourcePhysicalDeviceID
 
       // レコード保存
       saveRecord(newRecord, deviceName: registeredWatch)
-      pendingSourcePhysicalDeviceID = nil
+      clearPendingImportState(clearBatchReview: false)
 
       return (newRecord, silent)
     }
@@ -256,7 +265,7 @@ extension HomeView {
       deviceName: deviceName,
       physicalDeviceID: pendingSourcePhysicalDeviceID)
     {
-      pendingSourcePhysicalDeviceID = nil
+      clearPendingImportState()
       return repaired
     }
 
@@ -267,6 +276,7 @@ extension HomeView {
       physicalDeviceID: pendingSourcePhysicalDeviceID,
       existingRecords: records)
     {
+      clearPendingImportState()
       if !silent {
         DispatchQueue.main.async {
           NotificationCenter.default.post(
@@ -287,6 +297,7 @@ extension HomeView {
         on: logDate, deviceName: deviceName,
         physicalDeviceID: pendingSourcePhysicalDeviceID)
     {
+      clearPendingImportState()
       if silent {
         return nil
       } else {
@@ -307,28 +318,83 @@ extension HomeView {
     }
 
     // レコード作成
+    let isForeign =
+      pendingBatchReview.map { CloudLogSharingState.sharedToken(in: $0.sourceURL) != nil } == true
     let designCap = DeviceLibrary.getCapacity(for: deviceName)
     let newRecord = createRecord(
       from: result,
       deviceName: deviceName,
       deviceModelCodeOverride: modelCode,
-      designCapacityOverride: designCap
+      designCapacityOverride: designCap,
+      physicalDeviceIDOverride: pendingSourcePhysicalDeviceID,
+      allowLocalIdentityTagging: !isForeign
     )
-    newRecord.physicalDeviceID = pendingSourcePhysicalDeviceID
 
     // レコード保存
     saveRecord(newRecord, deviceName: deviceName)
-    pendingSourcePhysicalDeviceID = nil
+    clearPendingImportState(clearBatchReview: false)
 
     return newRecord
   }
 
-  /// デバイス選択後にレコードを作成・保存する共通処理
-  func completeRecordWithSelectedDevice(name: String, identifier: String?) {
+  /// デバイス選択後にレコードを作成・保存する共通処理（全手動選択経路で修復・異常検知・重複チェックを一貫適用）
+  func completeRecordWithSelectedDevice(
+    name: String,
+    identifier: String?,
+    showDetail: Bool = true,
+    onSaved: ((BatteryRecord) -> Void)? = nil
+  ) {
     guard let result = pendingParseResult else { return }
+    guard canContinueBatchReview() else {
+      clearPendingImportState()
+      return
+    }
     let logDate = result.logDate ?? Date()
 
-    // 重複チェック（過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
+    // 1. 原本再取り込みによる既存レコードの自動修復を試みる
+    if let repaired = tryReimportRepair(
+      parseResult: result,
+      transportRecordID: nil,
+      deviceName: name,
+      physicalDeviceID: pendingSourcePhysicalDeviceID)
+    {
+      if showDetail {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+          NotificationCenter.default.post(
+            name: NSNotification.Name("ShowRecordDetail"),
+            object: nil,
+            userInfo: [
+              "logDate": repaired.logDate,
+              "deviceName": repaired.deviceName,
+            ]
+          )
+        }
+      }
+      clearPendingImportState()
+      return
+    }
+
+    // 2. 補助測定値が欠落した異常なサイクル巻き戻りログは新規保存しない
+    if StaleCarryoverRecords.isAnomalousRegressionImport(
+      parseResult: result,
+      deviceName: name,
+      physicalDeviceID: pendingSourcePhysicalDeviceID,
+      existingRecords: records)
+    {
+      DispatchQueue.main.async {
+        NotificationCenter.default.post(
+          name: NSNotification.Name("ShowImportError"),
+          object: nil,
+          userInfo: [
+            "errorMessage": L10n.string("import_stale_battery_measurement", table: "Home")
+          ]
+        )
+      }
+      clearPendingImportState()
+      return
+    }
+
+    // 3. 重複チェック（過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
     if (!AppSettings.shared.allowDuplicateRecords || result.isStaleCachedMeasurement),
       hasDuplicateRecord(
         on: logDate, deviceName: name,
@@ -345,18 +411,21 @@ extension HomeView {
           userInfo: ["errorMessage": errorText]
         )
       }
-      pendingParseResult = nil
+      clearPendingImportState()
       return
     }
 
+    let isForeign =
+      pendingBatchReview.map { CloudLogSharingState.sharedToken(in: $0.sourceURL) != nil } == true
     let modelCode = identifier ?? DeviceLibrary.getIdentifierForDeviceName(name)
     let record = createRecord(
       from: result,
       deviceName: name,
       deviceModelCodeOverride: modelCode,
-      designCapacityOverride: DeviceLibrary.getCapacity(for: name)
+      designCapacityOverride: DeviceLibrary.getCapacity(for: name),
+      physicalDeviceIDOverride: pendingSourcePhysicalDeviceID,
+      allowLocalIdentityTagging: !isForeign
     )
-    record.physicalDeviceID = pendingSourcePhysicalDeviceID
 
     withAnimation(.snappy) {
       dataStore.insert(record)
@@ -365,20 +434,23 @@ extension HomeView {
       self.dataStore.save()
     }
 
+    onSaved?(record)
+
     // 詳細画面を表示
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-      NotificationCenter.default.post(
-        name: NSNotification.Name("ShowRecordDetail"),
-        object: nil,
-        userInfo: [
-          "logDate": record.logDate,
-          "deviceName": record.deviceName,
-        ]
-      )
+    if showDetail {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+        NotificationCenter.default.post(
+          name: NSNotification.Name("ShowRecordDetail"),
+          object: nil,
+          userInfo: [
+            "logDate": record.logDate,
+            "deviceName": record.deviceName,
+          ]
+        )
+      }
     }
 
-    pendingParseResult = nil
-    pendingSourcePhysicalDeviceID = nil
+    clearPendingImportState(clearBatchReview: false)
   }
 }
 
@@ -420,8 +492,8 @@ extension HomeView {
         // UI更新（アラート表示や画面遷移）のために少し遅延させる
         // iPadではOverlayが消えるのと遷移が競合すると詳細画面が開かないことがあるため
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+          self.pendingSourcePhysicalDeviceID = physicalDeviceID
           if !silent {
-            self.pendingSourcePhysicalDeviceID = physicalDeviceID
             // Normal interactive flow: existing behavior
             if let newRecord = self.addRecordFromParseResult(parseResult) {
               // 0.5秒遅延してから通知を送信（SwiftDataの更新を待つ）
@@ -439,7 +511,8 @@ extension HomeView {
             return
           }
 
-          // Silent mode flow
+          // Silent mode flow（前回の未完了バッチ確認状態が混入しないよう明示クリア）
+          self.pendingBatchReview = nil
           self.handleSilentImport(parseResult)
         }
       }
@@ -787,7 +860,7 @@ extension HomeView {
       return record
     case .removedStaleDuplicate(_, let keptOriginal):
       return keptOriginal
-    case .alreadyUpToDate, .noMatch:
+    case .removedBrokenRecordForReimport, .alreadyUpToDate, .noMatch:
       return nil
     }
   }
@@ -847,14 +920,26 @@ extension HomeView {
           return FileImportResult(
             id: id, filename: filename, parsedDate: record.logDate,
             deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil)
+        case .removedBrokenRecordForReimport(let deletedIDs):
+          // 破損していた旧レコードを削除済みのため、そのまま通常保存パスへ進み正常値で差し替える
+          if #available(iOS 17, *) {
+            MacTransferManager.appendDebugEvent(
+              "Reimport repair: removed broken record(s) \(deletedIDs.map(\.uuidString).joined(separator: ",")) for \(filename); proceeding to save valid replacement"
+            )
+          }
+          break
         case .alreadyUpToDate(let record):
           return FileImportResult(
             id: id, filename: filename, parsedDate: record.logDate,
             deviceName: record.deviceName, rawText: nil, status: .duplicate, errorMessage: nil)
         case .noMatch:
-          return FileImportResult(
-            id: id, filename: filename, parsedDate: parseResult.logDate,
-            deviceName: nil, rawText: nil, status: .duplicate, errorMessage: nil)
+          // 既存の transportRecordID が残っている場合のみ重複として扱い、削除済みなら通常保存へ進む
+          if dataStore.recordsDescending.contains(where: { $0.id == transportRecordID }) {
+            return FileImportResult(
+              id: id, filename: filename, parsedDate: parseResult.logDate,
+              deviceName: nil, rawText: nil, status: .duplicate, errorMessage: nil)
+          }
+          break
         }
       } catch {
         return FileImportResult(
@@ -934,7 +1019,9 @@ extension HomeView {
     if isWatchDevice(parseResult: parseResult, deviceName: actualDeviceName) {
       let sourceWatch =
         foreignSource
-        ? records.first(where: { $0.physicalDeviceID == physicalDeviceID })?.deviceName
+        ? physicalDeviceID.flatMap { pid in
+          records.first(where: { $0.physicalDeviceID == pid })?.deviceName
+        }
         : automaticRegisteredWatch()
       if sourceWatch == nil {
         // The interactive import below owns registration and model selection.
@@ -997,6 +1084,13 @@ extension HomeView {
         return FileImportResult(
           id: id, filename: filename, parsedDate: keptOriginal.logDate,
           deviceName: keptOriginal.deviceName, rawText: nil, status: .success, errorMessage: nil)
+      case .removedBrokenRecordForReimport(let deletedIDs):
+        if #available(iOS 17, *) {
+          MacTransferManager.appendDebugEvent(
+            "Reimport repair: removed broken record(s) \(deletedIDs.map(\.uuidString).joined(separator: ",")) for \(filename); proceeding to save valid replacement"
+          )
+        }
+        break
       case .alreadyUpToDate(let record):
         return FileImportResult(
           id: id, filename: filename, parsedDate: record.logDate,
@@ -1019,10 +1113,15 @@ extension HomeView {
       physicalDeviceID: sourcePhysicalID,
       existingRecords: records)
     {
+      if #available(iOS 17, *) {
+        MacTransferManager.appendDebugEvent(
+          "Skipped anomalous cycle regression log for \(actualDeviceName): \(filename)"
+        )
+      }
       return FileImportResult(
         id: id, filename: filename, parsedDate: logDate,
         deviceName: actualDeviceName, rawText: nil, status: .duplicate,
-        errorMessage: "anomalous cycle regression skipped")
+        errorMessage: nil)
     }
 
     // 同一端末のタグ付き記録を優先して重複判定する。
@@ -1067,9 +1166,10 @@ extension HomeView {
       deviceName: actualDeviceName,
       deviceModelCodeOverride: actualModelCode,
       designCapacityOverride: designCap,
-      idOverride: transportRecordID
+      idOverride: transportRecordID,
+      physicalDeviceIDOverride: sourcePhysicalID,
+      allowLocalIdentityTagging: !foreignSource
     )
-    record.physicalDeviceID = sourcePhysicalID
     dataStore.insert(record)
     do {
       try dataStore.saveChanges()

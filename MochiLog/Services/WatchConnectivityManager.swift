@@ -22,17 +22,54 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
   // MARK: - プライベートプロパティ
 
+  /// deliveryQueue 専用のスナップショット保持状態（MainActor 分離を侵害しないよう分離）
+  private nonisolated final class DeliveryState: @unchecked Sendable {
+    var pendingSnapshot: WatchRecordSnapshot<WatchBatteryRecord>?
+    var cachedRecordsData: Data?
+    let snapshotEncoder: JSONEncoder = {
+      let encoder = JSONEncoder()
+      encoder.dateEncodingStrategy = .iso8601
+      return encoder
+    }()
+
+    func snapshotContext(fallbackSession: WCSession? = nil) throws -> [String: Any]? {
+      if let pendingSnapshot {
+        let encoded: Data
+        if let cachedRecordsData {
+          encoded = cachedRecordsData
+        } else {
+          encoded = try pendingSnapshot.encodedRecordsData(using: snapshotEncoder)
+          cachedRecordsData = encoded
+        }
+        return pendingSnapshot.context(
+          encodedRecords: encoded,
+          appLanguage: UserDefaults.standard.string(forKey: L10n.preferenceKey) ?? "system")
+      }
+      // バックグラウンド起動直後など DataStore 未構築時は、前回送信済みの applicationContext をフォールバック返却する
+      if let context = fallbackSession?.applicationContext, context["records"] is Data {
+        return context
+      }
+      return nil
+    }
+
+    func deliverPendingSnapshot() {
+      guard WCSession.isSupported() else { return }
+      let session = WCSession.default
+      guard session.activationState == .activated, session.isWatchAppInstalled else { return }
+      do {
+        guard let context = try snapshotContext() else { return }
+        try session.updateApplicationContext(context)
+        print("[WatchConnectivity] Queued \(pendingSnapshot?.records.count ?? 0) records")
+      } catch {
+        print("[WatchConnectivity] Failed to send records: \(error)")
+      }
+    }
+  }
+
   private var session: WCSession?
-  private let deliveryQueue = DispatchQueue(
+  nonisolated private let deliveryQueue = DispatchQueue(
     label: "net.ryuya-dev.MochiLog.watch-delivery", qos: .utility)
-  // deliveryQueue 上からのみアクセス。アクティベーション・インストール完了まで保持する
-  private var pendingSnapshot: WatchRecordSnapshot<WatchBatteryRecord>?
-  private var cachedRecordsData: Data?
-  private let snapshotEncoder: JSONEncoder = {
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    return encoder
-  }()
+  nonisolated private let deliveryState = DeliveryState()
 
   // MARK: - 初期化
 
@@ -60,50 +97,26 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   /// share one serial queue with manual replies.
   func sendRecordsToWatch(_ records: [BatteryRecord], isSampleMode: Bool) {
     let watchRecords = records.map { WatchBatteryRecord(from: $0) }
+    let state = deliveryState
     deliveryQueue.async {
-      let previous = self.pendingSnapshot ?? self.session.flatMap {
-        try? WatchRecordSnapshot<WatchBatteryRecord>(context: $0.applicationContext)
-      }
+      let existingContext = WCSession.isSupported() ? WCSession.default.applicationContext : [:]
+      let previous =
+        state.pendingSnapshot
+        ?? (try? WatchRecordSnapshot<WatchBatteryRecord>(context: existingContext))
       let snapshot = WatchRecordSnapshot.capture(
         watchRecords, isSampleMode: isSampleMode, after: previous,
         now: Date().timeIntervalSince1970)
-      if let pending = self.pendingSnapshot, snapshot.hasSameContent(as: pending) { return }
-      self.pendingSnapshot = snapshot
-      self.cachedRecordsData = nil
-      self.deliverPendingSnapshot()
+      if let pending = state.pendingSnapshot, snapshot.hasSameContent(as: pending) { return }
+      state.pendingSnapshot = snapshot
+      state.cachedRecordsData = nil
+      state.deliverPendingSnapshot()
     }
   }
 
   /// Retry the latest snapshot after session activation, installation or language changes.
   func resendLatestSnapshot() {
-    deliveryQueue.async { self.deliverPendingSnapshot() }
-  }
-
-  private func snapshotContext() throws -> [String: Any]? {
-    guard let pendingSnapshot else { return nil }
-    let encoded: Data
-    if let cachedRecordsData {
-      encoded = cachedRecordsData
-    } else {
-      encoded = try pendingSnapshot.encodedRecordsData(using: snapshotEncoder)
-      cachedRecordsData = encoded
-    }
-    return pendingSnapshot.context(
-      encodedRecords: encoded,
-      appLanguage: UserDefaults.standard.string(forKey: L10n.preferenceKey) ?? "system")
-  }
-
-  private func deliverPendingSnapshot() {
-    guard let session = session, session.activationState == .activated,
-      session.isWatchAppInstalled
-    else { return }
-    do {
-      guard let context = try snapshotContext() else { return }
-      try session.updateApplicationContext(context)
-      print("[WatchConnectivity] Queued \(pendingSnapshot?.records.count ?? 0) records")
-    } catch {
-      print("[WatchConnectivity] Failed to send records: \(error)")
-    }
+    let state = deliveryState
+    deliveryQueue.async { state.deliverPendingSnapshot() }
   }
 }
 
@@ -186,11 +199,14 @@ extension WatchConnectivityManager: WCSessionDelegate {
       return
     }
 
+    let state = deliveryState
     deliveryQueue.async {
       do {
         // applicationContext is only the last submitted payload. Reply with the
-        // current snapshot even if the background transfer has not caught up.
-        replyHandler(try self.snapshotContext() ?? ["error": "No data available"])
+        // current snapshot when available, or fall back to the last submitted context
+        // if the iPhone app was launched in the background before UI setup.
+        replyHandler(
+          try state.snapshotContext(fallbackSession: session) ?? ["error": "No data available"])
       } catch {
         print("[WatchConnectivity] Could not encode the current snapshot: \(error)")
         replyHandler(["error": "No data available"])

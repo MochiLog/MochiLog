@@ -110,24 +110,26 @@ struct LogParser {
     let hardwareModel: String?  // "iPhone14,2" etc
   }
 
-  /// バッテリー候補行の優先順位（イベント種別 → 鮮度 → 補助測定値の有無 → BatteryPackID → 更新時刻 → 出現順）
+  /// バッテリー候補行の優先順位（構成イベント有無 → 鮮度 → 補助測定値の有無 → イベント詳細優先度 → BatteryPackID → 補助項目数 → 更新時刻 → 出現順）
   private struct BatteryCandidateRank: Comparable {
-    let eventPriority: Int
+    let isConfigEvent: Int
     let freshnessPriority: Int
     let hasAuxiliaryMetrics: Int
+    let eventPriority: Int
     let packPriority: Int
     let auxiliaryMetricCount: Int
     let updateTime: Double
     let lineIndex: Int
 
     static func < (lhs: Self, rhs: Self) -> Bool {
-      if lhs.eventPriority != rhs.eventPriority { return lhs.eventPriority < rhs.eventPriority }
+      if lhs.isConfigEvent != rhs.isConfigEvent { return lhs.isConfigEvent < rhs.isConfigEvent }
       if lhs.freshnessPriority != rhs.freshnessPriority {
         return lhs.freshnessPriority < rhs.freshnessPriority
       }
       if lhs.hasAuxiliaryMetrics != rhs.hasAuxiliaryMetrics {
         return lhs.hasAuxiliaryMetrics < rhs.hasAuxiliaryMetrics
       }
+      if lhs.eventPriority != rhs.eventPriority { return lhs.eventPriority < rhs.eventPriority }
       if lhs.packPriority != rhs.packPriority { return lhs.packPriority < rhs.packPriority }
       if lhs.auxiliaryMetricCount != rhs.auxiliaryMetricCount {
         return lhs.auxiliaryMetricCount < rhs.auxiliaryMetricCount
@@ -276,7 +278,8 @@ struct LogParser {
       obj: BatteryJSON, msg: BatteryJSON.Message, rank: BatteryCandidateRank
     )
     var bestMatch: BatteryMatch?
-    var hasNonCachedConfigCandidate = false
+    // 採用行に DOFU が欠落していた場合、同ログ内の新鮮な他 BatteryConfigValueHistogram 行から補完する
+    var fallbackDOFU: (value: Double, priority: Int, updateTime: Double)?
 
     for (index, candidate) in batteryJSONCandidates.enumerated() {
       guard let data = candidate.data(using: .utf8),
@@ -288,9 +291,7 @@ struct LogParser {
       else { continue }
 
       let eventPriority = Self.batteryEventPriority(for: battery.name)
-      if eventPriority >= 1 && message.BatteryPackID != 255 {
-        hasNonCachedConfigCandidate = true
-      }
+      let isConfigEvent = eventPriority >= 1 ? 1 : 0
 
       let validUpdateTime: Double? = {
         guard let updateTime = message.last_value_UpdateTime,
@@ -310,6 +311,21 @@ struct LogParser {
         freshnessPriority = 1
       }
 
+      if isConfigEvent == 1, freshnessPriority >= 1, message.BatteryPackID != 255,
+        let dofu = message.last_value_DOFU, dofu.isFinite, dofu > 86400
+      {
+        let candidateTime = validUpdateTime ?? -1
+        if let current = fallbackDOFU {
+          if eventPriority > current.priority
+            || (eventPriority == current.priority && candidateTime > current.updateTime)
+          {
+            fallbackDOFU = (dofu, eventPriority, candidateTime)
+          }
+        } else {
+          fallbackDOFU = (dofu, eventPriority, candidateTime)
+        }
+      }
+
       let auxCount = Self.auxiliaryMetricCount(in: message)
       let packPriority: Int
       switch message.BatteryPackID {
@@ -320,9 +336,10 @@ struct LogParser {
       }
 
       let rank = BatteryCandidateRank(
-        eventPriority: eventPriority,
+        isConfigEvent: isConfigEvent,
         freshnessPriority: freshnessPriority,
         hasAuxiliaryMetrics: auxCount > 0 ? 1 : 0,
+        eventPriority: eventPriority,
         packPriority: packPriority,
         auxiliaryMetricCount: auxCount,
         updateTime: validUpdateTime ?? -1,
@@ -334,8 +351,8 @@ struct LogParser {
       }
     }
 
-    let isCachedPackOnly =
-      !hasNonCachedConfigCandidate && bestMatch?.msg.BatteryPackID == 255
+    // 採用された候補自身が BatteryPackID == 255（キャッシュ再送行）かどうかで判定する
+    let isCachedPackOnly = bestMatch?.msg.BatteryPackID == 255
 
     guard let matched = bestMatch else {
       let msg =
@@ -449,13 +466,11 @@ struct LogParser {
     result.dailyMaxSoC = msg.last_value_DailyMaxSoc
     result.dailyMinSoC = msg.last_value_DailyMinSoc
 
-    // 初使用日 (DOFU)
-    if let dofu = msg.last_value_DOFU, dofu > 0 {
-      let dofuDate = Date(timeIntervalSince1970: dofu)
-      // 1970/1/1の場合は無視
-      if dofuDate.timeIntervalSince1970 > 86400 {
-        result.firstUseDate = dofuDate
-      }
+    // 初使用日 (DOFU): 採用行に欠落している場合、新鮮な同ログ内の他構成イベント行から補完する
+    if let dofu = msg.last_value_DOFU, dofu.isFinite, dofu > 86400 {
+      result.firstUseDate = Date(timeIntervalSince1970: dofu)
+    } else if !result.isStaleCachedMeasurement, let fallback = fallbackDOFU?.value {
+      result.firstUseDate = Date(timeIntervalSince1970: fallback)
     }
 
     // 診断結果 (簡易ロジック) - ローカライズキーを使用
@@ -491,7 +506,8 @@ struct LogParser {
   // --- ヘルパー関数: 行内のJSONブロック抽出 ---
   private static func extractJSON(from line: String) -> String? {
     guard let start = line.firstIndex(of: "{"),
-      let end = line.lastIndex(of: "}")
+      let end = line.lastIndex(of: "}"),
+      start <= end
     else {
       return nil
     }

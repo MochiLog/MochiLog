@@ -365,14 +365,33 @@ final class LiveBatteryManager: ObservableObject {
     self.browser = browser
     browser.start(queue: .global(qos: .utility))
     let monitor = NWPathMonitor()
-    monitor.pathUpdateHandler = { [weak self] path in
-      Task { @MainActor in self?.path = path }
+    monitor.pathUpdateHandler = { [weak self] newPath in
+      Task { @MainActor [weak self] in
+        guard let self, self.active else { return }
+        let previousPath = self.path
+        self.path = newPath
+        // 初回経路確定時またはオフライン→接続可能への復帰時は15秒待たずに即時取得する
+        let wasReachable = previousPath?.status == .satisfied
+        if previousPath == nil || (!wasReachable && newPath.status == .satisfied) {
+          await self.receiveNow()
+        }
+      }
     }
     self.monitor = monitor
     monitor.start(queue: .global(qos: .utility))
     task = Task { [weak self] in
       while !Task.isCancelled {
-        await self?.receiveNow()
+        if let self {
+          let hasDebugPort: Bool
+          #if DEBUG
+            hasDebugPort = ProcessInfo.processInfo.environment["MOCHI_LIVE_BATTERY_PORT"] != nil
+          #else
+            hasDebugPort = false
+          #endif
+          if self.path != nil || hasDebugPort {
+            await self.receiveNow()
+          }
+        }
         try? await Task.sleep(for: .seconds(15))
       }
     }
@@ -385,6 +404,7 @@ final class LiveBatteryManager: ObservableObject {
     browser?.cancel(); browser = nil
     monitor?.pathUpdateHandler = nil
     monitor?.cancel(); monitor = nil
+    path = nil
     discovered = [:]
     if !AppSettings.shared.liveBatteryEnabled {
       if !readings.isEmpty { readings = [:] }
@@ -566,11 +586,8 @@ final class LiveBatteryManager: ObservableObject {
             }
             received = true; break
           } catch {
-            if own {
-              if states[pairing.hostID] != "offline" { states[pairing.hostID] = "offline" }
-            } else if sharedSources[pairing.hostID]?[sourceID]?.state != "offline" {
-              sharedSources[pairing.hostID]?[sourceID]?.state = "offline"
-            }
+            // 次の候補ルートを引き続き試行するため、全ルート失敗後の判定（下段）まで offline 表示へ切り替えない
+            continue
           }
         }
         if !received {
@@ -673,6 +690,7 @@ final class LiveBatteryTransport: @unchecked Sendable {
   private let queue = DispatchQueue(
     label: "net.ryuya-dev.MochiLog.live-battery", target: sharedTargetQueue)
   private var completion: CheckedContinuation<Data, Error>?
+  private var cancelled = false
   private var buffer = Data()
   private var expectedLength: Int?
   private var timeout: DispatchWorkItem?
@@ -693,12 +711,20 @@ final class LiveBatteryTransport: @unchecked Sendable {
         }
       }
     } onCancel: {
-      transport.queue.async { transport.finish(.failure(CancellationError())) }
+      transport.queue.async {
+        transport.cancelled = true
+        transport.finish(.failure(CancellationError()))
+      }
     }
   }
   private func begin(
     _ payload: Data, _ continuation: CheckedContinuation<Data, Error>, timeoutSeconds: TimeInterval
   ) {
+    // onCancel が begin より先に到達していた場合は即座にキャンセルを返す
+    if cancelled {
+      continuation.resume(throwing: CancellationError())
+      return
+    }
     completion = continuation
     let deadline = DispatchWorkItem { [weak self] in self?.finish(.failure(Failure.unavailable)) }
     timeout = deadline

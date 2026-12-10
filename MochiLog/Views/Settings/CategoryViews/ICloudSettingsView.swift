@@ -14,7 +14,16 @@ struct ICloudSettingsContentView: View {
     VStack(spacing: 16) {
       GroupBox {
         VStack(alignment: .leading, spacing: 12) {
-          Toggle(isOn: $appSettings.iCloudSyncEnabled) {
+          Toggle(
+            isOn: Binding(
+              get: { appSettings.iCloudSyncEnabled },
+              set: { newValue in
+                Task {
+                  _ = await appSettings.attemptSetICloudSyncAsync(newValue)
+                }
+              }
+            )
+          ) {
             HStack(spacing: 12) {
               Image(systemName: "icloud.fill")
                 .foregroundColor(appSettings.accentColor.color)
@@ -24,13 +33,8 @@ struct ICloudSettingsContentView: View {
             }
           }
           .font(.headline)
-          .onChange(of: appSettings.iCloudSyncEnabled) { newValue in
-            Task {
-              _ = await appSettings.attemptSetICloudSyncAsync(newValue)
-            }
-          }
 
-          if appSettings.iCloudSyncEnabled && !dataStore.isICloudEnabled {
+          if appSettings.iCloudSyncEnabled != dataStore.isICloudEnabled {
             HStack(alignment: .top, spacing: 6) {
               Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundColor(.orange)

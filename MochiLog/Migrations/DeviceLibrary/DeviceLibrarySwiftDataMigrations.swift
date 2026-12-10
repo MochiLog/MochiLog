@@ -54,8 +54,8 @@
         DeviceLibraryMigrations.logCorrections(count, version: version, storage: "SwiftData")
         return true
       } catch {
-        context.rollback()
         ICloudSyncManager.shared.handleSaveError(error)
+        context.rollback()
         print("[Migration \(version)] SwiftData save failed; rolled back: \(error)")
         return false
       }
@@ -96,8 +96,8 @@
           count, version: version, storage: "SwiftData")
         return true
       } catch {
-        context.rollback()
         ICloudSyncManager.shared.handleSaveError(error)
+        context.rollback()
         print("[Migration \(version)] SwiftData save failed; rolled back: \(error)")
         return false
       }

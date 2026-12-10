@@ -38,7 +38,6 @@ private struct StaleCarryoverMeasurementSignature: Hashable {
   let minTemp: Double?
   let maxVoltage: Double?
   let minVoltage: Double?
-  let firstUseDate: Date?
 
   init(_ record: BatteryRecord) {
     cycleCount = record.cycleCount
@@ -53,7 +52,6 @@ private struct StaleCarryoverMeasurementSignature: Hashable {
     minTemp = record.minTemp
     maxVoltage = record.maxVoltage
     minVoltage = record.minVoltage
-    firstUseDate = record.firstUseDate
   }
 
   /// 偶然の一致による誤検出を避けるため、Analytics由来の補助測定値が1つ以上含まれることを確認する
@@ -140,15 +138,17 @@ enum StaleCarryoverRecords {
           let originSignature = currentSignature,
           let lastDate = currentLastDate,
           originSignature.hasAuxiliaryMetrics,
-          signature == originSignature
+          signature == originSignature,
+          firstUseDatesCompatible(origin.firstUseDate, record.firstUseDate)
         {
-          // 同日の完全一致は ExactDuplicateRecords の担当領域のため、ここでは持ち越し対象に含めない
-          if calendar.isDate(lastDate, inSameDayAs: record.logDate) {
+          // 元記録と同日の完全一致は ExactDuplicateRecords の担当領域のためスキップする
+          // 一方で2日目以降に同日の重複持ち越しが複数ある場合はすべて削除候補に含める
+          if calendar.isDate(origin.logDate, inSameDayAs: record.logDate) {
             continue
           }
 
           let gap = record.logDate.timeIntervalSince(lastDate)
-          if gap > 0, gap <= maxConsecutiveGap {
+          if gap >= 0, gap <= maxConsecutiveGap {
             currentCarryovers.append(record)
             currentLastDate = record.logDate
             continue
@@ -233,11 +233,10 @@ enum StaleCarryoverRecords {
       return false
     }
 
+    // 複数台の同名モデル環境で distinctPhysicalCount を崩さないよう、同一 deviceName の全記録をそのまま渡す
     let relevantExisting = existingRecords.filter { existing in
-      if let physicalDeviceID, let existingID = existing.physicalDeviceID {
-        return existingID == physicalDeviceID
-      }
-      return existing.deviceName == deviceName
+      existing.deviceName == deviceName
+        || (physicalDeviceID != nil && existing.physicalDeviceID == physicalDeviceID)
     }
     guard !relevantExisting.isEmpty else { return false }
 
@@ -250,6 +249,7 @@ enum StaleCarryoverRecords {
       osVersion: parseResult.osVersion,
       productSku: parseResult.productSku,
       physicalDeviceID: physicalDeviceID,
+      firstUseDate: parseResult.firstUseDate,
       cycleCount: cycleCount,
       designCapacity: parseResult.designCapacity ?? 0,
       nominalCapacity: nominalCapacity,
@@ -336,6 +336,13 @@ enum StaleCarryoverRecords {
   private static func hasAuxiliaryMetrics(_ record: BatteryRecord) -> Bool {
     record.minSoC != nil || record.maxSoC != nil || record.avgTemp != nil || record.maxTemp != nil
       || record.minTemp != nil || record.maxVoltage != nil || record.minVoltage != nil
+  }
+
+  /// 初使用日（DOFU）が持ち越し判定で矛盾しないかを判定する
+  /// 片方または双方が nil（iOS 27 過去キャッシュによる DOFU 欠落等）の場合は許容し、双方非 nil のみ一致を要求する
+  private static func firstUseDatesCompatible(_ lhs: Date?, _ rhs: Date?) -> Bool {
+    guard let lhs, let rhs else { return true }
+    return abs(lhs.timeIntervalSince(rhs)) < 86_400
   }
 
   /// 同一端末の時系列から、補助測定値が全欠落し物理的にあり得ないサイクル巻き戻りを起こす異常記録を抽出する
@@ -465,7 +472,15 @@ enum StaleCarryoverRecords {
       }
 
       // 条件C: 最新日付側で過去正常値から大きく巻き戻り、過去の無補助初期スナップショット再送または cycle<=1 へ急落している
+      // ただし初使用日（DOFU）が過去正常記録より新しくなっている場合は実バッテリー交換とみなして除外する
+      let isNewerBatteryDOFU: Bool = {
+        guard let currentDOFU = record.firstUseDate,
+          let prevDOFU = prevNormalBefore[i]?.firstUseDate
+        else { return false }
+        return currentDOFU > prevDOFU.addingTimeInterval(86_400)
+      }()
       if nextNormalAfter[i] == nil,
+        !isNewerBatteryDOFU,
         let maxBefore = maxNormalCycleBefore[i],
         maxBefore - cycle >= 5,
         (hasEarlierNoAuxMatch[i] || (cycle <= 1 && maxBefore >= 10))

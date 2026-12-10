@@ -163,11 +163,11 @@ enum DiagnosticLogArchive {
       return
     }
     lock.lock()
+    defer { lock.unlock() }
     let dayPrefix = root.appendingPathComponent(day, isDirectory: true).path
     let logPath = root.appendingPathComponent("\(day).log").path
     ensuredPermissionPaths.remove(logPath)
     ensuredPermissionPaths = ensuredPermissionPaths.filter { !$0.hasPrefix(dayPrefix) }
-    lock.unlock()
     try? FileManager.default.removeItem(at: root.appendingPathComponent("\(day).log"))
     try? FileManager.default.removeItem(at: root.appendingPathComponent(day, isDirectory: true))
   }

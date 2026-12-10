@@ -456,9 +456,9 @@ final class AppSettings: ObservableObject {
     // プロパティの変更を監視してUserDefaultsに保存
     setupObservers()
 
-    // 起動時に iCloud 同期が有効な場合は再評価して必要なら無効化する
+    // 起動時に iCloud 同期が有効な場合は空き容量を再評価して不足時は無効化する
     if self.iCloudSyncEnabled {
-      _ = attemptSetICloudSync(true)
+      evaluateStorageAndMaybeBlockSync()
     }
   }
 
@@ -812,9 +812,15 @@ final class AppSettings: ObservableObject {
     return .success(())
   }
 
-  /// 互換性用: 古い evaluateStorageAndMaybeBlockSync 呼び出しを解決するヘルパー
+  /// 起動時や設定変更時に空き容量を直接評価し、条件を満たさない場合は iCloud 同期を無効化する
   private func evaluateStorageAndMaybeBlockSync() {
-    _ = attemptSetICloudSync(true)
+    switch canEnableICloudSync() {
+    case .success:
+      iCloudSyncBlockedReason = nil
+    case .failure(let err):
+      iCloudSyncBlockedReason = err.errorDescription
+      iCloudSyncEnabled = false
+    }
   }
 
   /// ユーザーが iCloud 同期を切り替えようとしたときに呼ぶ（非同期版）

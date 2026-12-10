@@ -12,6 +12,8 @@ enum LogReimportRepair {
     case removedStaleDuplicate(deletedRecordID: UUID, keptOriginal: BatteryRecord)
     /// 誤った最新日付に保存されていた過去キャッシュ記録を、欠測していた本来の測定日へ修正した
     case relocatedStaleRecord(BatteryRecord)
+    /// 同日の補助測定値欠落・破損記録を削除した（呼び出し元で正常な実測記録を新規保存する）
+    case removedBrokenRecordForReimport(deletedIDs: [UUID])
     /// 対象となる既存記録はすでに最新・正常な状態のため変更不要
     case alreadyUpToDate(BatteryRecord)
     /// 修復対象の既存記録は見つからなかった（通常の新規取り込みへ進む）
@@ -56,19 +58,27 @@ enum LogReimportRepair {
     }
 
     // 正常ログの原本が再取り込みされた場合:
-    // 1. 同日に補助測定値欠落の異常サイクル巻き戻り記録（旧パーサーの誤抽出など）が残っていれば除去し、
+    // 1. 同日に補助測定値欠落の異常サイクル巻き戻り記録、または同一 transportRecordID の補助値欠落記録が残っていれば除去し、
     //    呼び出し元の通常保存経路で正しい実測値に差し替える。
     if parseResult.hasAuxiliaryMetrics {
       let brokenSameDay = existingRecords.filter { existing in
-        matchesDevice(existing, deviceName: deviceName, physicalDeviceID: physicalDeviceID)
+        let isSameTransportBroken =
+          transportRecordID != nil && existing.id == transportRecordID
+          && !hasAuxiliaryMetrics(existing)
+          && !matchesCoreMeasurements(
+            existing, cycleCount: cycleCount,
+            nominalCapacity: nominalCapacity, rawCapacity: rawCapacity)
+        let isSameDeviceBroken =
+          matchesDevice(existing, deviceName: deviceName, physicalDeviceID: physicalDeviceID)
           && calendar.isDate(existing.logDate, inSameDayAs: resolvedLogDate)
           && !hasAuxiliaryMetrics(existing)
           && cycleCount - existing.cycleCount >= 5
+        return isSameTransportBroken || isSameDeviceBroken
       }
       if !brokenSameDay.isEmpty {
         store.deleteBatch(brokenSameDay)
         try store.saveChanges()
-        return .noMatch
+        return .removedBrokenRecordForReimport(deletedIDs: brokenSameDay.map(\.id))
       }
     }
 
@@ -170,12 +180,15 @@ enum LogReimportRepair {
     let misplacedRecords = staleMatches.filter {
       !calendar.isDate($0.logDate, inSameDayAs: resolvedLogDate)
     }
-    let originalDayRecord = existingRecords.first { record in
-      !seenIDs.contains(record.id)
-        && matchesDevice(
-          record, deviceName: effectiveDeviceName, physicalDeviceID: effectivePhysicalID)
-        && calendar.isDate(record.logDate, inSameDayAs: resolvedLogDate)
-    }
+    let misplacedIDs = Set(misplacedRecords.map(\.id))
+    let originalDayRecord =
+      staleMatches.first { calendar.isDate($0.logDate, inSameDayAs: resolvedLogDate) }
+      ?? existingRecords.first { record in
+        !misplacedIDs.contains(record.id)
+          && matchesDevice(
+            record, deviceName: effectiveDeviceName, physicalDeviceID: effectivePhysicalID)
+          && calendar.isDate(record.logDate, inSameDayAs: resolvedLogDate)
+      }
 
     if let original = originalDayRecord {
       // 本来の日付の記録がすでに存在するため、誤って最新日付に登録されたキャッシュ記録をすべて削除する

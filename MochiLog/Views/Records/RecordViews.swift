@@ -1220,7 +1220,12 @@ struct RecordDetailView: View {
   @MainActor
   private func generateChartImageAsync() async -> UIImage? {
     let deviceName = record.deviceName
-    let deviceRecords = dataStore.fetchRecords(for: deviceName)
+    let rawDeviceRecords = dataStore.fetchRecords(for: deviceName)
+    let anomalousIDs = StaleCarryoverRecords.anomalousRegressionRecordIDs(in: rawDeviceRecords)
+    let deviceRecords =
+      anomalousIDs.isEmpty
+      ? rawDeviceRecords
+      : rawDeviceRecords.filter { !anomalousIDs.contains($0.id) }
 
     guard !deviceRecords.isEmpty else { return nil }
 

@@ -359,10 +359,11 @@ nonisolated enum LocalDiagnosticsTransport {
   static func value(_ node: plist_t?) -> Any? {
     guard let node else { return nil }
     var xml: UnsafeMutablePointer<CChar>?; var length: UInt32 = 0
-    guard plist_to_xml(node, &xml, &length) == PLIST_ERR_SUCCESS, let xml, length <= 1048576 else {
+    guard plist_to_xml(node, &xml, &length) == PLIST_ERR_SUCCESS, let xml else {
       return nil
     }
     defer { plist_mem_free(xml) }
+    guard length <= 1048576 else { return nil }
     // xml バッファは defer まで生存するため、ゼロコピーで PropertyListSerialization へ渡せる
     let noCopyData = Data(bytesNoCopy: xml, count: Int(length), deallocator: .none)
     return try? PropertyListSerialization.propertyList(from: noCopyData, format: nil)

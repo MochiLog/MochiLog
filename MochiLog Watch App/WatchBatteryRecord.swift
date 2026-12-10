@@ -5,12 +5,15 @@ import Foundation
 nonisolated struct WatchBatteryRecord: Codable, Identifiable, Hashable, Sendable {
   // MARK: - 識別子
 
-  /// 一意の識別子（デバイス名と日付から生成）
+  /// 一意の識別子（UUID優先、旧スナップショット互換のためデバイス名と日付へフォールバック）
   var id: String {
-    "\(deviceName)_\(logDateString)"
+    recordID?.uuidString ?? "\(deviceName)_\(logDateString)"
   }
 
   // MARK: - プロパティ
+
+  /// 元レコードの一意ID（旧バージョンのスナップショット互換のためオプショナル）
+  let recordID: UUID?
 
   /// デバイス名（例: iPhone 15 Pro）
   let deviceName: String
@@ -93,8 +96,10 @@ nonisolated struct WatchBatteryRecord: Codable, Identifiable, Hashable, Sendable
     nominalHealthPercent: Double,
     healthPercent: Double,
     diagnosticResult: String,
-    diagnosticCode: String? = nil
+    diagnosticCode: String? = nil,
+    recordID: UUID? = nil
   ) {
+    self.recordID = recordID
     self.deviceName = deviceName
     self.logDate = logDate
     self.cycleCount = cycleCount

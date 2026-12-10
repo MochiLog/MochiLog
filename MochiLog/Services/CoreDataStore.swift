@@ -122,7 +122,8 @@ final class CoreDataStore: DataStore {
     description.shouldMigrateStoreAutomatically = true
     persistentContainer.persistentStoreDescriptions = [description]
 
-    super.init(isICloudEnabled: AppSettings.shared.iCloudSyncEnabled)
+    // CoreDataStore（iOS 16）はローカル専用のため CloudKit 同期は常に無効
+    super.init(isICloudEnabled: false)
 
     persistentContainer.loadPersistentStores { _, error in
       if let error = error {
@@ -251,8 +252,7 @@ final class CoreDataStore: DataStore {
       try viewContext.save()
     } catch {
       print("[CoreDataStore] Save failed in deleteAll: \(error)")
-      let e = error
-      Task { @MainActor in ICloudSyncManager.shared.handleSaveError(e) }
+      ICloudSyncManager.shared.handleSaveError(error)
       viewContext.rollback()
     }
     refreshRecords()
@@ -269,8 +269,7 @@ final class CoreDataStore: DataStore {
       try viewContext.save()
     } catch {
       print("[CoreDataStore] Save failed in deleteRecords: \(error)")
-      let e = error
-      Task { @MainActor in ICloudSyncManager.shared.handleSaveError(e) }
+      ICloudSyncManager.shared.handleSaveError(error)
       viewContext.rollback()
     }
     refreshRecords()
@@ -281,8 +280,7 @@ final class CoreDataStore: DataStore {
       try viewContext.save()
     } catch {
       print("[CoreDataStore] Save failed (conflict?): \(error)")
-      let e = error
-      Task { @MainActor in ICloudSyncManager.shared.handleSaveError(e) }
+      ICloudSyncManager.shared.handleSaveError(error)
       viewContext.rollback()
     }
     refreshRecords()
@@ -293,9 +291,9 @@ final class CoreDataStore: DataStore {
       try viewContext.save()
       refreshRecords()
     } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
       viewContext.rollback()
       refreshRecords()
-      Task { @MainActor in ICloudSyncManager.shared.handleSaveError(error) }
       throw error
     }
   }
@@ -324,6 +322,7 @@ final class CoreDataStore: DataStore {
     do {
       try viewContext.save()
     } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
       viewContext.rollback()
       refreshRecords()
       throw error
@@ -358,13 +357,68 @@ final class CoreDataStore: DataStore {
     do {
       try viewContext.save()
     } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
       viewContext.rollback()
       refreshRecords()
-      Task { @MainActor in ICloudSyncManager.shared.handleSaveError(error) }
       throw error
     }
     refreshRecords()
     return true
+  }
+
+  @discardableResult
+  override func reconcileUnknownDevicesAndCapacities() -> Int {
+    let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
+    guard let cdRecords = try? viewContext.fetch(request) else { return 0 }
+    var updatedCount = 0
+    for record in cdRecords {
+      var changed = false
+      if record.deviceName == "Unknown",
+        let code = record.deviceModelCode,
+        let resolved = DeviceLibrary.getDeviceName(for: code)
+      {
+        record.deviceName = resolved
+        changed = true
+      }
+      if record.designCapacity == 0 {
+        var resolvedCapacity: Int?
+        if let code = record.deviceModelCode,
+          let resolvedName = DeviceLibrary.getDeviceName(for: code),
+          let cap = DeviceLibrary.getCapacity(for: resolvedName),
+          cap > 0
+        {
+          resolvedCapacity = cap
+        } else if let cap = DeviceLibrary.getCapacity(for: record.deviceName), cap > 0 {
+          resolvedCapacity = cap
+        }
+        if let cap = resolvedCapacity {
+          record.designCapacity = Int64(cap)
+          if record.rawCapacity > 0 {
+            let rawRatio = (Double(record.rawCapacity) / Double(cap)) * 100.0
+            if rawRatio < 80.0 {
+              record.diagnosticResult = L10n.string("diag_replace_recommended", table: "Records")
+            } else if rawRatio < 90.0 {
+              record.diagnosticResult = L10n.string("diag_slightly_degraded", table: "Records")
+            } else {
+              record.diagnosticResult = L10n.string("diag_normal", table: "Records")
+            }
+          }
+          changed = true
+        }
+      }
+      if changed { updatedCount += 1 }
+    }
+    guard updatedCount > 0 else { return 0 }
+    do {
+      try viewContext.save()
+    } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
+      viewContext.rollback()
+      refreshRecords()
+      return 0
+    }
+    refreshRecords()
+    return updatedCount
   }
 
   override func refreshRecords() {

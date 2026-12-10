@@ -26,7 +26,9 @@ extension HomeView {
     deviceName: String,
     deviceModelCodeOverride: String? = nil,
     designCapacityOverride: Int? = nil,
-    idOverride: UUID? = nil
+    idOverride: UUID? = nil,
+    physicalDeviceIDOverride: UUID? = nil,
+    allowLocalIdentityTagging: Bool = true
   ) -> BatteryRecord {
     let logDate = result.logDate ?? Date()
     let modelCodeUsed = deviceModelCodeOverride ?? result.deviceModelCode
@@ -45,6 +47,11 @@ extension HomeView {
       let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
       return CloudSharedLogToken.recordID(origin: origin, digest: digest)
     }
+    let resolvedPhysicalDeviceID =
+      physicalDeviceIDOverride
+      ?? (allowLocalIdentityTagging
+        ? PhysicalDeviceIdentityStore.identityForLocallyRecognizedLog(modelCode: modelCodeUsed)
+        : nil)
     let record = BatteryRecord(
       id: idOverride ?? reviewID ?? UUID(),
       logDate: logDate,
@@ -52,8 +59,7 @@ extension HomeView {
       deviceModelCode: modelCodeUsed,
       osVersion: result.osVersion,
       productSku: result.productSku,
-      physicalDeviceID: PhysicalDeviceIdentityStore.identityForLocallyRecognizedLog(
-        modelCode: modelCodeUsed),
+      physicalDeviceID: resolvedPhysicalDeviceID,
       storage: result.storage,
       ram: result.ram,
       manufactureDate: nil,
@@ -88,6 +94,15 @@ extension HomeView {
     }
 
     return record
+  }
+
+  /// 保留中の対話インポート状態を一括クリアする（キャンセル・重複・異常スキップ時用）
+  func clearPendingImportState(clearBatchReview: Bool = true) {
+    pendingParseResult = nil
+    pendingSourcePhysicalDeviceID = nil
+    if clearBatchReview {
+      pendingBatchReview = nil
+    }
   }
 
   /// レコードを削除する
@@ -180,9 +195,14 @@ extension HomeView {
       let nominal = result.nominalCapacity,
       let raw = result.rawCapacity
     else { return false }
+    let calendar = Calendar.current
     return records.contains {
-      $0.physicalDeviceID == nil && $0.deviceName == deviceName
-        && abs($0.logDate.timeIntervalSince(date)) < 1
+      let sameTimestampOrDay =
+        result.isStaleCachedMeasurement
+        ? calendar.isDate($0.logDate, inSameDayAs: date)
+        : abs($0.logDate.timeIntervalSince(date)) < 1
+      return $0.physicalDeviceID == nil && $0.deviceName == deviceName
+        && sameTimestampOrDay
         && $0.cycleCount == cycles
         && $0.nominalCapacity == nominal
         && $0.rawCapacity == raw
@@ -202,51 +222,9 @@ extension HomeView {
 
 // MARK: - データ整合性
 extension HomeView {
-  /// 起動時やデータ更新時に「Unknown」デバイス名と未登録設計容量を1パスで補完する
+  /// 起動時やデータ更新時に「Unknown」デバイス名と未登録設計容量を永続化ストア上で直接補完する
   func reconcileRecordsIfNeeded() {
-    var needsSave = false
-    for record in records {
-      if record.deviceName == "Unknown",
-        let code = record.deviceModelCode,
-        let resolved = DeviceLibrary.getDeviceName(for: code)
-      {
-        record.deviceName = resolved
-        needsSave = true
-      }
-
-      // 0 は「未登録・情報なし」を表す（既存コードとの互換性維持）
-      if record.designCapacity == 0 {
-        var resolvedCapacity: Int?
-        if let code = record.deviceModelCode,
-          let resolvedName = DeviceLibrary.getDeviceName(for: code),
-          let cap = DeviceLibrary.getCapacity(for: resolvedName),
-          cap > 0
-        {
-          resolvedCapacity = cap
-        } else if let cap = DeviceLibrary.getCapacity(for: record.deviceName), cap > 0 {
-          resolvedCapacity = cap
-        }
-
-        if let cap = resolvedCapacity {
-          record.designCapacity = cap
-          // 設計容量が埋まったら診断結果を再計算する
-          if record.rawCapacity > 0 {
-            let rawRatio = (Double(record.rawCapacity) / Double(cap)) * 100.0
-            if rawRatio < 80.0 {
-              record.diagnosticResult = L10n.string("diag_replace_recommended", table: "Records")
-            } else if rawRatio < 90.0 {
-              record.diagnosticResult = L10n.string("diag_slightly_degraded", table: "Records")
-            } else {
-              record.diagnosticResult = L10n.string("diag_normal", table: "Records")
-            }
-          }
-          needsSave = true
-        }
-      }
-    }
-    if needsSave {
-      dataStore.save()
-    }
+    dataStore.reconcileUnknownDevicesAndCapacities()
   }
 
   /// 起動時に「Unknown」デバイス名を解決する

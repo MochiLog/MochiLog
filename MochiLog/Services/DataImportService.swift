@@ -88,6 +88,7 @@ struct DataImportService {
     let minVoltage: Double?
     let minSoC: Int?
     let maxSoC: Int?
+    let createdAt: Date?
   }
 
   /// YAMLファイルからデータをインポート（マルチスレッド対応）
@@ -181,17 +182,23 @@ struct DataImportService {
 
           let formatter = ISO8601DateFormatter()
           formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+          let fallbackFormatter = ISO8601DateFormatter()
+          fallbackFormatter.formatOptions = [.withInternetDateTime]
+          let parseISO8601: (String) -> Date? = { value in
+            formatter.date(from: value) ?? fallbackFormatter.date(from: value)
+          }
           let taskCalendar = baseCalendar
 
           for idx in range {
             let exportRecord = exportRecords[idx]
             // ExportRecord → ConvertedRecord（値型のみ、@MainActor 不要）
-            guard let logDate = formatter.date(from: exportRecord.logDate) else {
+            guard let logDate = parseISO8601(exportRecord.logDate) else {
               errors.append("Invalid date: \(exportRecord.logDate)")
               continue
             }
 
-            let firstUseDate = exportRecord.firstUseDate.flatMap { formatter.date(from: $0) }
+            let firstUseDate = exportRecord.firstUseDate.flatMap { parseISO8601($0) }
+            let createdAt = parseISO8601(exportRecord.createdAt)
 
             var record = ConvertedRecord(
               logDate: logDate,
@@ -218,7 +225,8 @@ struct DataImportService {
               maxVoltage: exportRecord.maxVoltage,
               minVoltage: exportRecord.minVoltage,
               minSoC: exportRecord.minSoC,
-              maxSoC: exportRecord.maxSoC
+              maxSoC: exportRecord.maxSoC,
+              createdAt: createdAt
             )
 
             // 3.0.0より古いデータ: iPhone Air MagSafe マイグレーション
@@ -269,16 +277,34 @@ struct DataImportService {
 
     // フェーズ5: メインスレッドで DataStore に一括 insert + save
     // BatteryRecord 生成・insert・save はすべてメインスレッドで実行
-    let insertResult: (Int, Int, [String]) = await MainActor.run {
+    let insertResult: (Int, Int, [String]) = try await MainActor.run {
       var importedCount = 0
       var skippedCount = 0
       var errors: [String] = []
+      var seenKeys = existingKeys
 
       for batch in convertedBatches {
         skippedCount += batch.skips
         errors.append(contentsOf: batch.errors)
 
         for converted in batch.records {
+          // 同一YAMLファイル内の重複レコードも確実に除外する
+          if !allowDuplicates {
+            let components = baseCalendar.dateComponents(
+              [.year, .month, .day], from: converted.logDate)
+            let identity: RecordIdentity =
+              converted.physicalDeviceID.map { .physical($0) } ?? .legacy(converted.deviceName)
+            let key = RecordKey(
+              identity: identity,
+              year: components.year ?? 0,
+              month: components.month ?? 0,
+              day: components.day ?? 0)
+            if !seenKeys.insert(key).inserted {
+              skippedCount += 1
+              continue
+            }
+          }
+
           // ConvertedRecord → BatteryRecord（メインスレッド上で生成）
           let record = BatteryRecord(
             logDate: converted.logDate,
@@ -305,16 +331,17 @@ struct DataImportService {
             maxVoltage: converted.maxVoltage,
             minVoltage: converted.minVoltage,
             minSoC: converted.minSoC,
-            maxSoC: converted.maxSoC
+            maxSoC: converted.maxSoC,
+            createdAt: converted.createdAt ?? Date()
           )
           dataStore.insert(record)
           importedCount += 1
         }
       }
 
-      // 全レコード insert 後に1回だけ save（パフォーマンス最適化）
+      // 全レコード insert 後に1回だけ saveChanges（ロールバック時に偽の成功件数を返さない）
       if importedCount > 0 {
-        dataStore.save()
+        try dataStore.saveChanges()
       }
 
       return (importedCount, skippedCount, errors)

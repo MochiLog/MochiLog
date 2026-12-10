@@ -466,7 +466,8 @@ private struct AutoRepairBannerIOS17: View {
   let onTapStaleCarryover: () -> Void
 
   var body: some View {
-    Group {
+    // Group は子ビューが 0 件のとき .onReceive 自体が購読解除されるため、実体コンテナ VStack を使用する
+    VStack(spacing: 0) {
       if let transfer = transferProgress {
         AutoRepairProgressCard(
           title: transfer.isAutomaticRepair
@@ -517,7 +518,8 @@ private struct AutoRepairBannerLegacy: View {
   let onTapStaleCarryover: () -> Void
 
   var body: some View {
-    Group {
+    // Group は子ビューが 0 件のとき .onReceive 自体が購読解除されるため、実体コンテナ VStack を使用する
+    VStack(spacing: 0) {
       if let importing = importProgress {
         AutoRepairProgressCard(
           title: importing.isAutomaticRepair
@@ -1050,83 +1052,36 @@ struct HomeView: View {
           accentColor = newValue
         }
       }
-      .sheet(isPresented: $showingWatchSelection) {
+      .sheet(
+        isPresented: $showingWatchSelection,
+        onDismiss: {
+          if pendingParseResult != nil { clearPendingImportState() }
+        }
+      ) {
         // 登録済みWatchがある場合は登録済みリストから選択
         // ない場合は全Watchモデルから選択
         if registeredWatches.isEmpty {
           HierarchicalDevicePickerView(initialCategory: .watch, lockCategory: true) {
             name, identifier in
-            guard let result = pendingParseResult, canContinueBatchReview() else { return }
-            let record = createRecord(
-              from: result,
-              deviceName: name,
-              deviceModelCodeOverride: identifier,
-              designCapacityOverride: DeviceLibrary.getCapacity(for: name)
-            )
-            record.physicalDeviceID = pendingSourcePhysicalDeviceID
-            withAnimation(.snappy) {
-              dataStore.insert(record)
-            }
-            // 保存はアニメーション外で行う
-            Task { @MainActor in
-              self.dataStore.save()
-            }
-            selectedRecord = nil
-            pendingParseResult = nil
-            pendingSourcePhysicalDeviceID = nil
-
-            // 初回登録を提案
-            watchNameToRegister = name
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-              showingRegisterWatchAlert = true
+            completeRecordWithSelectedDevice(name: name, identifier: identifier, showDetail: false) {
+              _ in
+              selectedRecord = nil
+              // 初回登録を提案
+              watchNameToRegister = name
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                showingRegisterWatchAlert = true
+              }
             }
           }
         } else {
           RegisteredWatchSelectSheet { selectedWatch in
-            guard let result = pendingParseResult, canContinueBatchReview() else { return }
-            let logDate = result.logDate ?? Date()
-
-            // 重複チェック（過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
-            if (!allowDuplicateRecords || result.isStaleCachedMeasurement),
-              hasDuplicateRecord(
-                on: logDate, deviceName: selectedWatch,
-                physicalDeviceID: pendingSourcePhysicalDeviceID)
-            {
-              let errorText =
-                result.isStaleCachedMeasurement
-                ? L10n.string("import_stale_battery_measurement", table: "Home")
-                : L10n.string("duplicate_record", table: "Home")
-              DispatchQueue.main.async {
-                NotificationCenter.default.post(
-                  name: NSNotification.Name("ShowImportError"),
-                  object: nil,
-                  userInfo: ["errorMessage": errorText]
-                )
-              }
+            completeRecordWithSelectedDevice(
+              name: selectedWatch,
+              identifier: DeviceLibrary.getIdentifierForDeviceName(selectedWatch),
+              showDetail: false
+            ) { _ in
               selectedRecord = nil
-              pendingParseResult = nil
-              pendingSourcePhysicalDeviceID = nil
-              return
             }
-
-            let identifier = DeviceLibrary.getIdentifierForDeviceName(selectedWatch)
-            let record = createRecord(
-              from: result,
-              deviceName: selectedWatch,
-              deviceModelCodeOverride: identifier,
-              designCapacityOverride: DeviceLibrary.getCapacity(for: selectedWatch)
-            )
-            record.physicalDeviceID = pendingSourcePhysicalDeviceID
-            withAnimation(.snappy) {
-              dataStore.insert(record)
-            }
-            // 保存はアニメーション外で行う
-            Task { @MainActor in
-              self.dataStore.save()
-            }
-            selectedRecord = nil
-            pendingParseResult = nil
-            pendingSourcePhysicalDeviceID = nil
           }
         }
       }
@@ -1149,7 +1104,7 @@ struct HomeView: View {
           showingManualDevicePicker = true
         }
         Button(L10n.string("cancel", table: "Common"), role: .cancel) {
-          pendingParseResult = nil
+          clearPendingImportState()
         }
       } message: {
         Text(L10n.string("mismatch_warning_message", table: "Home"))
@@ -1165,44 +1120,37 @@ struct HomeView: View {
           completeRecordWithSelectedDevice(name: "iPhone Air MagSafeバッテリー", identifier: "A3385")
         }
         Button(L10n.string("cancel", table: "Common"), role: .cancel) {
-          pendingParseResult = nil
+          clearPendingImportState()
         }
       } message: {
         Text("このログはiPhone Airのものですか、それともiPhone Air MagSafeバッテリーのものですか？")
       }
-      .sheet(isPresented: $showingManualDevicePicker) {
+      .sheet(
+        isPresented: $showingManualDevicePicker,
+        onDismiss: {
+          if pendingParseResult != nil { clearPendingImportState() }
+        }
+      ) {
         HierarchicalDevicePickerView { name, identifier in
-          guard let result = pendingParseResult, canContinueBatchReview() else { return }
-          let record = createRecord(
-            from: result,
-            deviceName: name,
-            deviceModelCodeOverride: identifier,
-            designCapacityOverride: DeviceLibrary.getCapacity(for: name)
-          )
-          record.physicalDeviceID = pendingSourcePhysicalDeviceID
-          withAnimation(.snappy) {
-            dataStore.insert(record)
-          }
-          // 保存はアニメーション外で行う
-          Task.detached(priority: .userInitiated) {
-            await MainActor.run {
-              self.dataStore.save()
-            }
-          }
-          selectedRecord = nil
-          pendingParseResult = nil
-          pendingSourcePhysicalDeviceID = nil
-
-          if name.contains("Apple Watch") && registeredWatches.isEmpty {
-            watchNameToRegister = name
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-              showingRegisterWatchAlert = true
+          completeRecordWithSelectedDevice(name: name, identifier: identifier, showDetail: false) {
+            _ in
+            selectedRecord = nil
+            if name.contains("Apple Watch") && registeredWatches.isEmpty {
+              watchNameToRegister = name
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                showingRegisterWatchAlert = true
+              }
             }
           }
         }
       }
       // MARK: - デバイス手動選択モード用シート
-      .sheet(isPresented: $showingDeviceSelectionFromRegistered) {
+      .sheet(
+        isPresented: $showingDeviceSelectionFromRegistered,
+        onDismiss: {
+          if pendingParseResult != nil { clearPendingImportState() }
+        }
+      ) {
         // 登録済みデバイスから選択
         RegisteredDeviceSelectSheet { selectedDevice in
           completeRecordWithSelectedDevice(
@@ -1211,7 +1159,12 @@ struct HomeView: View {
           )
         }
       }
-      .sheet(isPresented: $showingDeviceSelectionFullList) {
+      .sheet(
+        isPresented: $showingDeviceSelectionFullList,
+        onDismiss: {
+          if pendingParseResult != nil { clearPendingImportState() }
+        }
+      ) {
         // 全端末リストから選択（iPhone/iPadのみ）
         HierarchicalDevicePickerView(allowedCategories: [.iphone, .ipad]) { name, identifier in
           completeRecordWithSelectedDevice(name: name, identifier: identifier)

@@ -546,13 +546,126 @@ struct SelectedRecordDeletionTests {
       parseResult: fixedDec08Parsed, transportRecordID: nil,
       deviceName: "Apple Watch SE (第2世代) (44mm)", physicalDeviceID: watchPID,
       in: watchRepairStore, calendar: utcCalendar)
-    if case .noMatch = repairBrokenOutcome {
+    if case .removedBrokenRecordForReimport(let deletedIDs) = repairBrokenOutcome {
       assert(
-        watchRepairStore.persisted.isEmpty,
+        deletedIDs == [brokenDec08.id] && watchRepairStore.persisted.isEmpty,
         "同日の破損無補助記録が除去され、呼び出し元で正常記録を保存できる状態になること")
     } else {
-      fatalError("破損無補助記録の差し替え時は .noMatch を返すべき")
+      fatalError("破損無補助記録の差し替え時は .removedBrokenRecordForReimport を返すべき")
     }
+
+    // C1回帰テスト: transportRecordID 一致の無補助破損レコード（サイクル差5未満含む）でも .removedBrokenRecordForReimport を返すこと
+    let sameTransportID = UUID()
+    let brokenSameTransport = BatteryRecord(
+      id: sameTransportID,
+      logDate: utcDate(2026, 12, 8),
+      deviceName: "Apple Watch SE (第2世代) (44mm)",
+      physicalDeviceID: watchPID,
+      cycleCount: 66,
+      designCapacity: 296,
+      nominalCapacity: 289,
+      rawCapacity: 287
+    )
+    let transportRepairStore = DataStore([brokenSameTransport])
+    let transportBrokenOutcome = try LogReimportRepair.attemptRepair(
+      parseResult: fixedDec08Parsed, transportRecordID: sameTransportID,
+      deviceName: nil, physicalDeviceID: watchPID,
+      in: transportRepairStore, calendar: utcCalendar)
+    if case .removedBrokenRecordForReimport(let deletedIDs) = transportBrokenOutcome {
+      assert(deletedIDs == [sameTransportID] && transportRepairStore.persisted.isEmpty)
+    } else {
+      fatalError("同一 transportRecordID の無補助破損レコードも差し替え削除されるべき")
+    }
+
+    // H6 + M4回帰テスト: 元記録がDOFUあり・後続持ち越しがDOFUなし（iOS 27過去キャッシュ）かつDay2に2件ある場合も両方検出されること
+    let dofuDate = utcDate(2026, 1, 29)
+    let originWithDOFU = BatteryRecord(
+      id: UUID(), logDate: utcDate(2026, 12, 3), deviceName: "iPhone 17",
+      physicalDeviceID: watchPID, firstUseDate: dofuDate, cycleCount: 250,
+      designCapacity: 3692, nominalCapacity: 3500, rawCapacity: 3490,
+      avgTemp: 25.0, maxVoltage: 4.3, minSoC: 20, maxSoC: 90)
+    let staleNoDOFU1 = BatteryRecord(
+      id: UUID(), logDate: utcDate(2026, 12, 4), deviceName: "iPhone 17",
+      physicalDeviceID: watchPID, firstUseDate: nil, cycleCount: 250,
+      designCapacity: 3692, nominalCapacity: 3500, rawCapacity: 3490,
+      avgTemp: 25.0, maxVoltage: 4.3, minSoC: 20, maxSoC: 90)
+    let staleNoDOFU2 = BatteryRecord(
+      id: UUID(), logDate: utcDate(2026, 12, 4).addingTimeInterval(3600), deviceName: "iPhone 17",
+      physicalDeviceID: watchPID, firstUseDate: nil, cycleCount: 250,
+      designCapacity: 3692, nominalCapacity: 3500, rawCapacity: 3490,
+      avgTemp: 25.0, maxVoltage: 4.3, minSoC: 20, maxSoC: 90)
+    let dofuStaleGroups = StaleCarryoverRecords.groups(
+      in: [originWithDOFU, staleNoDOFU1, staleNoDOFU2], calendar: utcCalendar)
+    assert(
+      dofuStaleGroups.count == 1 && dofuStaleGroups[0].carryoverRecords.count == 2,
+      "DOFU欠落の過去キャッシュ持ち越しとDay2同日2件目がいずれも検出されること")
+
+    // H8回帰テスト: 同名モデル2台（idA, idB）＋旧記録(nil)環境で、新品端末 idB の初回ログが誤拒否されないこと
+    let legacyHighCycle = watchRecord(
+      2026, 12, 1, pid: nil, cycles: 300, nominal: 280, raw: 275, hasAux: true)
+    let deviceAHighCycle = watchRecord(
+      2026, 12, 5, pid: watchPID, cycles: 305, nominal: 280, raw: 275, hasAux: true)
+    var newDeviceBProbe = LogParser.ParseResult()
+    newDeviceBProbe.logDate = utcDate(2026, 12, 8)
+    newDeviceBProbe.cycleCount = 1
+    newDeviceBProbe.nominalCapacity = 305
+    newDeviceBProbe.rawCapacity = 301
+    assert(
+      !StaleCarryoverRecords.isAnomalousRegressionImport(
+        parseResult: newDeviceBProbe,
+        deviceName: "Apple Watch SE (第2世代) (44mm)",
+        physicalDeviceID: watchSecondID,
+        existingRecords: [legacyHighCycle, deviceAHighCycle],
+        calendar: utcCalendar),
+      "同名モデル2台環境で別個体由来の旧記録が新品端末へ誤統合されないこと")
+
+    // M4回帰テスト: 実バッテリー交換初日（DOFUが過去正常記録より新しい無補助cyc=0）は条件Cで誤拒否しないこと
+    let oldBatNormal = BatteryRecord(
+      id: UUID(), logDate: utcDate(2026, 12, 1), deviceName: "iPhone 15",
+      physicalDeviceID: watchPID, firstUseDate: utcDate(2024, 1, 1), cycleCount: 400,
+      designCapacity: 3349, nominalCapacity: 2900, rawCapacity: 2880, avgTemp: 24.0)
+    var replacedBatFirstDay = LogParser.ParseResult()
+    replacedBatFirstDay.logDate = utcDate(2026, 12, 8)
+    replacedBatFirstDay.cycleCount = 0
+    replacedBatFirstDay.nominalCapacity = 3350
+    replacedBatFirstDay.rawCapacity = 3350
+    replacedBatFirstDay.firstUseDate = utcDate(2026, 12, 7)
+    assert(
+      !StaleCarryoverRecords.isAnomalousRegressionImport(
+        parseResult: replacedBatFirstDay, deviceName: "iPhone 15",
+        physicalDeviceID: watchPID, existingRecords: [oldBatNormal], calendar: utcCalendar),
+      "DOFUが新しい実バッテリー交換初日は異常巻き戻りとして拒否しないこと")
+
+    // M4回帰テスト: repairStaleLog で byID がすでに本来日付にあり別UUIDの誤日付コピーがある場合、誤日付コピーのみ削除すること
+    let byIDAlreadyOnDec03 = BatteryRecord(
+      id: sameTransportID, logDate: utcDate(2026, 12, 3), deviceName: "iPhone 17",
+      physicalDeviceID: watchPID, cycleCount: 250, designCapacity: 3692,
+      nominalCapacity: 3500, rawCapacity: 3490)
+    let misplacedDupDec04 = BatteryRecord(
+      id: UUID(), logDate: utcDate(2026, 12, 4), deviceName: "iPhone 17",
+      physicalDeviceID: watchPID, cycleCount: 250, designCapacity: 3692,
+      nominalCapacity: 3500, rawCapacity: 3490)
+    let staleDupStore = DataStore([byIDAlreadyOnDec03, misplacedDupDec04])
+    var staleParsed = LogParser.ParseResult()
+    staleParsed.logDate = utcDate(2026, 12, 3)
+    staleParsed.headerLogDate = utcDate(2026, 12, 4)
+    staleParsed.isStaleCachedMeasurement = true
+    staleParsed.cycleCount = 250
+    staleParsed.nominalCapacity = 3500
+    staleParsed.rawCapacity = 3490
+    let staleRepairOut = try LogReimportRepair.attemptRepair(
+      parseResult: staleParsed, transportRecordID: sameTransportID,
+      deviceName: "iPhone 17", physicalDeviceID: watchPID,
+      in: staleDupStore, calendar: utcCalendar)
+    if case .removedStaleDuplicate(let deletedID, let kept) = staleRepairOut {
+      assert(
+        deletedID == misplacedDupDec04.id && kept.id == sameTransportID
+          && staleDupStore.persisted.count == 1,
+        "byIDが既に本来日付にある場合は誤日付コピーのみ削除し重複移動しないこと")
+    } else {
+      fatalError("誤日付コピーの削除で .removedStaleDuplicate を返すべき")
+    }
+
     print("PASS: Watch anomalous cycle-regression detection, chart exclusion, import guard, battery-replacement safety, and reimport replacement")
   }
 }

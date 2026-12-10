@@ -60,8 +60,8 @@ struct Migration_v3_WatchSeries3Capacity {
         logCorrections(count, storage: "CoreData")
         return true
       } catch {
+        ICloudSyncManager.shared.handleSaveError(error)
         context.rollback()
-        Task { @MainActor in ICloudSyncManager.shared.handleSaveError(error) }
         print("[Migration \(version)] CoreData save failed; rolled back: \(error)")
         return false
       }
@@ -111,8 +111,8 @@ struct Migration_v3_WatchSeries3Capacity {
         logCorrections(count, storage: "SwiftData")
         return true
       } catch {
-        context.rollback()
         ICloudSyncManager.shared.handleSaveError(error)
+        context.rollback()
         print("[Migration \(version)] SwiftData save failed; rolled back: \(error)")
         return false
       }

@@ -223,6 +223,7 @@ final class MacTransferManager: ObservableObject {
   private var confirmedKey: String { scopedKey("MacTransferConfirmedFiles") }
   private var macDiagnosticsKey: String { scopedKey("MacTransferLastMacDiagnostics") }
   private var pendingAckKey: String { scopedKey("MacTransferPendingAck") }
+  private var pendingAutoRepairKey: String { scopedKey("MacTransferPendingAutoRepair") }
   private static let debugEventsKey = "MacTransferDebugEvents"
   private static let debugRetentionKey = "MacTransferDebugRetentionDays"
   private static let debugMigratedKey = "MacTransferDebugArchiveMigrated"
@@ -520,6 +521,7 @@ final class MacTransferManager: ObservableObject {
     }
     let wasSelected = pairing?.hostID == hostID
     if wasSelected { stop() }
+    UserDefaults.standard.removeObject(forKey: "MacTransferPendingAutoRepair.\(hostID.uuidString)")
     pairings = remaining
     pendingRevocations = pending
     if wasSelected {
@@ -633,6 +635,7 @@ final class MacTransferManager: ObservableObject {
     usingLegacyTransfer = false
     legacyTransferConfirmed = false
     activeFileOffer = nil
+    clearAutoRepairProgress()
     pendingAck = UserDefaults.standard.string(forKey: pendingAckKey)
     lastAuthenticatedContactAt = nil
     status = MacTransferStatus.text("mt_s_01")
@@ -1075,6 +1078,7 @@ final class MacTransferManager: ObservableObject {
         connection?.cancel()
         connection = nil
         isReceiving = false
+        clearAutoRepairProgress()
         scheduleReconnect(after: wait, interruptActive: true)
         return
       }
@@ -1114,6 +1118,7 @@ final class MacTransferManager: ObservableObject {
     directRoutes = []
     routeIndex = 0
     isReceiving = false
+    clearAutoRepairProgress()
     connectionPhase = .searching
     requeueConfirmedFiles(for: pairing)
     if let address = pairing.manualHostAddress,
@@ -1235,6 +1240,7 @@ final class MacTransferManager: ObservableObject {
             return
           }
           self.connectionPhase = .retrying
+          self.clearAutoRepairProgress()
           let failure = PCConnectionFailure.classify(error, phase: "discovery")
           Self.appendDebugEvent("Bonjour failure: " + failure.diagnosticDescription)
           self.status = L10n.text(failure.messageKey, table: "MacTransfer")
@@ -1254,6 +1260,7 @@ final class MacTransferManager: ObservableObject {
         "Discovery ended without a route; computer=\(pairing.hostID.uuidString), pairedComputers=\(self.pairings.count); "
           + failure.diagnosticDescription)
       self.connectionPhase = .retrying
+      self.clearAutoRepairProgress()
       self.status = L10n.text(failure.messageKey, table: "MacTransfer")
       self.scheduleRetry()
     }
@@ -2107,6 +2114,9 @@ final class MacTransferManager: ObservableObject {
             }
             let isAutomaticRepair =
               isRepairOffer || (autoRepairProgress?.isAutomaticRepair ?? false)
+            if isAutomaticRepair {
+              UserDefaults.standard.set(true, forKey: pendingAutoRepairKey)
+            }
             autoRepairProgress = AutoRepairTransferProgress(
               completed: activeRepairReceivedCount,
               total: activeRepairTotalCount,
@@ -2223,9 +2233,11 @@ final class MacTransferManager: ObservableObject {
         }
         recordConfirmedFiles(for: pairing)
         let wasAutomaticRepair =
-          activeRepairHostID == pairing.hostID && (autoRepairProgress?.isAutomaticRepair ?? false)
+          (activeRepairHostID == pairing.hostID && (autoRepairProgress?.isAutomaticRepair ?? false))
+          || UserDefaults.standard.bool(forKey: pendingAutoRepairKey)
         let confirmedCount = confirmReceivedFiles(
           for: pairing, isAutomaticRepair: wasAutomaticRepair)
+        UserDefaults.standard.removeObject(forKey: pendingAutoRepairKey)
         clearAutoRepairProgress()
         let archiveSyncPending = debugArchiveNeedsSync()
         if confirmedCount > 0 {

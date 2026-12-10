@@ -240,7 +240,7 @@ struct AnalyticsContentView: View {
     #endif
 
     let quickSignature = Self.quickSignature(records: records, selectedDevice: selectedDevice)
-    if quickSignature == lastQuickSignature, !cachedFilteredRecords.isEmpty {
+    if quickSignature == lastQuickSignature, lastParametersHash != nil {
       #if DEBUG
         print("[Performance] prepareFilteredRecordsIfNeededスキップ（キャッシュ有効）")
       #endif
@@ -250,7 +250,6 @@ struct AnalyticsContentView: View {
     #if DEBUG
       print("[Performance] prepareFilteredRecordsIfNeeded開始")
     #endif
-    isLoading = true
 
     let deviceFiltered: [BatteryRecord]
     if let device = selectedDevice {
@@ -287,11 +286,15 @@ struct AnalyticsContentView: View {
       records: cachedFilteredRecords,
       windowEnd: windowEnd,
       selectedRange: selectedRange,
-      selectedDevice: selectedDevice
+      selectedDevice: selectedDevice,
+      allDeviceNames: cachedDeviceNames
     )
 
-    // 変更がなければスキップ
+    // 変更がなければスキップ（先行ローディングが残らないよう確実に解除）
     if parametersHash == lastParametersHash {
+      if !isPreparingChartData {
+        isLoading = false
+      }
       #if DEBUG
         print("[Performance] prepareChartDataIfNeededスキップ（パラメータ未変更）")
       #endif
@@ -433,7 +436,8 @@ struct AnalyticsContentView: View {
           records: cachedFilteredRecords,
           windowEnd: windowEnd,
           selectedRange: selectedRange,
-          selectedDevice: selectedDevice
+          selectedDevice: selectedDevice,
+          allDeviceNames: cachedDeviceNames
         )
 
         if parametersHash != currentHash || pendingParametersHash != nil {
@@ -452,13 +456,15 @@ struct AnalyticsContentView: View {
     records: [BatteryRecord],
     windowEnd: Date,
     selectedRange: RangePreset,
-    selectedDevice: String?
+    selectedDevice: String?,
+    allDeviceNames: [String]
   ) -> Int {
     var hasher = Hasher()
     hasher.combine(quickSignature(records: records, selectedDevice: selectedDevice))
     hasher.combine(windowEnd)
     hasher.combine(selectedRange)
     hasher.combine(selectedDevice)
+    hasher.combine(allDeviceNames)
     return hasher.finalize()
   }
 

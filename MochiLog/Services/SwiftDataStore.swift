@@ -72,14 +72,10 @@ enum CurrentBatterySchema: VersionedSchema {
       self.createdAt = record.createdAt
     }
 
-    /// SwiftData モデル → プレーン BatteryRecord 変換
+    /// SwiftData モデル → プレーン BatteryRecord 変換（副作用なしの純粋な読み取り）
     func toBatteryRecord() -> MochiLog.BatteryRecord {
-      // recordID が nil (旧データ) の場合は UUID を生成して保持
-      if recordID == nil {
-        recordID = UUID()
-      }
-      return MochiLog.BatteryRecord(
-        id: recordID!,
+      MochiLog.BatteryRecord(
+        id: recordID ?? UUID(),
         logDate: logDate,
         deviceName: deviceName,
         deviceModelCode: deviceModelCode,
@@ -174,6 +170,7 @@ final class SwiftDataStore: DataStore {
       fatalError("SwiftData ModelContainer の作成に失敗: \(error)")
     }
     modelContext = modelContainer.mainContext
+    modelContext.autosaveEnabled = false
 
     super.init(isICloudEnabled: iCloudEnabled)
     refreshRecords()
@@ -193,6 +190,7 @@ final class SwiftDataStore: DataStore {
       fatalError("SwiftData ModelContainer (inMemory) の作成に失敗: \(error)")
     }
     modelContext = modelContainer.mainContext
+    modelContext.autosaveEnabled = false
     super.init(isICloudEnabled: false)
   }
 
@@ -306,9 +304,9 @@ final class SwiftDataStore: DataStore {
       try modelContext.save()
       refreshRecords()
     } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
       modelContext.rollback()
       refreshRecords()
-      ICloudSyncManager.shared.handleSaveError(error)
       throw error
     }
   }
@@ -328,6 +326,7 @@ final class SwiftDataStore: DataStore {
     guard !matches.isEmpty else { return 0 }
     for record in matches { record.physicalDeviceID = newID }
     do { try modelContext.save() } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
       modelContext.rollback()
       refreshRecords()
       throw error
@@ -361,6 +360,7 @@ final class SwiftDataStore: DataStore {
     do {
       try modelContext.save()
     } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
       modelContext.rollback()
       refreshRecords()
       throw error
@@ -397,13 +397,69 @@ final class SwiftDataStore: DataStore {
     do {
       try modelContext.save()
     } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
       modelContext.rollback()
       refreshRecords()
-      ICloudSyncManager.shared.handleSaveError(error)
       throw error
     }
     refreshRecords()
     return true
+  }
+
+  @discardableResult
+  override func reconcileUnknownDevicesAndCapacities() -> Int {
+    guard let sdRecords = try? modelContext.fetch(FetchDescriptor<SDBatteryRecord>()) else {
+      return 0
+    }
+    var updatedCount = 0
+    for record in sdRecords {
+      var changed = false
+      if record.deviceName == "Unknown",
+        let code = record.deviceModelCode,
+        let resolved = DeviceLibrary.getDeviceName(for: code)
+      {
+        record.deviceName = resolved
+        changed = true
+      }
+      if record.designCapacity == 0 {
+        var resolvedCapacity: Int?
+        if let code = record.deviceModelCode,
+          let resolvedName = DeviceLibrary.getDeviceName(for: code),
+          let cap = DeviceLibrary.getCapacity(for: resolvedName),
+          cap > 0
+        {
+          resolvedCapacity = cap
+        } else if let cap = DeviceLibrary.getCapacity(for: record.deviceName), cap > 0 {
+          resolvedCapacity = cap
+        }
+        if let cap = resolvedCapacity {
+          record.designCapacity = cap
+          if record.rawCapacity > 0 {
+            let rawRatio = (Double(record.rawCapacity) / Double(cap)) * 100.0
+            if rawRatio < 80.0 {
+              record.diagnosticResult = L10n.string("diag_replace_recommended", table: "Records")
+            } else if rawRatio < 90.0 {
+              record.diagnosticResult = L10n.string("diag_slightly_degraded", table: "Records")
+            } else {
+              record.diagnosticResult = L10n.string("diag_normal", table: "Records")
+            }
+          }
+          changed = true
+        }
+      }
+      if changed { updatedCount += 1 }
+    }
+    guard updatedCount > 0 else { return 0 }
+    do {
+      try modelContext.save()
+    } catch {
+      ICloudSyncManager.shared.handleSaveError(error)
+      modelContext.rollback()
+      refreshRecords()
+      return 0
+    }
+    refreshRecords()
+    return updatedCount
   }
 
   override func refreshRecords() {
@@ -412,10 +468,22 @@ final class SwiftDataStore: DataStore {
     )
     let sdRecords = (try? modelContext.fetch(descriptor)) ?? []
     DeviceLibraryMigrations.repairIfNeeded(sdRecords, in: modelContext)
+    // 呼び出し元の未保存変更がある場合は、自動リフレッシュによる横取り保存・ロールバックを避ける
+    let hadExternalUncommittedChanges = modelContext.hasChanges
+    var didMutateInRefresh = false
+
+    // 旧レコードで recordID が nil のものに明示的に UUID を補完する
+    if !hadExternalUncommittedChanges {
+      for record in sdRecords where record.recordID == nil {
+        record.recordID = UUID()
+        didMutateInRefresh = true
+      }
+    }
+
     // Repair only content-derived imported records with an authenticated origin.
     // Preserve IDs, dates, measurements and cloud objects across all replicas.
     var identityRepairEvents: [String] = []
-    if !ProcessInfo.processInfo.isiOSAppOnMac {
+    if !hadExternalUncommittedChanges, !ProcessInfo.processInfo.isiOSAppOnMac {
       let known = LogSourceIdentityStore.models()
       if !known.isEmpty {
         for record in sdRecords {
@@ -438,6 +506,7 @@ final class SwiftDataStore: DataStore {
             ratio < 80
               ? "diag_replace_recommended" : ratio < 90 ? "diag_slightly_degraded" : "diag_normal",
             table: "Records")
+          didMutateInRefresh = true
           identityRepairEvents.append(
             "Import identity repair: record=\(id.uuidString), source=\(record.physicalDeviceID!.uuidString), previousModel=\(previous), correctedModel=\(model); measured values and record ID unchanged"
           )
@@ -445,7 +514,7 @@ final class SwiftDataStore: DataStore {
       }
     }
     let redundant =
-      ProcessInfo.processInfo.isiOSAppOnMac
+      (hadExternalUncommittedChanges || ProcessInfo.processInfo.isiOSAppOnMac)
       ? []
       : CloudSharedLogToken.redundantCopies(
         sdRecords, optionalID: { $0.recordID },
@@ -456,14 +525,15 @@ final class SwiftDataStore: DataStore {
     } else {
       let redundantIDs = Set(redundant.map { ObjectIdentifier($0) })
       for copy in redundant { modelContext.delete(copy) }
+      didMutateInRefresh = true
       records = sdRecords.filter { !redundantIDs.contains(ObjectIdentifier($0)) }.map {
         $0.toBatteryRecord()
       }
     }
     // The canonical keeper uses persisted createdAt, not local object IDs.
     // Two devices seeing copies in opposite orders can never delete different keepers.
-    // toBatteryRecord() が旧レコードに recordID を付与した場合、変更を保存
-    if modelContext.hasChanges {
+    // refreshRecords() 自身が加えた変更がある場合のみ保存する
+    if didMutateInRefresh {
       do {
         try modelContext.save()
       } catch {

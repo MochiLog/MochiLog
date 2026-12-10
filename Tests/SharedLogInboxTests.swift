@@ -42,6 +42,12 @@ import Foundation
     assert(
       reviewed.count == 1,
       "Unsuccessful file remains available for review, without auto-retrying forever")
+    // L2回帰テスト: Review/ へ退避済みの原本に対して元パスで acknowledge(saved: true) を呼ぶと退避ファイルも削除されること
+    try SharedLogInbox.acknowledge(files[7], saved: true, at: inbox)
+    let remainingReviewed = fm.enumerator(
+      at: inbox.appendingPathComponent("Review"), includingPropertiesForKeys: nil)?
+      .allObjects.compactMap { $0 as? URL }.filter { $0.pathExtension == "ips" } ?? []
+    assert(remainingReviewed.isEmpty, "手動保存後は Review 内の退避原本もクリーンアップされること")
     for index in 0..<8 {
       assert(
         fm.fileExists(

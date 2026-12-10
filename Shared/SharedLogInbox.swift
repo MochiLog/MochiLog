@@ -77,21 +77,48 @@ enum SharedLogInbox {
       batch.pathExtension == "ready"
     else { return }
     if saved {
-      try FileManager.default.removeItem(at: file)
+      if FileManager.default.fileExists(atPath: file.path) {
+        try FileManager.default.removeItem(at: file)
+      }
+      // .needsReview 時に Review/<batch>/<itemFolder>/<file> へ退避された原本も手動保存後に削除する
+      let reviewBatch = root.appendingPathComponent("Review").appendingPathComponent(
+        batch.lastPathComponent)
+      let reviewItemFolder = reviewBatch.appendingPathComponent(itemFolder.lastPathComponent)
+      let reviewFile = reviewItemFolder.appendingPathComponent(file.lastPathComponent)
+      if FileManager.default.fileExists(atPath: reviewFile.path) {
+        try FileManager.default.removeItem(at: reviewFile)
+      }
+      if FileManager.default.fileExists(atPath: reviewItemFolder.path),
+        (try? FileManager.default.contentsOfDirectory(atPath: reviewItemFolder.path))?.isEmpty
+          == true
+      {
+        try? FileManager.default.removeItem(at: reviewItemFolder)
+      }
+      if FileManager.default.fileExists(atPath: reviewBatch.path),
+        (try? FileManager.default.contentsOfDirectory(atPath: reviewBatch.path))?.isEmpty == true
+      {
+        try? FileManager.default.removeItem(at: reviewBatch)
+      }
     } else {
       let review = root.appendingPathComponent("Review").appendingPathComponent(
         batch.lastPathComponent
       )
       .appendingPathComponent(itemFolder.lastPathComponent)
       try FileManager.default.createDirectory(at: review, withIntermediateDirectories: true)
-      try FileManager.default.moveItem(
-        at: file, to: review.appendingPathComponent(file.lastPathComponent))
+      if FileManager.default.fileExists(atPath: file.path) {
+        try FileManager.default.moveItem(
+          at: file, to: review.appendingPathComponent(file.lastPathComponent))
+      }
     }
-    if (try FileManager.default.contentsOfDirectory(atPath: itemFolder.path)).isEmpty {
-      try FileManager.default.removeItem(at: itemFolder)
+    if FileManager.default.fileExists(atPath: itemFolder.path),
+      (try? FileManager.default.contentsOfDirectory(atPath: itemFolder.path))?.isEmpty == true
+    {
+      try? FileManager.default.removeItem(at: itemFolder)
     }
-    if (try FileManager.default.contentsOfDirectory(atPath: batch.path)).isEmpty {
-      try FileManager.default.removeItem(at: batch)
+    if FileManager.default.fileExists(atPath: batch.path),
+      (try? FileManager.default.contentsOfDirectory(atPath: batch.path))?.isEmpty == true
+    {
+      try? FileManager.default.removeItem(at: batch)
     }
   }
 }

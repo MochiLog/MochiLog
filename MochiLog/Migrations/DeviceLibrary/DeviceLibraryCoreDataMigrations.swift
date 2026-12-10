@@ -54,8 +54,8 @@
         DeviceLibraryMigrations.logCorrections(count, version: version, storage: "CoreData")
         return true
       } catch {
+        ICloudSyncManager.shared.handleSaveError(error)
         context.rollback()
-        Task { @MainActor in ICloudSyncManager.shared.handleSaveError(error) }
         print("[Migration \(version)] CoreData save failed; rolled back: \(error)")
         return false
       }
@@ -95,8 +95,8 @@
         DeviceLibraryMigrations.logCapacityCorrections(count, version: version, storage: "CoreData")
         return true
       } catch {
+        ICloudSyncManager.shared.handleSaveError(error)
         context.rollback()
-        Task { @MainActor in ICloudSyncManager.shared.handleSaveError(error) }
         print("[Migration \(version)] CoreData save failed; rolled back: \(error)")
         return false
       }

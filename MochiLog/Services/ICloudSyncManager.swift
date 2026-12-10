@@ -69,6 +69,9 @@ final class ICloudSyncManager: ObservableObject {
 
   /// 連続する CloudKit リモート変更通知をまとめて反映するためのデバウンス作業
   private var pendingRemoteRefreshWorkItem: DispatchWorkItem?
+  /// 直前に処理した永続履歴トークン（同一トークンの重複通知を抑制）
+  nonisolated private let remoteTokenLock = NSLock()
+  nonisolated(unsafe) private var lastRemoteHistoryToken: NSObject?
 
   /// DataStoreを登録する（AppDelegate/初期化時に呼ぶ）
   func register(dataStore: DataStore) {
@@ -78,7 +81,9 @@ final class ICloudSyncManager: ObservableObject {
   /// フォアグラウンド復帰時などにローカルストアの最新内容（バックグラウンド受信分を含む）を再読込する
   func refreshDataStoreIfNeeded() {
     DispatchQueue.main.async { [weak self] in
-      guard let self, let store = self.dataStore, store.isICloudEnabled else { return }
+      guard let self, let store = self.dataStore,
+        store.isICloudEnabled, AppSettings.shared.iCloudSyncEnabled
+      else { return }
       store.refreshRecords()
     }
   }
@@ -101,18 +106,31 @@ final class ICloudSyncManager: ObservableObject {
   }
 
   @objc
-  private func handlePersistentStoreRemoteChange(_ notification: Notification) {
+  nonisolated private func handlePersistentStoreRemoteChange(_ notification: Notification) {
+    if let token = notification.userInfo?[NSPersistentHistoryTokenKey] as? NSObject {
+      remoteTokenLock.lock()
+      let isSameToken = lastRemoteHistoryToken?.isEqual(token) == true
+      if !isSameToken {
+        lastRemoteHistoryToken = token
+      }
+      remoteTokenLock.unlock()
+      if isSameToken { return }
+    }
     scheduleRemoteRefresh()
   }
 
   /// Core Data / SwiftData のリモート変更マージ完了を待ってから1回にまとめてリフレッシュする
-  private func scheduleRemoteRefresh(delay: TimeInterval = 0.3) {
-    DispatchQueue.main.async { [weak self] in
+  nonisolated private func scheduleRemoteRefresh(delay: TimeInterval = 0.3) {
+    Task { @MainActor [weak self] in
       guard let self else { return }
       self.pendingRemoteRefreshWorkItem?.cancel()
       let workItem = DispatchWorkItem { [weak self] in
-        guard let self, let store = self.dataStore, store.isICloudEnabled else { return }
-        store.refreshRecords()
+        Task { @MainActor [weak self] in
+          guard let self, let store = self.dataStore,
+            store.isICloudEnabled, AppSettings.shared.iCloudSyncEnabled
+          else { return }
+          store.refreshRecords()
+        }
       }
       self.pendingRemoteRefreshWorkItem = workItem
       DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
@@ -120,7 +138,7 @@ final class ICloudSyncManager: ObservableObject {
   }
 
   @objc
-  private func handleCloudKitEventChanged(_ notification: Notification) {
+  nonisolated private func handleCloudKitEventChanged(_ notification: Notification) {
     guard
       let event = notification.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
         as? NSPersistentCloudKitContainer.Event
@@ -149,8 +167,11 @@ final class ICloudSyncManager: ObservableObject {
       return
     }
 
-    DispatchQueue.main.async {
-      if event.endDate == nil {
+    let isEnded = event.endDate != nil
+    let eventType = event.type
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+      if !isEnded {
         if self.lastSyncStatus != .syncing {
           self.lastSyncStatus = .syncing
         }
@@ -159,14 +180,14 @@ final class ICloudSyncManager: ObservableObject {
           self.lastSyncStatus = .success
         }
         // インポート・エクスポートが正常完了したら過去のエラー表示をクリアする
-        if event.type == .import || event.type == .export {
+        if eventType == .import || eventType == .export {
           self.lastErrorLog = nil
         }
         AppSettings.shared.lastICloudSyncDate = Date().timeIntervalSince1970
 
         // インポートイベント完了時（他デバイスからデータを受信した場合）は
         // マージ完了を待ってデバウンス付きでローカルコンテキストを最新状態に更新する
-        if event.type == .import {
+        if eventType == .import {
           self.scheduleRemoteRefresh(delay: 0.25)
         }
       }
@@ -205,7 +226,9 @@ final class ICloudSyncManager: ObservableObject {
 
   /// CloudKit/CoreDataエラーの全情報をログ出力し、UI表示用の文字列として返す
   @discardableResult
-  private func logCloudKitError(_ error: Error, eventType: NSPersistentCloudKitContainer.EventType)
+  nonisolated private func logCloudKitError(
+    _ error: Error, eventType: NSPersistentCloudKitContainer.EventType
+  )
     -> String
   {
     let typeLabel: String
@@ -231,7 +254,7 @@ final class ICloudSyncManager: ObservableObject {
   }
 
   /// NSErrorを再帰的にダンプする（partialFailureのサブエラーも完全展開）
-  private func dumpError(_ error: Error, into lines: inout [String], indent: String) {
+  nonisolated private func dumpError(_ error: Error, into lines: inout [String], indent: String) {
     guard indent.count < 40, lines.count < 1000 else { return }
     let ns = error as NSError
     lines.append("\(indent)domain=\(ns.domain), code=\(ns.code)")
@@ -276,7 +299,7 @@ final class ICloudSyncManager: ObservableObject {
   }
 
   /// CKErrorコード番号から名前文字列を返す
-  private func ckErrorCodeName(_ code: Int) -> String {
+  nonisolated private func ckErrorCodeName(_ code: Int) -> String {
     switch code {
     case 1: return "internalError"
     case 2: return "partialFailure"
@@ -587,6 +610,7 @@ final class ICloudSyncManager: ObservableObject {
       deviceModelCode: dict["deviceModelCode"] as? String,
       osVersion: dict["osVersion"] as? String,
       productSku: dict["productSku"] as? String,
+      physicalDeviceID: dict["physicalDeviceID"] as? UUID,
       storage: dict["storage"] as? String,
       ram: dict["ram"] as? String,
       manufactureDate: dict["manufactureDate"] as? String,
@@ -605,7 +629,8 @@ final class ICloudSyncManager: ObservableObject {
       maxVoltage: dict["maxVoltage"] as? Double,
       minVoltage: dict["minVoltage"] as? Double,
       minSoC: dict["minSoC"] as? Int,
-      maxSoC: dict["maxSoC"] as? Int
+      maxSoC: dict["maxSoC"] as? Int,
+      createdAt: (dict["createdAt"] as? Date) ?? Date()
     )
   }
 

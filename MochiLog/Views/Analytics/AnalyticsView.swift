@@ -30,6 +30,14 @@ struct AnalyticsView: View {
     dataStore.deviceNames
   }
 
+  /// 異常なサイクル巻き戻り記録を除外した分析対象レコードを返す（ウィンドウ計算・グラフ表示で統一）
+  private func chartEligibleRecords(for device: String? = nil) -> [BatteryRecord] {
+    let scoped = device.map { target in records.filter { $0.deviceName == target } } ?? records
+    let anomalousIDs = StaleCarryoverRecords.anomalousRegressionRecordIDs(in: scoped)
+    guard !anomalousIDs.isEmpty else { return scoped }
+    return scoped.filter { !anomalousIDs.contains($0.id) }
+  }
+
   /// データの分布に基づいて初期レンジを決定する（短い期間しかなければ小さいレンジを選ぶ）
   private func autoRange(for records: [BatteryRecord]) -> RangePreset {
     ChartWindowNavigator.autoRange(for: records)
@@ -88,6 +96,11 @@ struct AnalyticsView: View {
         .onChange(of: selectedDevice) { _ in
           handleDeviceChange()
         }
+        .onChange(of: cachedDeviceNames) { names in
+          if let selected = selectedDevice, !names.contains(selected) {
+            selectedDevice = nil
+          }
+        }
         .onChange(of: selectedRange) { newValue in
           #if DEBUG
             print("[Redraw] selectedRange onChange: \(newValue.rawValue)")
@@ -99,9 +112,8 @@ struct AnalyticsView: View {
           // レンジ変更時にAppSettingsに保存（再起動後も保持）
           appSettings.selectedChartRange = newValue.rawValue
 
-          // レンジ変更時に終了日を適切に更新
-          let filteredRecords =
-            selectedDevice.map { device in records.filter { $0.deviceName == device } } ?? records
+          // レンジ変更時に終了日を適切に更新（異常巻き戻り記録を除外した対象で計算）
+          let filteredRecords = chartEligibleRecords(for: selectedDevice)
 
           windowEnd = ChartWindowNavigator.adjustedWindowEndForRangeChange(
             range: newValue,
@@ -223,6 +235,10 @@ struct AnalyticsView: View {
 
   // MARK: - 初期化処理
   private func initializeViewIfNeeded() {
+    // 削除済みデバイスが選択されたままになっていれば解除する
+    if let selected = selectedDevice, !cachedDeviceNames.contains(selected) {
+      selectedDevice = nil
+    }
     // サンプルモードまたはデータがない場合は何もしない
     guard !showingSampleData && !records.isEmpty else { return }
 
@@ -236,8 +252,10 @@ struct AnalyticsView: View {
       appSettings.hasAutoInitializedChartRange = true
     }
 
-    // ウィンドウ終了日を設定
-    windowEnd = ChartWindowNavigator.initializeWindowEnd(for: records, range: selectedRange)
+    // ウィンドウ終了日を設定（異常巻き戻り記録を除外した対象で計算）
+    let eligibleRecords = chartEligibleRecords(for: selectedDevice)
+    windowEnd = ChartWindowNavigator.initializeWindowEnd(
+      for: eligibleRecords, range: selectedRange)
   }
 
   // MARK: - records変更時の処理（キャッシュから取得するため不要）
@@ -246,8 +264,7 @@ struct AnalyticsView: View {
   // MARK: - デバイス変更時の処理
   private func handleDeviceChange() {
     Task { @MainActor in
-      let filteredRecords =
-        selectedDevice.map { device in records.filter { $0.deviceName == device } } ?? records
+      let filteredRecords = chartEligibleRecords(for: selectedDevice)
 
       if !appSettings.hasAutoInitializedChartRange {
         selectedRange = .auto
@@ -287,8 +304,7 @@ struct AnalyticsView: View {
     if let savedEnd = savedWindowEndBeforeSample {
       windowEnd = savedEnd
     } else {
-      let filteredRecords =
-        selectedDevice.map { device in records.filter { $0.deviceName == device } } ?? records
+      let filteredRecords = chartEligibleRecords(for: selectedDevice)
       windowEnd = ChartWindowNavigator.initializeWindowEnd(
         for: filteredRecords, range: selectedRange)
     }

@@ -219,6 +219,34 @@ struct BatchLogParserTests {
       "Final_V2 が後続の Final_V1 より優先され DOFU を保持すること")
     print("PASS: battery candidate ranking prefers fresh/complete BatteryConfigValueHistogramFinal_V2 over incomplete/other events")
 
+    // M2回帰テスト: `}` が `{` より先に出現する不正行でもクラッシュせず安全に処理すること
+    let reversedBracesLog = """
+      } timestamp { malformed
+      {"timestamp":"2025-12-18 09:00:00.00 +0900","os_version":"iPhone OS 26.1 (23B85)","bug_type":"211"}
+      } NominalChargeCapacity { broken line
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"last_value_CycleCount":10,"last_value_NominalChargeCapacity":3703,"last_value_AppleRawMaxCapacity":3700,"last_value_AverageTemperature":23}}
+      """
+    let reversedBracesParsed = LogParser.parse(text: reversedBracesLog, enableValidation: false)
+    assert(
+      reversedBracesParsed.failureDescription == nil && reversedBracesParsed.cycleCount == 10,
+      "括弧順序が逆転した行があってもクラッシュせず正常行を解析できること")
+
+    // M3回帰テスト: 古い Final_V2 より新鮮・完全な Final_V1 を優先し、同ログの他構成イベントからDOFUを補完すること
+    let freshV1OverStaleV2Log = """
+      {"timestamp":"2025-12-18 09:00:00.00 +0900","os_version":"iPhone OS 26.1 (23B85)","bug_type":"211"}
+      {"startTimestamp":"2025-12-17 09:00:00.00 +0900"}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"BatteryPackID":255,"last_value_CycleCount":9,"last_value_NominalChargeCapacity":3700,"last_value_AppleRawMaxCapacity":3695,"last_value_UpdateTime":1765800000.0}}
+      {"name":"BatteryConfigValueHistogramFinal_V1","message":{"BatteryPackID":0,"last_value_CycleCount":10,"last_value_NominalChargeCapacity":3703,"last_value_AppleRawMaxCapacity":3700,"last_value_AverageTemperature":23,"last_value_UpdateTime":1766000000.0}}
+      {"name":"BatteryConfigValueHistogram_DOFU","message":{"BatteryPackID":0,"last_value_CycleCount":10,"last_value_NominalChargeCapacity":3703,"last_value_AppleRawMaxCapacity":3700,"last_value_DOFU":1764201600.0,"last_value_UpdateTime":1766000000.0}}
+      """
+    let freshV1Parsed = LogParser.parse(text: freshV1OverStaleV2Log, enableValidation: false)
+    assert(
+      freshV1Parsed.failureDescription == nil
+        && freshV1Parsed.cycleCount == 10
+        && !freshV1Parsed.isStaleCachedMeasurement
+        && freshV1Parsed.firstUseDate == Date(timeIntervalSince1970: 1_764_201_600),
+      "鮮度・補助測定値で新鮮な Final_V1 が古い Final_V2 に勝ち、DOFUも同ログから補完されること")
+
     print("PASS: generation matrix: model present/absent, LF/CRLF, zero cycles, missing/invalid measurements")
     if let path = CommandLine.arguments.dropFirst().first {
       let result = LogParser.parse(text: try LogTextReader.read(URL(fileURLWithPath: path)))
