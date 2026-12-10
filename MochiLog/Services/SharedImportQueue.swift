@@ -1,17 +1,54 @@
 import Combine
 import Foundation
+#if canImport(UIKit)
+  import UIKit
+#endif
+
+/// 自動修復の受信中・取り込み中のスリープ防止（画面自動ロック抑止）を一元管理する
+@MainActor
+enum AutoRepairIdleTimerGuard {
+  private static var transferActive = false
+  private static var importActive = false
+
+  static func setTransferActive(_ active: Bool) {
+    guard transferActive != active else { return }
+    transferActive = active
+    apply()
+  }
+
+  static func setImportActive(_ active: Bool) {
+    guard importActive != active else { return }
+    importActive = active
+    apply()
+  }
+
+  private static func apply() {
+    #if canImport(UIKit)
+      UIApplication.shared.isIdleTimerDisabled = transferActive || importActive
+    #endif
+  }
+}
 
 /// Owns incoming URLs until a visible HomeView can consume them. No transient notifications.
 @MainActor
 final class SharedImportQueue: ObservableObject {
+  /// バッチ取り込み・自動修復のリアルタイム進捗
+  struct ImportProgress: Equatable {
+    var completed: Int
+    var total: Int
+    var isAutomaticRepair: Bool
+  }
+
   static let shared = SharedImportQueue()
   @Published private(set) var revision = 0
   @Published var results: [FileImportResult] = []
+  @Published private(set) var activeImportProgress: ImportProgress?
   private var pending: [URL] = []
   private var known: Set<URL> = []
   private var scopes: [URL: [URL]] = [:]
   private var sourceDeviceIDs: [URL: UUID] = [:]
   private var recentlyCompleted: [URL: Date] = [:]
+  private var pendingAutomaticRepair = false
   private(set) var isConsuming = false
   private(set) var shouldPresentResults = false
   private(set) var shouldOpenDetail = false
@@ -55,7 +92,10 @@ final class SharedImportQueue: ObservableObject {
   }
 
   /// Publish a completed Mac transfer as one import batch and one result sheet.
-  func enqueueBatch(_ items: [(url: URL, physicalDeviceID: UUID?)]) {
+  func enqueueBatch(
+    _ items: [(url: URL, physicalDeviceID: UUID?)],
+    isAutomaticRepair: Bool = false
+  ) {
     guard !items.isEmpty else { return }
     pruneRecentlyCompleted()
     var added = false
@@ -69,11 +109,38 @@ final class SharedImportQueue: ObservableObject {
       added = true
     }
     guard added else { return }
+    if isAutomaticRepair {
+      pendingAutomaticRepair = true
+      let completed = activeImportProgress?.completed ?? 0
+      let total = max(activeImportProgress?.total ?? 0, completed + pending.count)
+      activeImportProgress = ImportProgress(
+        completed: completed, total: total, isAutomaticRepair: true)
+      AutoRepairIdleTimerGuard.setImportActive(true)
+    }
     shouldPresentResults = true
     if AppSettings.shared.selectedTabIndex != 0 {
       AppSettings.shared.selectedTabIndex = 0
     }
     revision += 1
+  }
+
+  /// 取り込み・自動修復バッチの進捗を更新する
+  func updateProgress(completed: Int, total: Int) {
+    guard total > 0 else { return }
+    let repair = pendingAutomaticRepair || (activeImportProgress?.isAutomaticRepair ?? false)
+    guard repair || total >= 2 else { return }
+    activeImportProgress = ImportProgress(
+      completed: min(completed, total),
+      total: total,
+      isAutomaticRepair: repair
+    )
+    if repair {
+      AutoRepairIdleTimerGuard.setImportActive(true)
+    }
+  }
+
+  var isAutomaticRepairActive: Bool {
+    pendingAutomaticRepair || (activeImportProgress?.isAutomaticRepair ?? false)
   }
 
   func begin() -> Bool {
@@ -94,6 +161,9 @@ final class SharedImportQueue: ObservableObject {
     isConsuming = false
     shouldPresentResults = false
     shouldOpenDetail = false
+    pendingAutomaticRepair = false
+    activeImportProgress = nil
+    AutoRepairIdleTimerGuard.setImportActive(false)
   }
 
   func acknowledge(_ url: URL, saved: Bool = false) {

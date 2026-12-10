@@ -80,9 +80,14 @@ struct MainTabView: View {
       if #available(iOS 17, *), !ProcessInfo.processInfo.isiOSAppOnMac {
         LocalCollectionStatusView(compact: true)
       }
+      if !ProcessInfo.processInfo.isiOSAppOnMac {
+        AutoRepairAndStaleBannerHost(
+          staleCarryoverExtraCount: staleCarryoverExtraCount,
+          onTapStaleCarryover: { showingStaleCarryover = true }
+        )
+      }
       if !deviceProfiles.conflicts.isEmpty
         || (!allowDuplicateRecords && exactDuplicateExtraCount > 0)
-        || (!ProcessInfo.processInfo.isiOSAppOnMac && staleCarryoverExtraCount > 0)
       {
         VStack(spacing: 6) {
           if !deviceProfiles.conflicts.isEmpty {
@@ -151,42 +156,6 @@ struct MainTabView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("home.exactDuplicatesBanner")
-          }
-          if !ProcessInfo.processInfo.isiOSAppOnMac && staleCarryoverExtraCount > 0 {
-            Button {
-              showingStaleCarryover = true
-            } label: {
-              HStack(spacing: 10) {
-                MochiIconBadge(
-                  systemName: "clock.arrow.circlepath",
-                  tint: .orange,
-                  size: 26,
-                  iconFont: .caption.weight(.semibold)
-                )
-                Text(
-                  String(
-                    format: L10n.string("stale_carryover_banner", table: "ExactDuplicates"),
-                    staleCarryoverExtraCount)
-                )
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                  .font(.caption.weight(.semibold))
-                  .foregroundStyle(.tertiary)
-                  .accessibilityHidden(true)
-              }
-              .padding(.horizontal, 12)
-              .padding(.vertical, 10)
-              .mochiLoadingSurface(cornerRadius: 14)
-              .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                  .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
-              }
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("home.staleCarryoverBanner")
           }
         }
         .padding(.horizontal, 12)
@@ -462,6 +431,204 @@ private struct RecordsObserverView: View {
     Color.clear
       .frame(width: 0, height: 0)
       .allowsHitTesting(false)
+  }
+}
+
+// MARK: - 自動修復進捗・持ち越し候補バナーホスト
+/// 自動修復（PCからの再受信・データ修復）の進捗バナーと、修復完了後の持ち越し候補バナーを管理する
+/// MainTabView 本体の再描画負荷を避けるため、進捗の @ObservedObject 購読をこのビューに局所化している
+private struct AutoRepairAndStaleBannerHost: View {
+  let staleCarryoverExtraCount: Int
+  let onTapStaleCarryover: () -> Void
+
+  var body: some View {
+    if #available(iOS 17, *) {
+      AutoRepairBannerIOS17(
+        staleCarryoverExtraCount: staleCarryoverExtraCount,
+        onTapStaleCarryover: onTapStaleCarryover
+      )
+    } else {
+      AutoRepairBannerLegacy(
+        staleCarryoverExtraCount: staleCarryoverExtraCount,
+        onTapStaleCarryover: onTapStaleCarryover
+      )
+    }
+  }
+}
+
+@available(iOS 17, *)
+private struct AutoRepairBannerIOS17: View {
+  @ObservedObject private var macTransfer = MacTransferManager.shared
+  @ObservedObject private var sharedImports = SharedImportQueue.shared
+  let staleCarryoverExtraCount: Int
+  let onTapStaleCarryover: () -> Void
+
+  var body: some View {
+    if let transfer = macTransfer.autoRepairProgress {
+      AutoRepairProgressCard(
+        title: transfer.isAutomaticRepair
+          ? L10n.string("auto_repair_title", table: "BatchImport")
+          : L10n.string("batch_receive_title", table: "BatchImport"),
+        detail: transfer.total.map {
+          String(
+            format: L10n.string("auto_repair_receiving_progress", table: "BatchImport"),
+            transfer.completed, $0)
+        }
+          ?? String(
+            format: L10n.string("auto_repair_receiving_count", table: "BatchImport"),
+            transfer.completed),
+        completed: transfer.completed,
+        total: transfer.total
+      )
+    } else if let importing = sharedImports.activeImportProgress {
+      AutoRepairProgressCard(
+        title: importing.isAutomaticRepair
+          ? L10n.string("auto_repair_title", table: "BatchImport")
+          : L10n.string("batch_importing_title", table: "BatchImport"),
+        detail: importing.isAutomaticRepair
+          ? String(
+            format: L10n.string("auto_repair_applying_progress", table: "BatchImport"),
+            importing.completed, importing.total)
+          : String(
+            format: L10n.string("progress_count", table: "BatchImport"),
+            importing.completed, importing.total),
+        completed: importing.completed,
+        total: importing.total
+      )
+    } else if staleCarryoverExtraCount > 0 {
+      StaleCarryoverBannerRow(count: staleCarryoverExtraCount, action: onTapStaleCarryover)
+    }
+  }
+}
+
+private struct AutoRepairBannerLegacy: View {
+  @ObservedObject private var sharedImports = SharedImportQueue.shared
+  let staleCarryoverExtraCount: Int
+  let onTapStaleCarryover: () -> Void
+
+  var body: some View {
+    if let importing = sharedImports.activeImportProgress {
+      AutoRepairProgressCard(
+        title: importing.isAutomaticRepair
+          ? L10n.string("auto_repair_title", table: "BatchImport")
+          : L10n.string("batch_importing_title", table: "BatchImport"),
+        detail: importing.isAutomaticRepair
+          ? String(
+            format: L10n.string("auto_repair_applying_progress", table: "BatchImport"),
+            importing.completed, importing.total)
+          : String(
+            format: L10n.string("progress_count", table: "BatchImport"),
+            importing.completed, importing.total),
+        completed: importing.completed,
+        total: importing.total
+      )
+    } else if staleCarryoverExtraCount > 0 {
+      StaleCarryoverBannerRow(count: staleCarryoverExtraCount, action: onTapStaleCarryover)
+    }
+  }
+}
+
+/// 画面上部に表示する自動修復の進捗＆アプリを閉じないでくださいバナー
+private struct AutoRepairProgressCard: View {
+  let title: String
+  let detail: String
+  let completed: Int
+  let total: Int?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 10) {
+        ProgressView()
+          .controlSize(.small)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+          Text(detail)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .contentTransition(.numericText())
+        }
+        Spacer(minLength: 4)
+        if let total, total > 0 {
+          Text("\(min(completed, total))/\(total)")
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .foregroundStyle(.orange)
+            .contentTransition(.numericText())
+        }
+      }
+
+      if let total, total > 0 {
+        ProgressView(value: Double(min(completed, total)), total: Double(total))
+          .tint(.orange)
+      }
+
+      HStack(spacing: 6) {
+        Image(systemName: "exclamationmark.triangle.fill")
+          .font(.caption)
+          .foregroundStyle(.orange)
+        Text(L10n.string("auto_repair_do_not_close", table: "BatchImport"))
+          .font(.caption.weight(.medium))
+          .foregroundStyle(.orange)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 10)
+    .mochiLoadingSurface(cornerRadius: 14)
+    .overlay {
+      RoundedRectangle(cornerRadius: 14, style: .continuous)
+        .strokeBorder(Color.orange.opacity(0.38), lineWidth: 1)
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 6)
+    .background(Color(uiColor: .systemGroupedBackground))
+    .accessibilityIdentifier("home.autoRepairProgressBanner")
+  }
+}
+
+/// 過去分キャッシュ持ち越し候補の確認画面を開くバナー
+private struct StaleCarryoverBannerRow: View {
+  let count: Int
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 10) {
+        MochiIconBadge(
+          systemName: "clock.arrow.circlepath",
+          tint: .orange,
+          size: 26,
+          iconFont: .caption.weight(.semibold)
+        )
+        Text(
+          String(
+            format: L10n.string("stale_carryover_banner", table: "ExactDuplicates"),
+            count)
+        )
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.primary)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: "chevron.right")
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(.tertiary)
+          .accessibilityHidden(true)
+      }
+      .padding(.horizontal, 12)
+      .padding(.vertical, 10)
+      .mochiLoadingSurface(cornerRadius: 14)
+      .overlay {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+          .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
+      }
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal, 12)
+    .padding(.vertical, 6)
+    .background(Color(uiColor: .systemGroupedBackground))
+    .accessibilityIdentifier("home.staleCarryoverBanner")
   }
 }
 
@@ -1037,7 +1204,10 @@ struct HomeView: View {
       }
       // MARK: - バッチインポート結果シート
       .sheet(isPresented: $showingBatchResults) {
-        BatchImportResultView(results: $sharedImports.results) { result in
+        BatchImportResultView(
+          results: $sharedImports.results,
+          isAutomaticRepair: sharedImports.isAutomaticRepairActive
+        ) { result in
           if let sourceURL = result.sourceURL, !CloudLogSharingState.allowsImport(sourceURL) {
             NotificationCenter.default.post(
               name: NSNotification.Name("ShowImportError"), object: nil,

@@ -72,6 +72,28 @@ struct SharedImportQueueTests {
       !queue.shouldOpenDetail && !queue.shouldPresentResults,
       "Presentation preferences must not leak into the next import")
 
+    // 自動修復バッチの進捗トラッキングと完了時のリセットを検証する
+    now = now.addingTimeInterval(3)
+    queue.enqueueBatch(
+      [(url: first, physicalDeviceID: nil), (url: second, physicalDeviceID: nil)],
+      isAutomaticRepair: true
+    )
+    assert(queue.isAutomaticRepairActive, "自動修復バッチ登録直後から修復中フラグが有効であること")
+    assert(
+      queue.activeImportProgress == SharedImportQueue.ImportProgress(
+        completed: 0, total: 2, isAutomaticRepair: true),
+      "受信から取り込みへの切替時に 0/N 進捗が即時公開されること")
+    assert(queue.begin())
+    assert(queue.takeNext() == [first, second])
+    queue.updateProgress(completed: 1, total: 2)
+    assert(
+      queue.activeImportProgress == SharedImportQueue.ImportProgress(
+        completed: 1, total: 2, isAutomaticRepair: true))
+    queue.acknowledge(first)
+    queue.acknowledge(second)
+    queue.finish()
+    assert(!queue.isAutomaticRepairActive && queue.activeImportProgress == nil, "完了時に進捗状態がクリアされること")
+
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }

@@ -568,6 +568,7 @@ extension HomeView {
     showingBatchResults = queue.shouldPresentResults
     let validation = AppSettings.shared.enableCapacityValidation
     let threshold = AppSettings.shared.capacityValidationThreshold
+    var processedCount = 0
     while true {
       let urls = queue.takeNext()
       if urls.isEmpty { break }
@@ -578,6 +579,7 @@ extension HomeView {
           id: offset + index, filename: url.lastPathComponent,
           parsedDate: nil, deviceName: nil, rawText: nil, status: .processing, errorMessage: nil)
       }
+      queue.updateProgress(completed: processedCount, total: batchImportResults.count)
       // A bounded window avoids holding dozens of large analytics logs in memory.
       for start in stride(from: 0, to: urls.count, by: 2) {
         let end = min(start + 2, urls.count)
@@ -658,6 +660,8 @@ extension HomeView {
               detail: result.errorMessage, sourceURL: url)
           }
           queue.acknowledge(url, saved: status == .success || status == .duplicate)
+          processedCount += 1
+          queue.updateProgress(completed: processedCount, total: batchImportResults.count)
         }
       }
     }

@@ -103,6 +103,7 @@ struct BatchImportResultView: View {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Binding var results: [FileImportResult]
+  var isAutomaticRepair: Bool = false
   let onResolve: (FileImportResult) -> Void
   let onDismiss: () -> Void
 
@@ -184,17 +185,39 @@ struct BatchImportResultView: View {
             .foregroundStyle(Color(red: 0.18, green: 0.73, blue: 0.44))
         }
       } else {
-        HStack(spacing: 10) {
-          ProgressView()
-            .scaleEffect(0.85)
-          Text(
-            String(
-              format: L10n.string("progress_count", table: "BatchImport"), counts.completed,
-              results.count)
-          )
-          .font(.headline)
-          .contentTransition(.numericText())
-          .animation(.spring(duration: 0.3), value: counts.completed)
+        VStack(spacing: 10) {
+          HStack(spacing: 10) {
+            ProgressView()
+              .scaleEffect(0.85)
+            Text(
+              isAutomaticRepair
+                ? String(
+                  format: L10n.string("auto_repair_applying_progress", table: "BatchImport"),
+                  counts.completed, results.count)
+                : String(
+                  format: L10n.string("progress_count", table: "BatchImport"), counts.completed,
+                  results.count)
+            )
+            .font(.headline)
+            .contentTransition(.numericText())
+            .animation(.spring(duration: 0.3), value: counts.completed)
+          }
+
+          if !results.isEmpty {
+            ProgressView(value: Double(counts.completed), total: Double(results.count))
+              .tint(isAutomaticRepair ? .orange : .accentColor)
+              .padding(.horizontal, 8)
+          }
+
+          HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+              .font(.caption)
+              .foregroundStyle(.orange)
+            Text(L10n.string("auto_repair_do_not_close", table: "BatchImport"))
+              .font(.caption.weight(.medium))
+              .foregroundStyle(.orange)
+              .multilineTextAlignment(.center)
+          }
         }
       }
 

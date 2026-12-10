@@ -53,6 +53,17 @@ enum MacTransferConnectionPhase {
   case searching, connecting, receiving, available, retrying
 }
 
+/// PC からの自動修復・一括再受信の進行状況
+@available(iOS 17, *)
+struct AutoRepairTransferProgress: Equatable {
+  /// 受信完了済みのファイル数
+  var completed: Int
+  /// 総ファイル数（PC が queueRemaining を返す場合は確定値、旧 PC の場合は nil）
+  var total: Int?
+  /// 自動修復セッションかどうか（false の場合は手動一括再送）
+  var isAutomaticRepair: Bool
+}
+
 @available(iOS 17, *)
 @MainActor
 final class MacTransferManager: ObservableObject {
@@ -64,6 +75,7 @@ final class MacTransferManager: ObservableObject {
     didSet { if status != oldValue { Self.appendDebugEvent(status) } }
   }
   @Published private(set) var isReceiving = false
+  @Published private(set) var autoRepairProgress: AutoRepairTransferProgress?
   @Published private(set) var connectionPhase: MacTransferConnectionPhase = .needsPairing
   @Published private(set) var lastAuthenticatedContactAt: Date?
   @Published private(set) var allowsCellularTransfer = UserDefaults.standard.bool(
@@ -144,7 +156,21 @@ final class MacTransferManager: ObservableObject {
   private var cachedReceivedDigestLedger: [String: [String: Double]]?
   private var cachedRepairV1CompletedHosts: Set<String>?
   private var repairV1ProbedDayByHost: [String: String] = [:]
+  private var activeRepairHostID: UUID?
+  private var activeRepairReceivedCount = 0
+  private var activeRepairTotalCount: Int?
   private var pendingAck: String?
+
+  /// 自動修復・一括受信の進捗状態と画面スリープ防止をリセットする
+  private func clearAutoRepairProgress() {
+    activeRepairHostID = nil
+    activeRepairReceivedCount = 0
+    activeRepairTotalCount = nil
+    if autoRepairProgress != nil {
+      autoRepairProgress = nil
+    }
+    AutoRepairIdleTimerGuard.setTransferActive(false)
+  }
 
   /// NWConnection のコールバックキュー上でチャンクを蓄積し、毎チャンクの MainActor ホップを回避するバッファ
   nonisolated private final class ReceiveBuffer: @unchecked Sendable {
@@ -671,6 +697,7 @@ final class MacTransferManager: ObservableObject {
     directRoutes = []
     activeReceiveBuffer = nil
     isReceiving = false
+    clearAutoRepairProgress()
     connectionPhase = networkIsAvailable ? .waitingForWiFi : .offline
     status = MacTransferStatus.text(networkIsAvailable ? "mt_s_18" : "mt_s_19")
   }
@@ -1309,6 +1336,7 @@ final class MacTransferManager: ObservableObject {
     directRoutes = []
     routeIndex = 0
     isReceiving = false
+    clearAutoRepairProgress()
     connectionPhase = pairing == nil ? .needsPairing : .checkingNetwork
   }
 
@@ -1477,6 +1505,7 @@ final class MacTransferManager: ObservableObject {
     } else if tryLegacyFallback() {
       return
     } else {
+      clearAutoRepairProgress()
       connectionPhase = .retrying
       status = L10n.text(error.messageKey, table: "MacTransfer")
       scheduleRetry()
@@ -1959,6 +1988,7 @@ final class MacTransferManager: ObservableObject {
       if tryLegacyFallback() { return }
       status = MacTransferStatus.text("mt_s_06")
       isReceiving = false
+      clearAutoRepairProgress()
       connectionPhase = .retrying
       scheduleRetry()
       return
@@ -1969,6 +1999,7 @@ final class MacTransferManager: ObservableObject {
       Self.appendDebugEvent("Transfer: frame length \(length), received \(bytes.count - 4)")
       status = MacTransferStatus.text("mt_s_07")
       isReceiving = false
+      clearAutoRepairProgress()
       connectionPhase = .retrying
       scheduleRetry()
       return
@@ -2053,6 +2084,36 @@ final class MacTransferManager: ObservableObject {
             )
           }
           let forced = offer["force"] == "true"
+          let queueRemaining = offer["queueRemaining"].flatMap(Int.init).flatMap { $0 > 0 ? $0 : nil }
+          let repairModeFromServer = offer["repairMode"] == "true"
+          // 旧 v1.0.6 PC とも互換動作するよう、修復未完了ホストからの forced オファーも自動修復として検知する
+          let isRepairOffer =
+            repairModeFromServer
+            || (forced && !repairV1CompletedHosts.contains(pairing.hostID.uuidString))
+          let shouldTrackProgress =
+            isRepairOffer
+            || activeRepairHostID == pairing.hostID
+            || (forced && (queueRemaining ?? 0) >= 2)
+          if shouldTrackProgress {
+            if activeRepairHostID != pairing.hostID {
+              activeRepairHostID = pairing.hostID
+              activeRepairReceivedCount = Self.storedFileIDs(for: unconfirmedKey, pairing: pairing)
+                .count
+              activeRepairTotalCount = nil
+            }
+            if let queueRemaining {
+              let inferredTotal = activeRepairReceivedCount + queueRemaining
+              activeRepairTotalCount = max(activeRepairTotalCount ?? 0, inferredTotal)
+            }
+            let isAutomaticRepair =
+              isRepairOffer || (autoRepairProgress?.isAutomaticRepair ?? false)
+            autoRepairProgress = AutoRepairTransferProgress(
+              completed: activeRepairReceivedCount,
+              total: activeRepairTotalCount,
+              isAutomaticRepair: isAutomaticRepair
+            )
+            AutoRepairIdleTimerGuard.setTransferActive(true)
+          }
           let existingSource =
             forced
             ? nil
@@ -2097,6 +2158,7 @@ final class MacTransferManager: ObservableObject {
               "Pairing removal could not be saved: \(error.localizedDescription)")
           }
           isReceiving = false
+          clearAutoRepairProgress()
           return
         }
         if let control = reportStringMap,
@@ -2108,6 +2170,7 @@ final class MacTransferManager: ObservableObject {
           dailyReceipt = receipt
           manualReceive = false
           isReceiving = false
+          clearAutoRepairProgress()
           connectionPhase = .available
           Self.appendDebugEvent(
             "Automatic collection paused by computer \(pairing.hostID.uuidString) until \(Self.localTime(Date(timeIntervalSince1970: TimeInterval(control["until"] ?? "") ?? 0))); receipt confirmed"
@@ -2159,7 +2222,11 @@ final class MacTransferManager: ObservableObject {
           }
         }
         recordConfirmedFiles(for: pairing)
-        let confirmedCount = confirmReceivedFiles(for: pairing)
+        let wasAutomaticRepair =
+          activeRepairHostID == pairing.hostID && (autoRepairProgress?.isAutomaticRepair ?? false)
+        let confirmedCount = confirmReceivedFiles(
+          for: pairing, isAutomaticRepair: wasAutomaticRepair)
+        clearAutoRepairProgress()
         let archiveSyncPending = debugArchiveNeedsSync()
         if confirmedCount > 0 {
           Self.appendDebugEvent(
@@ -2331,6 +2398,17 @@ final class MacTransferManager: ObservableObject {
       }
       unconfirmed.insert(identifier)
       UserDefaults.standard.set(unconfirmed.sorted(), forKey: unconfirmedKey)
+      if activeRepairHostID == pairing.hostID {
+        activeRepairReceivedCount = max(activeRepairReceivedCount + 1, unconfirmed.count)
+        if let total = activeRepairTotalCount, activeRepairReceivedCount > total {
+          activeRepairTotalCount = activeRepairReceivedCount
+        }
+        autoRepairProgress = AutoRepairTransferProgress(
+          completed: activeRepairReceivedCount,
+          total: activeRepairTotalCount,
+          isAutomaticRepair: autoRepairProgress?.isAutomaticRepair ?? true
+        )
+      }
       pendingAck = name
       UserDefaults.standard.set(name, forKey: pendingAckKey)
       status = MacTransferStatus.text("mt_s_11", kind, filename)
@@ -2358,6 +2436,7 @@ final class MacTransferManager: ObservableObject {
       Self.appendDebugEvent("Transfer failure: " + failure.diagnosticDescription)
       status = L10n.text(failure.messageKey, table: "MacTransfer")
       isReceiving = false
+      clearAutoRepairProgress()
       connectionPhase = .retrying
       scheduleRetry()
     }
@@ -2477,7 +2556,10 @@ final class MacTransferManager: ObservableObject {
     return nil
   }
 
-  private func confirmReceivedFiles(for pairing: MacTransferPairing) -> Int {
+  private func confirmReceivedFiles(
+    for pairing: MacTransferPairing,
+    isAutomaticRepair: Bool = false
+  ) -> Int {
     let unconfirmed = Self.storedFileIDs(for: unconfirmedKey, pairing: pairing)
     let files = unconfirmed.compactMap { Self.fileURL(for: $0, pairing: pairing) }
       .sorted { $0.path < $1.path }
@@ -2485,7 +2567,7 @@ final class MacTransferManager: ObservableObject {
     confirmed.formUnion(unconfirmed)
     UserDefaults.standard.set(confirmed.sorted(), forKey: confirmedKey)
     UserDefaults.standard.removeObject(forKey: unconfirmedKey)
-    enqueueFiles(files, for: pairing)
+    enqueueFiles(files, for: pairing, isAutomaticRepair: isAutomaticRepair)
     return files.count
   }
 
@@ -2578,7 +2660,10 @@ final class MacTransferManager: ObservableObject {
     UserDefaults.standard.set(ledger, forKey: Self.receivedDigestKey)
   }
 
-  private func enqueueFiles(_ files: [URL], for pairing: MacTransferPairing) {
+  private func enqueueFiles(
+    _ files: [URL], for pairing: MacTransferPairing,
+    isAutomaticRepair: Bool = false
+  ) {
     var batch: [(url: URL, physicalDeviceID: UUID?)] = []
     for file in files where file.lastPathComponent.hasPrefix("Analytics-") {
       guard CloudLogSharingState.allowsImport(file) else {
@@ -2597,7 +2682,9 @@ final class MacTransferManager: ObservableObject {
       }
       batch.append((file, Self.sourcePhysicalID(for: file, pairing: pairing)))
     }
-    SharedImportQueue.shared.enqueueBatch(batch.sorted { $0.url.path < $1.url.path })
+    SharedImportQueue.shared.enqueueBatch(
+      batch.sorted { $0.url.path < $1.url.path },
+      isAutomaticRepair: isAutomaticRepair)
   }
 
   private static func sourcePhysicalID(for file: URL, pairing: MacTransferPairing) -> UUID? {
