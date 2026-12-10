@@ -175,6 +175,8 @@ final class MochiLogSceneDelegate: UIResponder, UIWindowSceneDelegate {
   }
 
   func sceneDidBecomeActive(_ scene: UIScene) {
+    // バックグラウンド中に CloudKit が受信した変更をUIキャッシュへ確実に反映する
+    ICloudSyncManager.shared.refreshDataStoreIfNeeded()
     Task { await DeviceCatalogUpdater.shared.checkIfDue() }
     if #available(iOS 27, *) { MacTransferManager.shared.start() }
     if #available(iOS 17, *) {
@@ -256,6 +258,8 @@ struct MochiLogRootView: View {
   }
 
   private static func makeInitialStore() -> DataStore {
+    // ModelContainer 生成時の初期 setup / import 通知を取りこぼさないよう先に監視を開始する
+    let syncManager = ICloudSyncManager.shared
     let store: DataStore
     #if DEBUG
       if ProcessInfo.processInfo.environment["MOCHI_DUPLICATE_REVIEW_TEST"] == "1",
@@ -286,7 +290,7 @@ struct MochiLogRootView: View {
       store = DataStore.create(iCloudEnabled: AppSettings.shared.iCloudSyncEnabled)
     #endif
     // CloudKitのインポートイベント完了時に自動refreshできるよう登録
-    ICloudSyncManager.shared.register(dataStore: store)
+    syncManager.register(dataStore: store)
     return store
   }
 

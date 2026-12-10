@@ -458,72 +458,87 @@ private struct AutoRepairAndStaleBannerHost: View {
 
 @available(iOS 17, *)
 private struct AutoRepairBannerIOS17: View {
-  @ObservedObject private var macTransfer = MacTransferManager.shared
-  @ObservedObject private var sharedImports = SharedImportQueue.shared
+  // MacTransferManager / SharedImportQueue の無関係なステータス更新でホーム上部が再レイアウトされるのを防ぐため、
+  // 進捗プロパティだけを removeDuplicates() で購読する
+  @State private var transferProgress = MacTransferManager.shared.autoRepairProgress
+  @State private var importProgress = SharedImportQueue.shared.activeImportProgress
   let staleCarryoverExtraCount: Int
   let onTapStaleCarryover: () -> Void
 
   var body: some View {
-    if let transfer = macTransfer.autoRepairProgress {
-      AutoRepairProgressCard(
-        title: transfer.isAutomaticRepair
-          ? L10n.string("auto_repair_title", table: "BatchImport")
-          : L10n.string("batch_receive_title", table: "BatchImport"),
-        detail: transfer.total.map {
-          String(
-            format: L10n.string("auto_repair_receiving_progress", table: "BatchImport"),
-            transfer.completed, $0)
-        }
-          ?? String(
-            format: L10n.string("auto_repair_receiving_count", table: "BatchImport"),
-            transfer.completed),
-        completed: transfer.completed,
-        total: transfer.total
-      )
-    } else if let importing = sharedImports.activeImportProgress {
-      AutoRepairProgressCard(
-        title: importing.isAutomaticRepair
-          ? L10n.string("auto_repair_title", table: "BatchImport")
-          : L10n.string("batch_importing_title", table: "BatchImport"),
-        detail: importing.isAutomaticRepair
-          ? String(
-            format: L10n.string("auto_repair_applying_progress", table: "BatchImport"),
-            importing.completed, importing.total)
-          : String(
-            format: L10n.string("progress_count", table: "BatchImport"),
-            importing.completed, importing.total),
-        completed: importing.completed,
-        total: importing.total
-      )
-    } else if staleCarryoverExtraCount > 0 {
-      StaleCarryoverBannerRow(count: staleCarryoverExtraCount, action: onTapStaleCarryover)
+    Group {
+      if let transfer = transferProgress {
+        AutoRepairProgressCard(
+          title: transfer.isAutomaticRepair
+            ? L10n.string("auto_repair_title", table: "BatchImport")
+            : L10n.string("batch_receive_title", table: "BatchImport"),
+          detail: transfer.total.map {
+            String(
+              format: L10n.string("auto_repair_receiving_progress", table: "BatchImport"),
+              transfer.completed, $0)
+          }
+            ?? String(
+              format: L10n.string("auto_repair_receiving_count", table: "BatchImport"),
+              transfer.completed),
+          completed: transfer.completed,
+          total: transfer.total
+        )
+      } else if let importing = importProgress {
+        AutoRepairProgressCard(
+          title: importing.isAutomaticRepair
+            ? L10n.string("auto_repair_title", table: "BatchImport")
+            : L10n.string("batch_importing_title", table: "BatchImport"),
+          detail: importing.isAutomaticRepair
+            ? String(
+              format: L10n.string("auto_repair_applying_progress", table: "BatchImport"),
+              importing.completed, importing.total)
+            : String(
+              format: L10n.string("progress_count", table: "BatchImport"),
+              importing.completed, importing.total),
+          completed: importing.completed,
+          total: importing.total
+        )
+      } else if staleCarryoverExtraCount > 0 {
+        StaleCarryoverBannerRow(count: staleCarryoverExtraCount, action: onTapStaleCarryover)
+      }
+    }
+    .onReceive(MacTransferManager.shared.$autoRepairProgress.removeDuplicates()) { newValue in
+      if transferProgress != newValue { transferProgress = newValue }
+    }
+    .onReceive(SharedImportQueue.shared.$activeImportProgress.removeDuplicates()) { newValue in
+      if importProgress != newValue { importProgress = newValue }
     }
   }
 }
 
 private struct AutoRepairBannerLegacy: View {
-  @ObservedObject private var sharedImports = SharedImportQueue.shared
+  @State private var importProgress = SharedImportQueue.shared.activeImportProgress
   let staleCarryoverExtraCount: Int
   let onTapStaleCarryover: () -> Void
 
   var body: some View {
-    if let importing = sharedImports.activeImportProgress {
-      AutoRepairProgressCard(
-        title: importing.isAutomaticRepair
-          ? L10n.string("auto_repair_title", table: "BatchImport")
-          : L10n.string("batch_importing_title", table: "BatchImport"),
-        detail: importing.isAutomaticRepair
-          ? String(
-            format: L10n.string("auto_repair_applying_progress", table: "BatchImport"),
-            importing.completed, importing.total)
-          : String(
-            format: L10n.string("progress_count", table: "BatchImport"),
-            importing.completed, importing.total),
-        completed: importing.completed,
-        total: importing.total
-      )
-    } else if staleCarryoverExtraCount > 0 {
-      StaleCarryoverBannerRow(count: staleCarryoverExtraCount, action: onTapStaleCarryover)
+    Group {
+      if let importing = importProgress {
+        AutoRepairProgressCard(
+          title: importing.isAutomaticRepair
+            ? L10n.string("auto_repair_title", table: "BatchImport")
+            : L10n.string("batch_importing_title", table: "BatchImport"),
+          detail: importing.isAutomaticRepair
+            ? String(
+              format: L10n.string("auto_repair_applying_progress", table: "BatchImport"),
+              importing.completed, importing.total)
+            : String(
+              format: L10n.string("progress_count", table: "BatchImport"),
+              importing.completed, importing.total),
+          completed: importing.completed,
+          total: importing.total
+        )
+      } else if staleCarryoverExtraCount > 0 {
+        StaleCarryoverBannerRow(count: staleCarryoverExtraCount, action: onTapStaleCarryover)
+      }
+    }
+    .onReceive(SharedImportQueue.shared.$activeImportProgress.removeDuplicates()) { newValue in
+      if importProgress != newValue { importProgress = newValue }
     }
   }
 }

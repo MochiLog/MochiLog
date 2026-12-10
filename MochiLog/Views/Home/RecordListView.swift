@@ -242,18 +242,14 @@ struct RecordListView<Header: View>: View {
                   if !collapsedSections.contains(section.id) {
                     iPadDeviceSectionContent(
                       section: section,
-                      sectionRecords: recordsForSection(section)
+                      sectionRecords: recordsForSection(section),
+                      outerColumnCount: columnsCount,
+                      availableWidth: availableWidth
                     )
                   }
                 }
-                .animation(.spring(response: 0.4, dampingFraction: 0.8), value: collapsedSections)
                 .padding(20)
                 .mochiCard()
-                .transition(
-                  .asymmetric(
-                    insertion: .move(edge: .top).combined(with: .opacity),
-                    removal: .move(edge: .top).combined(with: .opacity)
-                  ))
               }
             }
             .frame(maxWidth: .infinity)
@@ -491,15 +487,34 @@ struct RecordListView<Header: View>: View {
   @ViewBuilder
   private func iPadDeviceSectionContent(
     section: DeviceSection,
-    sectionRecords: [BatteryRecord]
+    sectionRecords: [BatteryRecord],
+    outerColumnCount: Int,
+    availableWidth: CGFloat
   ) -> some View {
-    // DisclosureGroupを廃止したため、LazyVGridが自然なレイアウトで動作します
-    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 16)], spacing: 12) {
-      ForEach(sectionRecords, id: \.id) { record in
-        iPadRecordCard(record: record, section: section)
+    let cycleCountFormat = L10n.string("cycle_count_format", table: "Analytics")
+    // 2列以上のセクション表示時は各カラム幅が単一カード幅になるため、
+    // 負荷の高い adaptive LazyVGrid ではなく軽量な LazyVStack でスクロール性能を確保する
+    if outerColumnCount > 1 {
+      LazyVStack(spacing: 12) {
+        ForEach(sectionRecords, id: \.id) { record in
+          iPadRecordCard(
+            record: record, section: section, cycleCountFormat: cycleCountFormat)
+        }
       }
+      .padding(.top, 8)
+    } else {
+      let innerWidth = max(280, availableWidth - 40)
+      let innerColumnCount = max(1, Int((innerWidth + 16) / (280 + 16)))
+      let gridColumns = Array(
+        repeating: GridItem(.flexible(), spacing: 16), count: innerColumnCount)
+      LazyVGrid(columns: gridColumns, spacing: 12) {
+        ForEach(sectionRecords, id: \.id) { record in
+          iPadRecordCard(
+            record: record, section: section, cycleCountFormat: cycleCountFormat)
+        }
+      }
+      .padding(.top, 8)
     }
-    .padding(.top, 8)
 
     // もっと読み込むボタン
     if hasMoreRecords(section) {
@@ -528,7 +543,11 @@ struct RecordListView<Header: View>: View {
 
   /// iPad用個別レコードカード
   @ViewBuilder
-  private func iPadRecordCard(record: BatteryRecord, section: DeviceSection) -> some View {
+  private func iPadRecordCard(
+    record: BatteryRecord,
+    section: DeviceSection,
+    cycleCountFormat: String
+  ) -> some View {
     let isCardSelected = isSelecting && selectedRecordIDs.contains(record.id)
     let cardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     Button {
@@ -537,10 +556,16 @@ struct RecordListView<Header: View>: View {
       HStack(spacing: 12) {
         if isSelecting { selectionIndicator(record) }
         ModerniPadRecordCard(
-          record: record,
-          accentColor: accentColor.color,
-          analysisDataSource: analysisDataSource
+          logDate: record.logDate,
+          cycleCount: record.cycleCount,
+          nominalCapacity: record.nominalCapacity,
+          health: analysisDataSource == .nominal
+            ? record.nominalHealthPercent : record.healthPercent,
+          diagnosticText: record.diagnosticResult(useNominal: analysisDataSource == .nominal),
+          cycleCountFormat: cycleCountFormat,
+          accentColor: accentColor.color
         )
+        .equatable()
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       .padding(16)
@@ -557,7 +582,6 @@ struct RecordListView<Header: View>: View {
               ? accentColor.color : Color.primary.opacity(0.06),
             lineWidth: isCardSelected ? 1.8 : 1)
       )
-      .mochiShadow(color: Color.black.opacity(0.025), radius: 6, x: 0, y: 2)
       .frame(maxWidth: .infinity)
     }
     .buttonStyle(.plain)
@@ -576,7 +600,6 @@ struct RecordListView<Header: View>: View {
         }
       }
     }
-    .animation(.snappy, value: collapsedSections)
   }
 
   private func selectableRecordRow(_ record: BatteryRecord) -> some View {
@@ -651,15 +674,16 @@ struct RecordListView<Header: View>: View {
 }
 
 // MARK: - Modern iPad Record Card
-private struct ModerniPadRecordCard: View {
-  let record: BatteryRecord
+private struct ModerniPadRecordCard: View, Equatable {
+  let logDate: Date
+  let cycleCount: Int
+  let nominalCapacity: Int
+  let health: Double
+  let diagnosticText: String
+  let cycleCountFormat: String
   let accentColor: Color
-  let analysisDataSource: AppSettings.AnalysisDataSource
 
   var body: some View {
-    let health =
-      analysisDataSource == .nominal
-      ? record.nominalHealthPercent : record.healthPercent
     let statusColor = healthColor(health)
 
     HStack(alignment: .center, spacing: 14) {
@@ -670,28 +694,27 @@ private struct ModerniPadRecordCard: View {
             .foregroundStyle(accentColor)
             .font(.caption.weight(.semibold))
             .accessibilityHidden(true)
-          Text(record.logDate, style: .date)
+          Text(logDate, style: .date)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
         }
 
         VStack(alignment: .leading, spacing: 4) {
           Label(
-            String(
-              format: L10n.string("cycle_count_format", table: "Analytics"), record.cycleCount),
+            String(format: cycleCountFormat, cycleCount),
             systemImage: "arrow.triangle.2.circlepath"
           )
           .font(.caption)
           .monospacedDigit()
           .foregroundStyle(.secondary)
 
-          Label("\(record.nominalCapacity) mAh", systemImage: "battery.100")
+          Label("\(nominalCapacity) mAh", systemImage: "battery.100")
             .font(.caption)
             .monospacedDigit()
             .foregroundStyle(.secondary)
         }
 
-        Text(record.diagnosticResult(useNominal: analysisDataSource == .nominal))
+        Text(diagnosticText)
           .font(.caption2.weight(.medium))
           .foregroundStyle(statusColor)
           .lineLimit(1)

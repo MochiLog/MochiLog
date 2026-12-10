@@ -104,7 +104,8 @@ enum CurrentBatterySchema: VersionedSchema {
         maxVoltage: maxVoltage,
         minVoltage: minVoltage,
         minSoC: minSoC,
-        maxSoC: maxSoC
+        maxSoC: maxSoC,
+        createdAt: createdAt
       )
     }
 
@@ -156,7 +157,8 @@ final class SwiftDataStore: DataStore {
     if iCloudEnabled {
       config = ModelConfiguration(
         schema: schema,
-        isStoredInMemoryOnly: false
+        isStoredInMemoryOnly: false,
+        cloudKitDatabase: .private("iCloud.net.ryuya-dev.MochiLog")
       )
     } else {
       config = ModelConfiguration(

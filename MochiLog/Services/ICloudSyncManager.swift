@@ -67,9 +67,20 @@ final class ICloudSyncManager: ObservableObject {
   /// インポート完了時にrefreshを呼ぶDataStore（弱参照）
   private weak var dataStore: DataStore?
 
+  /// 連続する CloudKit リモート変更通知をまとめて反映するためのデバウンス作業
+  private var pendingRemoteRefreshWorkItem: DispatchWorkItem?
+
   /// DataStoreを登録する（AppDelegate/初期化時に呼ぶ）
   func register(dataStore: DataStore) {
     self.dataStore = dataStore
+  }
+
+  /// フォアグラウンド復帰時などにローカルストアの最新内容（バックグラウンド受信分を含む）を再読込する
+  func refreshDataStoreIfNeeded() {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, let store = self.dataStore, store.isICloudEnabled else { return }
+      store.refreshRecords()
+    }
   }
 
   private init() {
@@ -80,6 +91,32 @@ final class ICloudSyncManager: ObservableObject {
       name: NSPersistentCloudKitContainer.eventChangedNotification,
       object: nil
     )
+    // リモート変更がSQLiteへマージされたタイミングも監視し、取りこぼしなくUIへ反映する
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(handlePersistentStoreRemoteChange(_:)),
+      name: .NSPersistentStoreRemoteChange,
+      object: nil
+    )
+  }
+
+  @objc
+  private func handlePersistentStoreRemoteChange(_ notification: Notification) {
+    scheduleRemoteRefresh()
+  }
+
+  /// Core Data / SwiftData のリモート変更マージ完了を待ってから1回にまとめてリフレッシュする
+  private func scheduleRemoteRefresh(delay: TimeInterval = 0.3) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self else { return }
+      self.pendingRemoteRefreshWorkItem?.cancel()
+      let workItem = DispatchWorkItem { [weak self] in
+        guard let self, let store = self.dataStore, store.isICloudEnabled else { return }
+        store.refreshRecords()
+      }
+      self.pendingRemoteRefreshWorkItem = workItem
+      DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
   }
 
   @objc
@@ -121,12 +158,16 @@ final class ICloudSyncManager: ObservableObject {
         if self.lastSyncStatus != .success {
           self.lastSyncStatus = .success
         }
+        // インポート・エクスポートが正常完了したら過去のエラー表示をクリアする
+        if event.type == .import || event.type == .export {
+          self.lastErrorLog = nil
+        }
         AppSettings.shared.lastICloudSyncDate = Date().timeIntervalSince1970
 
         // インポートイベント完了時（他デバイスからデータを受信した場合）は
-        // ローカルコンテキストを最新状態に更新してUIに反映する
+        // マージ完了を待ってデバウンス付きでローカルコンテキストを最新状態に更新する
         if event.type == .import {
-          self.dataStore?.refreshRecords()
+          self.scheduleRemoteRefresh(delay: 0.25)
         }
       }
     }

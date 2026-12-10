@@ -14,15 +14,22 @@ struct MochiCardSurface: ViewModifier {
   func body(content: Content) -> some View {
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     content
-      .background(
-        Color(uiColor: .secondarySystemGroupedBackground),
-        in: shape
-      )
+      .background {
+        // 影はカード本体ではなく背景の単純な角丸シェイプにのみ適用し、
+        // 巨大な子階層（iPadの多数カード等）に対するオフスクリーン描画を防ぐ。
+        // ダークモード時は影の透明度が0のためモディファイア自体を省略する。
+        if colorScheme == .dark {
+          shape.fill(Color(uiColor: .secondarySystemGroupedBackground))
+        } else {
+          shape
+            .fill(Color(uiColor: .secondarySystemGroupedBackground))
+            .mochiShadow(color: .black.opacity(0.03), radius: 12, y: 4)
+        }
+      }
       .overlay {
         shape
           .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.055), lineWidth: 1)
       }
-      .mochiShadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.03), radius: 12, y: 4)
   }
 }
 

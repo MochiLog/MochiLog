@@ -96,7 +96,8 @@ final class CDBatteryRecord: NSManagedObject {
       maxVoltage: maxVoltage?.doubleValue,
       minVoltage: minVoltage?.doubleValue,
       minSoC: minSoC?.intValue,
-      maxSoC: maxSoC?.intValue
+      maxSoC: maxSoC?.intValue,
+      createdAt: createdAt
     )
   }
 }

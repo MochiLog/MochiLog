@@ -80,7 +80,8 @@ final class BatteryRecord: Identifiable, Hashable {
     maxVoltage: Double? = nil,
     minVoltage: Double? = nil,
     minSoC: Int? = nil,
-    maxSoC: Int? = nil
+    maxSoC: Int? = nil,
+    createdAt: Date = Date()
   ) {
     self.id = id
     self.logDate = logDate
@@ -108,6 +109,7 @@ final class BatteryRecord: Identifiable, Hashable {
     self.minVoltage = minVoltage
     self.minSoC = minSoC
     self.maxSoC = maxSoC
+    self.createdAt = createdAt
   }
 
   // 互換性のための計算プロパティ（UI側から既存の名前で参照されているため）
