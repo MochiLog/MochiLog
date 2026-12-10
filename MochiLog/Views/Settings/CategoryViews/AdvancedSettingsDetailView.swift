@@ -193,6 +193,13 @@ struct AdvancedSettingsDetailView: View {
               systemImage: "square.on.square")
           }
         }
+        if !ProcessInfo.processInfo.isiOSAppOnMac {
+          NavigationLink(destination: StaleRecordsReviewView()) {
+            Label(
+              L10n.string("stale_carryover_title", table: "ExactDuplicates"),
+              systemImage: "clock.arrow.circlepath")
+          }
+        }
       } footer: {
         Text(L10n.string("allow_duplicate_records_description", table: "Settings"))
       }

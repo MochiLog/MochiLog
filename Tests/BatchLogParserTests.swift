@@ -125,6 +125,71 @@ struct BatchLogParserTests {
       enableValidation: false)
     assert(metadataOnly.failureDescription == "import_no_battery_measurements")
     assert(metadataOnly.deviceModelCode == nil, "Battery failure precedes model assignment")
+
+    // iOS 27 以降の正常ログ: BatteryPackID=0（実測・DOFUあり）が BatteryPackID=255（キャッシュ再送・DOFUなし）より優先されること
+    let freshPackLog = """
+      {"timestamp":"2026-12-03 09:00:00.00 +0900","os_version":"iPhone OS 27.0.1 (24A446)","bug_type":"211"}
+      {"_marker":"<metadata>","startTimestamp":"2026-12-02T00:00:00Z","deviceCapacity":256,"dramSize":8}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"BatteryPackID":0,"Count":1,"last_value_CycleCount":170,"last_value_NominalChargeCapacity":3684,"last_value_AppleRawMaxCapacity":3738,"last_value_DOFU":1764201600.0,"last_value_UpdateTime":1796224455,"last_value_DailyMaxSoc":24,"last_value_DailyMinSoc":1}}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"BatteryPackID":255,"Count":6,"last_value_CycleCount":170,"last_value_NominalChargeCapacity":3684,"last_value_AppleRawMaxCapacity":3738,"last_value_DOFU":null,"last_value_UpdateTime":1796224455,"last_value_DailyMaxSoc":24,"last_value_DailyMinSoc":1}}
+      """
+    let freshParsed = LogParser.parse(text: freshPackLog, enableValidation: false)
+    assert(freshParsed.failureDescription == nil, "正常なiOS 27ログは解析成功すること")
+    assert(!freshParsed.isStaleCachedMeasurement, "集計窓内の実測行は過去キャッシュ判定されないこと")
+    assert(
+      freshParsed.firstUseDate == Date(timeIntervalSince1970: 1_764_201_600),
+      "BatteryPackID=0からDOFU（初使用日）が取得されること")
+    assert(
+      freshParsed.logDate == freshParsed.headerLogDate,
+      "正常ログのlogDateはヘッダー日時のままであること")
+
+    // iOS 27 以降の過去キャッシュ再送ログ（1日前）: BatteryPackID=255 のみで UpdateTime < startTimestamp
+    let staleOneDayLog = """
+      {"timestamp":"2026-12-04 09:00:00.00 +0900","os_version":"iPhone OS 27.0.1 (24A446)","bug_type":"211"}
+      {"_marker":"<metadata>","startTimestamp":"2026-12-03T00:00:00Z","deviceCapacity":256,"dramSize":8}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"BatteryPackID":255,"Count":4,"last_value_CycleCount":170,"last_value_NominalChargeCapacity":3684,"last_value_AppleRawMaxCapacity":3738,"last_value_DOFU":null,"last_value_UpdateTime":1796224455,"last_value_DailyMaxSoc":24,"last_value_DailyMinSoc":1}}
+      """
+    let staleOneDayParsed = LogParser.parse(text: staleOneDayLog, enableValidation: false)
+    assert(staleOneDayParsed.failureDescription == nil)
+    assert(staleOneDayParsed.isStaleCachedMeasurement, "前日キャッシュのみのログはstale判定されること")
+    assert(
+      staleOneDayParsed.logDate == freshParsed.headerLogDate,
+      "過去キャッシュログのlogDateは実測日が属する本来の日次窓終了時刻（12/03 09:00 JST）へ補正されること")
+
+    // 2日前のキャッシュ再送ログ（+55h遅延）でも2日前の本来日付へ補正されること
+    let staleTwoDaysLog = """
+      {"timestamp":"2026-11-29 09:00:00.00 +0900","os_version":"iPhone OS 27.0.1 (24A446)","bug_type":"211"}
+      {"_marker":"<metadata>","startTimestamp":"2026-11-28T00:00:00Z"}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"BatteryPackID":255,"Count":5,"last_value_CycleCount":165,"last_value_NominalChargeCapacity":3684,"last_value_AppleRawMaxCapacity":3722,"last_value_UpdateTime":1795709360}}
+      """
+    let staleTwoDaysParsed = LogParser.parse(text: staleTwoDaysLog, enableValidation: false)
+    let expectedNov27 = LogDateParser.parse("2026-11-27 09:00:00.00 +0900")
+    assert(staleTwoDaysParsed.isStaleCachedMeasurement)
+    assert(
+      staleTwoDaysParsed.logDate == expectedNov27,
+      "2日前のキャッシュは2日前の日次窓終了時刻へ補正されること")
+
+    // startTimestamp がない場合でも header - updateTime >= 24h なら stale 判定されること
+    let staleNoMetadataLog = """
+      {"timestamp":"2026-12-04 09:00:00.00 +0900","os_version":"iPhone OS 26.5"}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"last_value_CycleCount":170,"last_value_NominalChargeCapacity":3684,"last_value_AppleRawMaxCapacity":3738,"last_value_UpdateTime":1796224455}}
+      """
+    let staleNoMetadataParsed = LogParser.parse(text: staleNoMetadataLog, enableValidation: false)
+    assert(staleNoMetadataParsed.isStaleCachedMeasurement)
+    assert(staleNoMetadataParsed.logDate == freshParsed.headerLogDate)
+
+    // BatteryPackID=255 のみかつ UpdateTime 欠損の場合は偽の最新日付で保存せずエラーになること
+    let staleWithoutUpdateTimeLog = """
+      {"timestamp":"2026-12-04 09:00:00.00 +0900","os_version":"iPhone OS 27.0.1 (24A446)"}
+      {"_marker":"<metadata>","startTimestamp":"2026-12-03T00:00:00Z"}
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"BatteryPackID":255,"Count":4,"last_value_CycleCount":170,"last_value_NominalChargeCapacity":3684,"last_value_AppleRawMaxCapacity":3738}}
+      """
+    let staleNoTimeParsed = LogParser.parse(
+      text: staleWithoutUpdateTimeLog, enableValidation: false)
+    assert(staleNoTimeParsed.isStaleCachedMeasurement)
+    assert(staleNoTimeParsed.failureDescription == "import_stale_battery_measurement")
+    print("PASS: stale cached battery detection, UTC window date resolution, and BatteryPackID=0 DOFU preservation")
+
     print("PASS: generation matrix: model present/absent, LF/CRLF, zero cycles, missing/invalid measurements")
     if let path = CommandLine.arguments.dropFirst().first {
       let result = LogParser.parse(text: try LogTextReader.read(URL(fileURLWithPath: path)))

@@ -7,6 +7,12 @@ struct LogParser {
     // --- 基本 ---
     var failureDescription: String?
     var logDate: Date?
+    /// ログ先頭ヘッダーに記載された元の日時（過去キャッシュ補正前の値）
+    var headerLogDate: Date?
+    /// バッテリー行の last_value_UpdateTime から復元した実測更新日時
+    var measurementUpdateDate: Date?
+    /// 集計期間より前に更新された過去分キャッシュのみを含むログか
+    var isStaleCachedMeasurement: Bool = false
     var osVersion: String?
     var deviceModelCode: String?
     var productSku: String?
@@ -58,6 +64,10 @@ struct LogParser {
     let bug_type: String?
   }
 
+  private struct MetadataJSON: Codable {
+    let startTimestamp: String?
+  }
+
   private struct HardwareJSON: Codable {
     let deviceCapacity: Int?  // GB
     let dramSize: Double?  // GB（7.5のような小数を含む）
@@ -66,6 +76,7 @@ struct LogParser {
 
   private struct BatteryJSON: Codable {
     struct Message: Codable {
+      let BatteryPackID: Int?
       let last_value_CycleCount: Int?
       let last_value_DesignCapacity: Int?
       let last_value_NominalChargeCapacity: Int?
@@ -84,6 +95,7 @@ struct LogParser {
       let last_value_DailyMinSoc: Int?
 
       let last_value_DOFU: Double?  // UNIX Time
+      let last_value_UpdateTime: Double?  // UNIX Time（バッテリー構成の最終更新時刻）
       let last_value_TotalOperatingTime: Double?  // おそらくHours?
     }
     let message: Message?
@@ -99,13 +111,18 @@ struct LogParser {
   ) -> ParseResult {
     var result = ParseResult()
     var headerJSONString: String?
+    var metadataJSONString: String?
     var hardwareJSONString: String?
     var batteryJSONCandidates: [String] = []
 
-    // 1パスで必要なJSONを走査する（バッテリー候補は収集のみ行い、後段で末尾から逆順デコードする）
+    // 1パスで必要なJSONを走査する（バッテリー候補は収集のみ行い、後段で優先度順にデコードする）
     text.enumerateLines { line, _ in
       if headerJSONString == nil, line.contains("timestamp") {
         headerJSONString = extractJSON(from: line)
+      }
+
+      if metadataJSONString == nil, line.contains("startTimestamp") {
+        metadataJSONString = extractJSON(from: line)
       }
 
       if hardwareJSONString == nil, line.contains("deviceCapacity") {
@@ -129,10 +146,22 @@ struct LogParser {
 
       if let ts = header.timestamp {
         // ISO8601などの変換が必要だが、ここでは簡易的にFormatterを使用
-        result.logDate = parseDate(ts)
+        let parsedHeaderDate = parseDate(ts)
+        result.logDate = parsedHeaderDate
+        result.headerLogDate = parsedHeaderDate
       }
       result.osVersion = header.os_version
     }
+
+    // 1.5. メタデータ行の集計開始時刻 (startTimestamp) を取得
+    let metadataStartDate: Date? = {
+      guard let metaMatch = metadataJSONString,
+        let metaData = metaMatch.data(using: .utf8),
+        let meta = try? decoder.decode(MetadataJSON.self, from: metaData),
+        let startTimestamp = meta.startTimestamp
+      else { return nil }
+      return parseDate(startTimestamp)
+    }()
 
     // 2. スペック情報の取得 (deviceCapacity, dramSize)
     if let hwMatch = hardwareJSONString,
@@ -154,8 +183,17 @@ struct LogParser {
       result.productSku = hw.productSku?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    // 3. バッテリー情報の取得（末尾から逆順に探索し、最新の完全な計測行が見つかった時点で打ち切る）
-    var matchedBattery: (obj: BatteryJSON, msg: BatteryJSON.Message)?
+    // 3. バッテリー情報の取得
+    // iOS 27以降の正常ログでは BatteryPackID=0（実測行・DOFUあり）の後に
+    // BatteryPackID=255（6時間タイマーによるキャッシュ再送行・DOFU欠落）が出力される。
+    // 実測行（BatteryPackID == 0）を最優先し、次に旧OS向け（BatteryPackID未指定 / 255以外）、
+    // 最後にキャッシュ再送行（BatteryPackID == 255）へフォールバックする。
+    typealias BatteryMatch = (obj: BatteryJSON, msg: BatteryJSON.Message)
+    var primaryPackMatch: BatteryMatch?
+    var unspecifiedPackMatch: BatteryMatch?
+    var otherNonCachedPackMatch: BatteryMatch?
+    var cachedPackMatch: BatteryMatch?
+
     for candidate in batteryJSONCandidates.reversed() {
       guard let data = candidate.data(using: .utf8),
         let battery = try? decoder.decode(BatteryJSON.self, from: data),
@@ -164,9 +202,27 @@ struct LogParser {
         let nominal = message.last_value_NominalChargeCapacity, nominal > 0,
         let raw = message.last_value_AppleRawMaxCapacity, raw > 0
       else { continue }
-      matchedBattery = (battery, message)
-      break
+
+      switch message.BatteryPackID {
+      case 0:
+        if primaryPackMatch == nil { primaryPackMatch = (battery, message) }
+      case nil:
+        if unspecifiedPackMatch == nil { unspecifiedPackMatch = (battery, message) }
+      case 255:
+        if cachedPackMatch == nil { cachedPackMatch = (battery, message) }
+      default:
+        if otherNonCachedPackMatch == nil { otherNonCachedPackMatch = (battery, message) }
+      }
+
+      // 最優先の BatteryPackID == 0 が見つかれば探索を打ち切る
+      if primaryPackMatch != nil { break }
     }
+
+    let isCachedPackOnly =
+      primaryPackMatch == nil && unspecifiedPackMatch == nil && otherNonCachedPackMatch == nil
+      && cachedPackMatch != nil
+    let matchedBattery =
+      primaryPackMatch ?? unspecifiedPackMatch ?? otherNonCachedPackMatch ?? cachedPackMatch
 
     guard let (batObj, msg) = matchedBattery else {
       let msg =
@@ -179,6 +235,43 @@ struct LogParser {
       NotificationCenter.default.post(name: NSNotification.Name("ParseErrorSaved"), object: nil)
       result.hasErrorSaved = true
       return result
+    }
+
+    // 3.5. 過去分キャッシュ再送（Stale）の判定と日付補正
+    // バッテリーの最終更新時刻が集計開始時刻より前、またはヘッダー時刻より24時間以上前の場合は
+    // 当日の新規実測が存在せず過去キャッシュのみが記録されたログとして扱う。
+    if let updateTime = msg.last_value_UpdateTime, updateTime.isFinite, updateTime > 86400 {
+      result.measurementUpdateDate = Date(timeIntervalSince1970: updateTime)
+    }
+
+    let isOlderThanCollectionWindow: Bool
+    if let updateDate = result.measurementUpdateDate {
+      if let startDate = metadataStartDate {
+        isOlderThanCollectionWindow = updateDate < startDate
+      } else if let headerDate = result.headerLogDate {
+        isOlderThanCollectionWindow = headerDate.timeIntervalSince(updateDate) >= 86400
+      } else {
+        isOlderThanCollectionWindow = false
+      }
+    } else {
+      isOlderThanCollectionWindow = false
+    }
+
+    if isOlderThanCollectionWindow || (isCachedPackOnly && result.measurementUpdateDate == nil) {
+      result.isStaleCachedMeasurement = true
+      if let updateDate = result.measurementUpdateDate {
+        // 本来の実測が属する UTC 日次 Analytics 集計窓の終了時刻（例: JST 翌朝 09:00）へ日付を補正する
+        let resolvedWindowEnd = Self.resolvedDailyWindowEndDate(for: updateDate)
+        if let headerDate = result.headerLogDate, resolvedWindowEnd < headerDate {
+          result.logDate = resolvedWindowEnd
+        } else {
+          result.logDate = updateDate
+        }
+      } else {
+        // 更新時刻がなく実測日を復元できないキャッシュ行は、誤った最新日付での保存を防ぐため除外する
+        result.failureDescription = L10n.string("import_stale_battery_measurement", table: "Home")
+        return result
+      }
     }
 
     // --- 値の詰め込み ---
@@ -300,5 +393,13 @@ struct LogParser {
   // 日付パース用
   private static func parseDate(_ str: String) -> Date? {
     LogDateParser.parse(str)
+  }
+
+  /// 実測更新時刻が属する UTC 日次 Analytics 集計窓の終了時刻（UTC 翌日 00:00:00）を算出する
+  static func resolvedDailyWindowEndDate(for updateDate: Date) -> Date {
+    var utcCalendar = Calendar(identifier: .gregorian)
+    utcCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let startOfUTCDay = utcCalendar.startOfDay(for: updateDate)
+    return utcCalendar.date(byAdding: .day, value: 1, to: startOfUTCDay) ?? updateDate
   }
 }

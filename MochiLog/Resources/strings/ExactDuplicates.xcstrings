@@ -832,6 +832,526 @@
           }
         }
       }
+    },
+    "stale_carryover_title": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去データ持ち越しの整理"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review Carried-Over Records"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übernommene Einträge prüfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar registros arrastrados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Examiner les relevés reportés"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 데이터 이월 기록 정리"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查沿用的历史记录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢查沿用的歷史記錄"
+          }
+        }
+      }
+    },
+    "stale_carryover_explanation": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日付は新しくなっているものの、iOSの仕様により前日以前とまったく同じ測定値が持ち越された記録の候補を表示します。各グループで最も古い元の記録を残し、選択した後続日の記録だけを削除できます。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows later-dated records whose measurements are identical to an earlier day due to iOS carrying over cached battery data. The earliest original record in each group is kept, and only the selected later records are deleted."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt Einträge mit neuerem Datum, die aufgrund zwischengespeicherter iOS-Batteriedaten identische Messwerte eines früheren Tages enthalten. Der älteste Originaleintrag jeder Gruppe bleibt erhalten; nur ausgewählte Folgeeinträge werden gelöscht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra registros con fecha posterior cuyas mediciones son idénticas a las de un día anterior porque iOS arrastró datos en caché. Se conserva el registro original más antiguo de cada grupo y solo se eliminan los registros posteriores seleccionados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche les relevés plus récents dont les mesures sont identiques à un jour précédent en raison de données mises en cache par iOS. Le relevé d'origine le plus ancien de chaque groupe est conservé et seuls les relevés suivants sélectionnés sont supprimés."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날짜는 최신이지만 iOS의 캐시 이월로 인해 이전 날짜와 완전히 동일한 측정값이 기록된 후보를 표시합니다. 각 그룹에서 가장 오래된 원본 기록을 유지하고 선택한 후속 날짜 기록만 삭제합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示日期较新、但因 iOS 沿用缓存而与之前日期测量值完全相同的记录候选。每组会保留最早的原始记录，仅删除所选的后续日期记录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示日期較新、但因 iOS 沿用快取而與先前日期測量值完全相同的記錄候選。每組會保留最早的原始記錄，僅刪除所選的後續日期記錄。"
+          }
+        }
+      }
+    },
+    "stale_carryover_none": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去データの持ち越し候補はありません"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No carried-over records found"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine übernommenen Einträge gefunden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontraron registros arrastrados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aucun relevé reporté trouvé"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 데이터 이월 후보가 없습니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未发现沿用的历史记录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未發現沿用的歷史記錄"
+          }
+        }
+      }
+    },
+    "stale_carryover_found": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d件のグループで%d件の持ち越し候補があります"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d groups contain %d carried-over records"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Gruppen enthalten %d übernommene Einträge"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d grupos contienen %d registros arrastrados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d groupes contiennent %d relevés reportés"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d개 그룹에 %d건의 이월 후보가 있습니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 组中包含 %d 条沿用记录"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d 組中包含 %d 筆沿用記錄"
+          }
+        }
+      }
+    },
+    "stale_carryover_origin_date": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元の記録（保持）: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original (kept): %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original (behalten): %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original (conservado): %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original (conservé) : %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원본 기록(유지): %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始记录（保留）：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始記錄（保留）：%@"
+          }
+        }
+      }
+    },
+    "stale_carryover_affected_dates": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "持ち越し候補: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carried over: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übernommen: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrastrado: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reporté : %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이월 후보: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沿用日期：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沿用日期：%@"
+          }
+        }
+      }
+    },
+    "stale_carryover_remove_count": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d件"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d건"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d条"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d筆"
+          }
+        }
+      }
+    },
+    "stale_carryover_confirm_title": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "持ち越し記録を削除しますか？"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove carried-over records?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übernommene Einträge entfernen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar los registros arrastrados?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer les relevés reportés ?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이월된 기록을 삭제하시겠습니까?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除沿用的历史记录？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除沿用的歷史記錄？"
+          }
+        }
+      }
+    },
+    "stale_carryover_confirm_message": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最も古い元の記録を残し、選択した%d件の持ち越し記録を削除します。削除前にYAMLバックアップを自動作成します。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep the earliest original record in each group and delete %d selected carried-over records. A YAML backup will be created before deletion."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behält den ältesten Originaleintrag jeder Gruppe und löscht %d ausgewählte übernommene Einträge. Vor dem Löschen wird ein YAML-Backup erstellt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserva el registro original más antiguo de cada grupo y elimina %d registros arrastrados seleccionados. Se creará una copia de seguridad YAML antes de eliminar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conserve le relevé d'origine le plus ancien de chaque groupe et supprime %d relevés reportés sélectionnés. Une sauvegarde YAML sera créée avant la suppression."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "각 그룹의 가장 오래된 원본 기록을 유지하고 선택한 %d건의 이월 기록을 삭제합니다. 삭제 전에 YAML 백업이 자동으로 생성됩니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将保留每组中最早的原始记录，并删除所选的 %d 条沿用记录。删除前会自动创建 YAML 备份。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將保留每組中最早的原始記錄，並刪除所選的 %d 筆沿用記錄。刪除前會自動建立 YAML 備份。"
+          }
+        }
+      }
+    },
+    "stale_carryover_banner": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去データの持ち越し候補が%d件あります。確認して整理できます。"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d carried-over battery records can be reviewed and cleaned up."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d übernommene Batterieeinträge können geprüft und bereinigt werden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay %d registros de batería arrastrados para revisar y limpiar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d relevés de batterie reportés peuvent être vérifiés et nettoyés."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 데이터가 이월된 기록 후보가 %d건 있습니다. 확인 후 정리할 수 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发现 %d 条沿用历史数据的电池记录，可查看并清理。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "發現 %d 筆沿用歷史資料的電池記錄，可檢視並清理。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -131,8 +131,19 @@ extension HomeView {
 
     // 1つのWatchが登録されている場合 → そのWatchを使用
     if let registeredWatch = automaticRegisteredWatch() {
-      // 重複チェック（設定に応じて）
-      if !AppSettings.shared.allowDuplicateRecords,
+      // 原本再取り込みによる既存レコードの自動修復（DOFU補完・誤日付キャッシュ整理）を試みる
+      if let repaired = tryReimportRepair(
+        parseResult: result,
+        transportRecordID: nil,
+        deviceName: registeredWatch,
+        physicalDeviceID: pendingSourcePhysicalDeviceID)
+      {
+        pendingSourcePhysicalDeviceID = nil
+        return (repaired, silent)
+      }
+
+      // 重複チェック（設定に応じて。過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
+      if (!AppSettings.shared.allowDuplicateRecords || result.isStaleCachedMeasurement),
         hasDuplicateRecord(
           on: logDate, deviceName: registeredWatch,
           physicalDeviceID: pendingSourcePhysicalDeviceID)
@@ -140,12 +151,15 @@ extension HomeView {
         if silent {
           return (nil, true)
         } else {
+          let messageKey =
+            result.isStaleCachedMeasurement
+            ? "import_stale_battery_measurement" : "duplicate_record"
           // すべてのHomeViewインスタンスにエラーを通知
           DispatchQueue.main.async {
             NotificationCenter.default.post(
               name: NSNotification.Name("ShowImportError"),
               object: nil,
-              userInfo: ["errorMessage": L10n.string("duplicate_record", table: "Home")]
+              userInfo: ["errorMessage": L10n.string(messageKey, table: "Home")]
             )
           }
           return (nil, true)
@@ -213,8 +227,19 @@ extension HomeView {
     }
 
     // 自動モード or サイレントモード: 従来の処理
-    // 重複チェック（設定に応じて）
-    if !AppSettings.shared.allowDuplicateRecords,
+    // 原本再取り込みによる既存レコードの自動修復（DOFU補完・誤日付キャッシュ整理）を試みる
+    if let repaired = tryReimportRepair(
+      parseResult: result,
+      transportRecordID: nil,
+      deviceName: deviceName,
+      physicalDeviceID: pendingSourcePhysicalDeviceID)
+    {
+      pendingSourcePhysicalDeviceID = nil
+      return repaired
+    }
+
+    // 重複チェック（設定に応じて。過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
+    if (!AppSettings.shared.allowDuplicateRecords || result.isStaleCachedMeasurement),
       hasDuplicateRecord(
         on: logDate, deviceName: deviceName,
         physicalDeviceID: pendingSourcePhysicalDeviceID)
@@ -222,12 +247,15 @@ extension HomeView {
       if silent {
         return nil
       } else {
+        let messageKey =
+          result.isStaleCachedMeasurement
+          ? "import_stale_battery_measurement" : "duplicate_record"
         // すべてのHomeViewインスタンスにエラーを通知
         DispatchQueue.main.async {
           NotificationCenter.default.post(
             name: NSNotification.Name("ShowImportError"),
             object: nil,
-            userInfo: ["errorMessage": L10n.string("duplicate_record", table: "Home")]
+            userInfo: ["errorMessage": L10n.string(messageKey, table: "Home")]
           )
         }
         return nil
@@ -256,17 +284,20 @@ extension HomeView {
     guard let result = pendingParseResult else { return }
     let logDate = result.logDate ?? Date()
 
-    // 重複チェック
-    if !AppSettings.shared.allowDuplicateRecords,
+    // 重複チェック（過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
+    if (!AppSettings.shared.allowDuplicateRecords || result.isStaleCachedMeasurement),
       hasDuplicateRecord(
         on: logDate, deviceName: name,
         physicalDeviceID: pendingSourcePhysicalDeviceID)
     {
+      let messageKey =
+        result.isStaleCachedMeasurement
+        ? "import_stale_battery_measurement" : "duplicate_record"
       DispatchQueue.main.async {
         NotificationCenter.default.post(
           name: NSNotification.Name("ShowImportError"),
           object: nil,
-          userInfo: ["errorMessage": L10n.string("duplicate_record", table: "Home")]
+          userInfo: ["errorMessage": L10n.string(messageKey, table: "Home")]
         )
       }
       pendingParseResult = nil
@@ -374,7 +405,8 @@ extension HomeView {
   func handleSilentImport(_ parseResult: LogParser.ParseResult) {
     // 基本的なバリデーション
     let canCreate =
-      (parseResult.logDate != nil) && (parseResult.cycleCount != nil)
+      (parseResult.failureDescription == nil)
+      && (parseResult.logDate != nil) && (parseResult.cycleCount != nil)
       && (parseResult.nominalCapacity != nil) && (parseResult.rawCapacity != nil)
 
     if !canCreate {
@@ -433,7 +465,8 @@ extension HomeView {
     }
 
     // バリデーション
-    guard let logDate = result.logDate,
+    guard result.failureDescription == nil,
+      let logDate = result.logDate,
       result.cycleCount != nil,
       result.nominalCapacity != nil,
       result.rawCapacity != nil
@@ -442,7 +475,9 @@ extension HomeView {
         NotificationCenter.default.post(
           name: NSNotification.Name("ShowImportError"),
           object: nil,
-          userInfo: ["errorMessage": L10n.string("parse_error", table: "Home")]
+          userInfo: [
+            "errorMessage": result.failureDescription ?? L10n.string("parse_error", table: "Home")
+          ]
         )
       }
       return nil
@@ -568,7 +603,7 @@ extension HomeView {
                   }
                   if #available(iOS 17, *), input.url.pathComponents.contains("MacTransferInbox") {
                     let message =
-                      "Import trace: parsed \(input.url.lastPathComponent), elapsedMs=\(Int((ProcessInfo.processInfo.systemUptime - started) * 1000)), readable=\(text != nil), parsed=\(result != nil)"
+                      "Import trace: parsed \(input.url.lastPathComponent), elapsedMs=\(Int((ProcessInfo.processInfo.systemUptime - started) * 1000)), readable=\(text != nil), parsed=\(result != nil), staleCached=\(result?.isStaleCachedMeasurement ?? false)"
                     Task { @MainActor in MacTransferManager.appendDebugEvent(message) }
                   }
                   continuation.resume(returning: (input.index, text, result, transportID))
@@ -682,6 +717,32 @@ extension HomeView {
     }
   }
 
+  /// 原本ログ再取り込み時に既存レコードの修復（DOFU補完・過去キャッシュ誤日付整理）を試み、
+  /// 修復が実行された場合は対応するレコードを返す
+  private func tryReimportRepair(
+    parseResult: LogParser.ParseResult,
+    transportRecordID: UUID?,
+    deviceName: String?,
+    physicalDeviceID: UUID?
+  ) -> BatteryRecord? {
+    guard
+      let outcome = try? LogReimportRepair.attemptRepair(
+        parseResult: parseResult,
+        transportRecordID: transportRecordID,
+        deviceName: deviceName,
+        physicalDeviceID: physicalDeviceID,
+        in: dataStore)
+    else { return nil }
+    switch outcome {
+    case .repairedFirstUseDate(let record), .relocatedStaleRecord(let record):
+      return record
+    case .removedStaleDuplicate(_, let keptOriginal):
+      return keptOriginal
+    case .alreadyUpToDate, .noMatch:
+      return nil
+    }
+  }
+
   /// バッチ処理の1件を判定・保存して FileImportResult を返す
   /// UIモーダル（アラート・シート）は一切出さない
   @MainActor
@@ -702,13 +763,61 @@ extension HomeView {
     if let transportRecordID,
       dataStore.recordsDescending.contains(where: { $0.id == transportRecordID })
     {
-      return FileImportResult(
-        id: id, filename: filename, parsedDate: parseResult.logDate,
-        deviceName: nil, rawText: nil, status: .duplicate, errorMessage: nil)
+      do {
+        let outcome = try LogReimportRepair.attemptRepair(
+          parseResult: parseResult,
+          transportRecordID: transportRecordID,
+          deviceName: nil,
+          physicalDeviceID: physicalDeviceID,
+          in: dataStore)
+        switch outcome {
+        case .repairedFirstUseDate(let record):
+          if #available(iOS 17, *) {
+            MacTransferManager.appendDebugEvent(
+              "Reimport repair: restored firstUseDate for \(filename), record=\(record.id.uuidString)"
+            )
+          }
+          return FileImportResult(
+            id: id, filename: filename, parsedDate: record.logDate,
+            deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil)
+        case .removedStaleDuplicate(let deletedID, let keptOriginal):
+          if #available(iOS 17, *) {
+            MacTransferManager.appendDebugEvent(
+              "Reimport repair: removed stale cached record \(deletedID.uuidString) for \(filename), kept=\(keptOriginal.id.uuidString)"
+            )
+          }
+          return FileImportResult(
+            id: id, filename: filename, parsedDate: keptOriginal.logDate,
+            deviceName: keptOriginal.deviceName, rawText: nil, status: .success, errorMessage: nil)
+        case .relocatedStaleRecord(let record):
+          if #available(iOS 17, *) {
+            MacTransferManager.appendDebugEvent(
+              "Reimport repair: corrected stale cached logDate for \(filename), record=\(record.id.uuidString)"
+            )
+          }
+          return FileImportResult(
+            id: id, filename: filename, parsedDate: record.logDate,
+            deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil)
+        case .alreadyUpToDate(let record):
+          return FileImportResult(
+            id: id, filename: filename, parsedDate: record.logDate,
+            deviceName: record.deviceName, rawText: nil, status: .duplicate, errorMessage: nil)
+        case .noMatch:
+          return FileImportResult(
+            id: id, filename: filename, parsedDate: parseResult.logDate,
+            deviceName: nil, rawText: nil, status: .duplicate, errorMessage: nil)
+        }
+      } catch {
+        return FileImportResult(
+          id: id, filename: filename, parsedDate: parseResult.logDate,
+          deviceName: nil, rawText: rawText, status: .error,
+          errorMessage: error.localizedDescription)
+      }
     }
 
     // 基本バリデーション（必須フィールドの確認）
-    guard let logDate = parseResult.logDate,
+    guard parseResult.failureDescription == nil,
+      let logDate = parseResult.logDate,
       parseResult.cycleCount != nil,
       parseResult.nominalCapacity != nil,
       parseResult.rawCapacity != nil
@@ -822,10 +931,36 @@ extension HomeView {
     // Mac transfer assigns the host iPhone and each proxied Watch distinct IDs.
     let sourcePhysicalID = physicalDeviceID
 
-    // A tagged record for this same physical device takes precedence over
-    // unrelated legacy records from the same day. Otherwise a resent log can
-    // incorrectly become a perpetual manual-review item.
-    if !AppSettings.shared.allowDuplicateRecords,
+    // 既存レコード（手動インポート等のランダムUUID含む）に対する再取り込み修復を試みる
+    do {
+      let repairOutcome = try LogReimportRepair.attemptRepair(
+        parseResult: parseResult,
+        transportRecordID: transportRecordID,
+        deviceName: actualDeviceName,
+        physicalDeviceID: sourcePhysicalID,
+        in: dataStore)
+      switch repairOutcome {
+      case .repairedFirstUseDate(let record), .relocatedStaleRecord(let record):
+        return FileImportResult(
+          id: id, filename: filename, parsedDate: record.logDate,
+          deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil)
+      case .removedStaleDuplicate(_, let keptOriginal):
+        return FileImportResult(
+          id: id, filename: filename, parsedDate: keptOriginal.logDate,
+          deviceName: keptOriginal.deviceName, rawText: nil, status: .success, errorMessage: nil)
+      case .alreadyUpToDate, .noMatch:
+        break
+      }
+    } catch {
+      return FileImportResult(
+        id: id, filename: filename, parsedDate: logDate,
+        deviceName: actualDeviceName, rawText: rawText, status: .error,
+        errorMessage: error.localizedDescription)
+    }
+
+    // 同一端末のタグ付き記録を優先して重複判定する。
+    // 過去分キャッシュ再送ログは重複許可設定がオンでも本来の日付の既存記録と重複させない。
+    if (!AppSettings.shared.allowDuplicateRecords || parseResult.isStaleCachedMeasurement),
       hasDuplicateRecord(
         on: logDate, deviceName: actualDeviceName,
         physicalDeviceID: sourcePhysicalID)

@@ -331,6 +331,41 @@ final class CoreDataStore: DataStore {
     return matches.count
   }
 
+  override func repairRecord(
+    id: UUID,
+    firstUseDateIfMissing: Date?,
+    correctedLogDate: Date?
+  ) throws -> Bool {
+    let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
+    request.predicate = NSPredicate(format: "recordID == %@", id as CVarArg)
+    let matches = try viewContext.fetch(request)
+    guard !matches.isEmpty else { return false }
+
+    var didChange = false
+    for copy in matches {
+      if let firstUseDate = firstUseDateIfMissing, copy.firstUseDate == nil {
+        copy.firstUseDate = firstUseDate
+        didChange = true
+      }
+      if let correctedLogDate, abs(copy.logDate.timeIntervalSince(correctedLogDate)) >= 1.0 {
+        copy.logDate = correctedLogDate
+        didChange = true
+      }
+    }
+    guard didChange else { return false }
+
+    do {
+      try viewContext.save()
+    } catch {
+      viewContext.rollback()
+      refreshRecords()
+      Task { @MainActor in ICloudSyncManager.shared.handleSaveError(error) }
+      throw error
+    }
+    refreshRecords()
+    return true
+  }
+
   override func refreshRecords() {
     let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
     request.sortDescriptors = [NSSortDescriptor(key: "logDate", ascending: false)]

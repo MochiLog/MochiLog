@@ -16,6 +16,8 @@ struct MainTabView: View {
   @State private var showingDiscordAnnouncement = false
   @State private var showingExactDuplicates = false
   @State private var exactDuplicateExtraCount = 0
+  @State private var showingStaleCarryover = false
+  @State private var staleCarryoverExtraCount = 0
   @State private var selectedTab: AppTab
   @State private var accentColor: AppSettings.ThemeColor
   @State private var liveBatteryEnabled: Bool
@@ -78,7 +80,10 @@ struct MainTabView: View {
       if #available(iOS 17, *), !ProcessInfo.processInfo.isiOSAppOnMac {
         LocalCollectionStatusView(compact: true)
       }
-      if !deviceProfiles.conflicts.isEmpty || (!allowDuplicateRecords && exactDuplicateExtraCount > 0) {
+      if !deviceProfiles.conflicts.isEmpty
+        || (!allowDuplicateRecords && exactDuplicateExtraCount > 0)
+        || (!ProcessInfo.processInfo.isiOSAppOnMac && staleCarryoverExtraCount > 0)
+      {
         VStack(spacing: 6) {
           if !deviceProfiles.conflicts.isEmpty {
             Button {
@@ -147,6 +152,42 @@ struct MainTabView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("home.exactDuplicatesBanner")
           }
+          if !ProcessInfo.processInfo.isiOSAppOnMac && staleCarryoverExtraCount > 0 {
+            Button {
+              showingStaleCarryover = true
+            } label: {
+              HStack(spacing: 10) {
+                MochiIconBadge(
+                  systemName: "clock.arrow.circlepath",
+                  tint: .orange,
+                  size: 26,
+                  iconFont: .caption.weight(.semibold)
+                )
+                Text(
+                  String(
+                    format: L10n.string("stale_carryover_banner", table: "ExactDuplicates"),
+                    staleCarryoverExtraCount)
+                )
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(.tertiary)
+                  .accessibilityHidden(true)
+              }
+              .padding(.horizontal, 12)
+              .padding(.vertical, 10)
+              .mochiLoadingSurface(cornerRadius: 14)
+              .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                  .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
+              }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home.staleCarryoverBanner")
+          }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -179,6 +220,12 @@ struct MainTabView: View {
     .sheet(isPresented: $showingExactDuplicates) {
       NavigationStack {
         ExactDuplicatesReviewView(onClose: { showingExactDuplicates = false })
+      }
+      .environmentObject(dataStore)
+    }
+    .sheet(isPresented: $showingStaleCarryover) {
+      NavigationStack {
+        StaleRecordsReviewView(onClose: { showingStaleCarryover = false })
       }
       .environmentObject(dataStore)
     }
@@ -253,6 +300,9 @@ struct MainTabView: View {
     exactDuplicateExtraCount =
       duplicatesAllowed
       ? 0 : ExactDuplicateRecords.groups(in: records).reduce(0) { $0 + $1.extraCount }
+    staleCarryoverExtraCount =
+      ProcessInfo.processInfo.isiOSAppOnMac
+      ? 0 : StaleCarryoverRecords.groups(in: records).reduce(0) { $0 + $1.removableCount }
   }
 
   // MARK: - iOS 18+ sidebarAdaptable スタイル
@@ -854,17 +904,20 @@ struct HomeView: View {
             guard let result = pendingParseResult, canContinueBatchReview() else { return }
             let logDate = result.logDate ?? Date()
 
-            // 重複チェック
-            if !allowDuplicateRecords,
+            // 重複チェック（過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
+            if (!allowDuplicateRecords || result.isStaleCachedMeasurement),
               hasDuplicateRecord(
                 on: logDate, deviceName: selectedWatch,
                 physicalDeviceID: pendingSourcePhysicalDeviceID)
             {
+              let messageKey =
+                result.isStaleCachedMeasurement
+                ? "import_stale_battery_measurement" : "duplicate_record"
               DispatchQueue.main.async {
                 NotificationCenter.default.post(
                   name: NSNotification.Name("ShowImportError"),
                   object: nil,
-                  userInfo: ["errorMessage": L10n.string("duplicate_record", table: "Home")]
+                  userInfo: ["errorMessage": L10n.string(messageKey, table: "Home")]
                 )
               }
               selectedRecord = nil

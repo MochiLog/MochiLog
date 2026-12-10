@@ -1,5 +1,6 @@
 4.2.0
 
-You can now display battery temperatures in Celsius (°C) or Fahrenheit (°F). Go to Settings → General → Temperature Unit. Automatic follows your device’s regional and temperature preferences.
-
-Open an existing record and check that the average, highest, and lowest temperatures and the temperature help text use the selected unit.
+- Fixed an issue where analytics logs containing only cached battery data from an earlier day could be saved under a newer date; MochiLog now resolves them to their original measurement day and skips duplicates.
+- Fixed an issue on iOS 27+ where the battery first-use date (DOFU) could be omitted from valid daily logs.
+- Added a review screen to inspect and clean up existing carried-over records with an automatic YAML backup (Home banner or Settings → Advanced). If original logs remain in the Mac/Windows archive, resending them automatically repairs carried-over records and restores missing first-use dates.
+- Regional battery temperature units (°C / °F in Settings → General → Temperature Unit) remain included for testing.

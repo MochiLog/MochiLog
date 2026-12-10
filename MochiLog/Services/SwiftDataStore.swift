@@ -367,6 +367,43 @@ final class SwiftDataStore: DataStore {
     return matches.count
   }
 
+  override func repairRecord(
+    id: UUID,
+    firstUseDateIfMissing: Date?,
+    correctedLogDate: Date?
+  ) throws -> Bool {
+    let targetID: UUID? = id
+    let descriptor = FetchDescriptor<SDBatteryRecord>(
+      predicate: #Predicate { $0.recordID == targetID }
+    )
+    let matches = try modelContext.fetch(descriptor)
+    guard !matches.isEmpty else { return false }
+
+    var didChange = false
+    for copy in matches {
+      if let firstUseDate = firstUseDateIfMissing, copy.firstUseDate == nil {
+        copy.firstUseDate = firstUseDate
+        didChange = true
+      }
+      if let correctedLogDate, abs(copy.logDate.timeIntervalSince(correctedLogDate)) >= 1.0 {
+        copy.logDate = correctedLogDate
+        didChange = true
+      }
+    }
+    guard didChange else { return false }
+
+    do {
+      try modelContext.save()
+    } catch {
+      modelContext.rollback()
+      refreshRecords()
+      ICloudSyncManager.shared.handleSaveError(error)
+      throw error
+    }
+    refreshRecords()
+    return true
+  }
+
   override func refreshRecords() {
     let descriptor = FetchDescriptor<SDBatteryRecord>(
       sortBy: [SortDescriptor(\.logDate, order: .reverse)]

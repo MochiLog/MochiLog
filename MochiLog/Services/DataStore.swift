@@ -135,6 +135,16 @@ class DataStore: ObservableObject {
     fatalError("Subclass must override applyDeviceProfile")
   }
 
+  /// 原本ログの再取り込み時に既存レコードの欠損項目（初使用日）や誤った過去キャッシュ日付を安全に修復する
+  @discardableResult
+  func repairRecord(
+    id: UUID,
+    firstUseDateIfMissing: Date?,
+    correctedLogDate: Date?
+  ) throws -> Bool {
+    fatalError("Subclass must override repairRecord")
+  }
+
   // MARK: - Factory
 
   /// OS バージョンに応じた DataStore を生成

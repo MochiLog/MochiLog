@@ -2332,6 +2332,58 @@
           }
         }
       }
+    },
+    "import_stale_battery_measurement" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Analyseprotokoll enthält nur zwischengespeicherte Batteriedaten eines früheren Tages ohne neue Messung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This analytics log only contains cached battery data from an earlier day and has no new measurement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este registro de análisis solo contiene datos de batería en caché de un día anterior sin ninguna medición nueva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce journal d'analyse ne contient que des données de batterie en cache d'un jour précédent, sans nouvelle mesure."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この解析ログのバッテリー情報は過去日のキャッシュのみのため、新しい記録は含まれていません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 분석 로그에는 이전 날짜의 캐시된 배터리 데이터만 포함되어 있어 새 측정값이 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此分析日志仅包含之前日期的缓存电池数据，没有新的测量记录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此分析日誌僅包含先前日期的快取電池資料，沒有新的測量記錄。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
