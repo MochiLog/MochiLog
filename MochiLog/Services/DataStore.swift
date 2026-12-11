@@ -117,7 +117,7 @@ class DataStore: ObservableObject {
     let storage: String?
     let ram: String?
     let physicalDeviceID: UUID?
-    let manufactureDate: Date?
+    let manufactureDate: String?
     let firstUseDate: Date?
     let cycleCount: Int
     let designCapacity: Int

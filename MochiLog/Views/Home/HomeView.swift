@@ -823,12 +823,13 @@ struct HomeView: View {
           pendingRecordDeletion = nil
         }
       } message: {
-        Text(
-          String(
-            format: L10n.string("records_delete_message", table: "Home"),
-            pendingRecordDeletion?.ids.count ?? 0)
-            + (dataStore.isICloudEnabled
-              ? "\n" + L10n.string("records_delete_sync_notice", table: "Home") : ""))
+        let baseMessage = String(
+          format: L10n.string("records_delete_message", table: "Home"),
+          pendingRecordDeletion?.ids.count ?? 0)
+        let syncNotice =
+          dataStore.isICloudEnabled
+          ? "\n" + L10n.string("records_delete_sync_notice", table: "Home") : ""
+        Text(baseMessage + syncNotice)
       }
       .alert(
         L10n.string("records_delete_title", table: "Home"),
@@ -1364,13 +1365,15 @@ struct HomeView: View {
 /// SharedImportQueue の変更購読をバッチ結果シート内に局所化し、HomeView 全体の再描画を防ぐラッパー
 private struct HomeBatchImportSheetHost: View {
   @ObservedObject private var sharedImports = SharedImportQueue.shared
-  let onSelectForManualImport: (FileImportResult) -> Void
+  let onResolve: (FileImportResult) -> Void
+  let onDismiss: () -> Void
 
   var body: some View {
     BatchImportResultView(
       results: $sharedImports.results,
       isAutomaticRepair: sharedImports.isAutomaticRepairActive,
-      onSelectForManualImport: onSelectForManualImport
+      onResolve: onResolve,
+      onDismiss: onDismiss
     )
   }
 }
