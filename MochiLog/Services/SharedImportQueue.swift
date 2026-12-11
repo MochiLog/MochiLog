@@ -176,6 +176,22 @@ final class SharedImportQueue: ObservableObject {
         try? FileManager.default.removeItem(at: url)
       }
     }
+    // ZIP インポートで展開された一時ファイルは消費完了後に必ず掃除し、空の展開フォルダも削除する
+    let fm = FileManager.default
+    let zipRoot =
+      fm.temporaryDirectory.appendingPathComponent("MochiLogZipImports", isDirectory: true)
+      .standardizedFileURL.resolvingSymlinksInPath().path + "/"
+    let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
+    if resolved.path.hasPrefix(zipRoot) {
+      try? fm.removeItem(at: resolved)
+      var parent = resolved.deletingLastPathComponent()
+      while parent.path.hasPrefix(zipRoot) {
+        let remaining = (try? fm.contentsOfDirectory(atPath: parent.path)) ?? []
+        guard remaining.isEmpty else { break }
+        try? fm.removeItem(at: parent)
+        parent = parent.deletingLastPathComponent()
+      }
+    }
     for scope in scopes.removeValue(forKey: url) ?? [] {
       scope.stopAccessingSecurityScopedResource()
     }

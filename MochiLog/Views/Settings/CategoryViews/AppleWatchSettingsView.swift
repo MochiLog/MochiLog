@@ -26,7 +26,8 @@ struct AppleWatchSettingsView: View {
         if let watch = watchToRemove {
           Text(
             String(
-              format: L10n.string("remove_watch_confirm_specific", table: "Settings"), watch))
+              format: L10n.string("remove_watch_confirm_specific", table: "Settings"),
+              DeviceLibrary.localizedName(for: watch)))
         }
       }
       .alert(

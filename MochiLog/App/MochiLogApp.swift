@@ -253,16 +253,18 @@ struct MochiLogWindowContent: View {
 
 /// アプリのルートビュー。iCloud設定に応じてDataStoreを動的に切り替える責務を持つ。
 struct MochiLogRootView: View {
+  /// マルチウィンドウ構成でも複数 ModelContainer が並立しないようアプリ単位で共有する
+  private static let sharedStore: DataStore = makeInitialStore()
+
   @ObservedObject private var languageSettings = LanguageSettings.shared
   private let appSettings = AppSettings.shared
-  @StateObject private var dataStore: DataStore
+  @ObservedObject private var dataStore: DataStore
   @State private var viewID = UUID()
   @State private var isReloading = false
+  @State private var reloadTask: Task<Void, Never>?
 
   init() {
-    // @StateObject の @autoclosure 内で DataStore 生成と ICloudSyncManager 登録を完結させ、
-    // View 再初期化時の重複スタック構築と登録上書きを防ぐ
-    _dataStore = StateObject(wrappedValue: Self.makeInitialStore())
+    _dataStore = ObservedObject(wrappedValue: Self.sharedStore)
   }
 
   private static func makeInitialStore() -> DataStore {
@@ -304,14 +306,12 @@ struct MochiLogRootView: View {
 
   var body: some View {
     ZStack {
-      // メインコンテンツ
+      // メインコンテンツ（iPad のフレームレート低下を防ぐため常時 .blur(radius: 0) は付けない）
       MainTabView()
         .environmentObject(dataStore)
         .environment(\.locale, L10n.locale)
         .id("\(viewID)-\(languageSettings.selection.rawValue)")
-        .allowsHitTesting(!isReloading)  // リロード中は操作無効（見た目は変えない）
-        .blur(radius: isReloading ? 1.5 : 0)  // 少しぼかす
-        .animation(.easeInOut(duration: 0.5), value: isReloading)  // ぼかしのアニメーション
+        .allowsHitTesting(!isReloading)  // リロード中は操作無効（全画面オーバーレイで覆う）
         .task {
           // アプリ起動時にマイグレーションを実行
           dataStore.runMigrations()
@@ -324,11 +324,18 @@ struct MochiLogRootView: View {
             MacTransferManager.shared.observeSavedRecords(records)
           }
         }
-        .onReceive(dataStore.$recordsDescending.combineLatest(
-          appSettings.$showingSampleData.removeDuplicates())
-        ) { records, sampleMode in
+        .onReceive(
+          dataStore.$recordsDescending.combineLatest(
+            appSettings.$showingSampleData.removeDuplicates(),
+            appSettings.$analysisDataSource.removeDuplicates()
+          )
+        ) { records, sampleMode, dataSource in
           let watchRecords = sampleMode ? SampleDataProvider.generateSampleRecords() : records
-          WatchConnectivityManager.shared.sendRecordsToWatch(watchRecords, isSampleMode: sampleMode)
+          WatchConnectivityManager.shared.sendRecordsToWatch(
+            watchRecords,
+            isSampleMode: sampleMode,
+            analysisDataSource: dataSource.rawValue
+          )
         }
 
       // ローディングオーバーレイ
@@ -375,34 +382,35 @@ struct MochiLogRootView: View {
   }
 
   private func reloadDataStore(delay: Double = 0.1, preserveTabIndex: Int? = nil) {
-    // 遅延実行
-    DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+    // 連続トグル時の多段タイマー競合を防ぐため、既存タスクをキャンセルして単一 Task で直列化する
+    reloadTask?.cancel()
+    reloadTask = Task { @MainActor in
+      let initialDelayNs = UInt64(max(0, (delay + 0.2) * 1_000_000_000))
+      try? await Task.sleep(nanoseconds: initialDelayNs)
+      guard !Task.isCancelled else { return }
 
-      // ある程度待機してから新しいストアを作成・適用
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-        let isEnabled = appSettings.iCloudSyncEnabled
-        print("DataStore再構成開始: iCloud \(isEnabled ? "有効" : "無効")")
+      let isEnabled = appSettings.iCloudSyncEnabled
+      print("DataStore再構成開始: iCloud \(isEnabled ? "有効" : "無効")")
 
-        // iOS 17+ ではアプリ再起動なしで ModelContainer を新しい CloudKit 設定へ切り替える
-        // 画面階層（viewID）は破棄しないため、設定画面に留まったままシームレスに反映される
-        if #available(iOS 17, *) {
-          let reconfigured = dataStore.reconfigure(iCloudEnabled: isEnabled)
-          print("DataStore再構成完了: success=\(reconfigured), iCloud=\(dataStore.isICloudEnabled)")
-        } else {
-          dataStore.refreshRecords()
-        }
+      // iOS 17+ ではアプリ再起動なしで ModelContainer を新しい CloudKit 設定へ切り替える
+      // 画面階層（viewID）は破棄しないため、設定画面に留まったままシームレスに反映される
+      if #available(iOS 17, *) {
+        let reconfigured = dataStore.reconfigure(iCloudEnabled: isEnabled)
+        print("DataStore再構成完了: success=\(reconfigured), iCloud=\(dataStore.isICloudEnabled)")
+      } else {
+        dataStore.refreshRecords()
+      }
 
-        // タブインデックスを復元
-        if let tabIndex = preserveTabIndex {
-          appSettings.selectedTabIndex = tabIndex
-        }
+      // タブインデックスを復元
+      if let tabIndex = preserveTabIndex {
+        appSettings.selectedTabIndex = tabIndex
+      }
 
-        // 完了したら、文字が読める程度の時間を確保してから消す
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-          withAnimation(.easeInOut(duration: 0.5)) {
-            self.isReloading = false
-          }
-        }
+      // 完了したら、文字が読める程度の時間を確保してから消す
+      try? await Task.sleep(nanoseconds: 500_000_000)
+      guard !Task.isCancelled else { return }
+      withAnimation(.easeInOut(duration: 0.4)) {
+        self.isReloading = false
       }
     }
   }

@@ -27,11 +27,21 @@ struct ActivityViewController: UIViewControllerRepresentable {
       activityItems: items,
       applicationActivities: nil
     )
+    // iPad でのポップオーバー表示時にソースアンカー欠落によるレイアウト破綻・クラッシュを防ぐ
+    if let popover = controller.popoverPresentationController {
+      popover.permittedArrowDirections = []
+    }
     return controller
   }
 
   func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {
-    // 更新不要
+    if let popover = uiViewController.popoverPresentationController, popover.sourceView == nil,
+      let anchorView = uiViewController.presentingViewController?.view ?? uiViewController.view
+    {
+      popover.sourceView = anchorView
+      popover.sourceRect = CGRect(
+        x: anchorView.bounds.midX, y: anchorView.bounds.midY, width: 1, height: 1)
+    }
   }
 }
 

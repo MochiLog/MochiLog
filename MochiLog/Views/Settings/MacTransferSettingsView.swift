@@ -258,6 +258,23 @@ struct MacTransferSettingsView: View {
               }
               .buttonStyle(.borderless)
               .accessibilityLabel(L10n.text("mt_unpair_button", table: "MacTransfer"))
+              .confirmationDialog(
+                L10n.text("mt_unpair_title", table: "MacTransfer"),
+                isPresented: Binding(
+                  get: { unpairHostID == paired.hostID },
+                  set: { if !$0 && unpairHostID == paired.hostID { unpairHostID = nil } }
+                ),
+                titleVisibility: .visible
+              ) {
+                Button(L10n.text("mt_unpair_button", table: "MacTransfer"), role: .destructive) {
+                  do { try manager.unpair(paired.hostID) } catch {
+                    errorMessage = manager.settingsErrorMessage(error, phase: "unpair")
+                  }
+                  unpairHostID = nil
+                }
+              } message: {
+                Text(L10n.text("mt_unpair_detail", table: "MacTransfer"))
+              }
             }
           }
           if !manager.pendingRevocations.isEmpty {
@@ -315,23 +332,6 @@ struct MacTransferSettingsView: View {
             .font(.caption).foregroundStyle(.secondary)
         }
       }
-    }
-    .confirmationDialog(
-      L10n.text("mt_unpair_title", table: "MacTransfer"),
-      isPresented: Binding(
-        get: { unpairHostID != nil },
-        set: { if !$0 { unpairHostID = nil } }), titleVisibility: .visible
-    ) {
-      Button(L10n.text("mt_unpair_button", table: "MacTransfer"), role: .destructive) {
-        if let unpairHostID {
-          do { try manager.unpair(unpairHostID) } catch {
-            errorMessage = manager.settingsErrorMessage(error, phase: "unpair")
-          }
-        }
-        unpairHostID = nil
-      }
-    } message: {
-      Text(L10n.text("mt_unpair_detail", table: "MacTransfer"))
     }
     .formStyle(.grouped)
     .modifier(SettingsListTopMargin())

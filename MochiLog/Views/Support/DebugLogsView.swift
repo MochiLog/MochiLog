@@ -23,7 +23,7 @@ struct DebugLogsView: View {
         if wide {
           Divider()
           if let selected {
-            DebugLogDetailContentView(entry: selected)
+            DebugLogDetailContentView(entry: selected, isEmbedded: true)
               .frame(maxWidth: .infinity).id(selected.id)
           } else {
             VStack(spacing: 12) {
@@ -54,11 +54,27 @@ struct DebugLogsView: View {
           Image(systemName: "trash")
         }.disabled(days.isEmpty || loading)
           .accessibilityLabel(L10n.string("clear_all_logs", table: "Home"))
+          .confirmationDialog(
+            L10n.string("delete_all_logs_confirm", table: "Home"),
+            isPresented: $showingDeleteAllConfirm, titleVisibility: .visible
+          ) {
+            Button(L10n.string("delete", table: "Common"), role: .destructive) {
+              Task {
+                await Task.detached { ErrorLogStore.shared.clearAll() }.value
+                selectedID = nil; revision += 1
+              }
+            }
+          }
       }
     }
     .task(id: Request(revision: revision, query: query)) {
-      loading = true
       let query = query
+      // 検索入力中は短いデバウンスを挟み、毎キー入力での全件I/Oを避ける
+      if !query.isEmpty {
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        guard !Task.isCancelled else { return }
+      }
+      loading = true
       let loaded = await Task.detached(priority: .userInitiated) {
         #if DEBUG && targetEnvironment(simulator)
           if ProcessInfo.processInfo.environment["MOCHI_ERROR_LOG_UI"] == "1",
@@ -76,17 +92,6 @@ struct DebugLogsView: View {
       days = loaded
       if selected == nil { selectedID = days.first?.entries.first?.id }
       loading = false
-    }
-    .confirmationDialog(
-      L10n.string("delete_all_logs_confirm", table: "Home"),
-      isPresented: $showingDeleteAllConfirm, titleVisibility: .visible
-    ) {
-      Button(L10n.string("delete", table: "Common"), role: .destructive) {
-        Task {
-          await Task.detached { ErrorLogStore.shared.clearAll() }.value
-          selectedID = nil; revision += 1
-        }
-      }
     }
   }
 
@@ -160,12 +165,14 @@ struct DebugLogsView: View {
 
 struct DebugLogDetailContentView: View {
   let entry: ErrorLogEntry
+  var isEmbedded: Bool = false
   @State private var rawText = ""
   @State private var pages: [String] = []
   @State private var page = 0
   @State private var loading = true
   @State private var loadError: String?
   @State private var shareFileURL: URL?
+  @State private var temporaryShareFileURL: URL?
   @State private var revision = 0
 
   private struct Request: Hashable { let id: String; let revision: Int }
@@ -213,9 +220,12 @@ struct DebugLogDetailContentView: View {
       }
     }
     .listStyle(.insetGrouped)
-    .navigationTitle(L10n.string("log_details", table: "Records"))
-    .navigationBarTitleDisplayMode(.inline)
+    .modifier(DebugLogDetailNavigationTitle(isEmbedded: isEmbedded))
+    .onDisappear {
+      cleanupTemporaryShareFile()
+    }
     .task(id: Request(id: entry.id, revision: revision)) {
+      cleanupTemporaryShareFile()
       loading = true
       let entry = entry
       let snapshot = await Task.detached(priority: .userInitiated) {
@@ -225,20 +235,54 @@ struct DebugLogDetailContentView: View {
             try original.map { try String(contentsOf: $0, encoding: .utf8) }
             ?? entry.rawTextPreview ?? ""
           let url: URL
+          let isTemp: Bool
           if let original {
             url = original
+            isTemp = false
           } else {
-            url = FileManager.default.temporaryDirectory.appendingPathComponent(entry.id)
+            url = FileManager.default.temporaryDirectory.appendingPathComponent(
+              "mochilog-error-\(entry.id).json")
             try JSONEncoder().encode(entry).write(to: url, options: .atomic)
+            isTemp = true
           }
-          return (text, DiagnosticLogViewer.pages(text), Optional(url), Optional<String>.none)
+          return (
+            text, DiagnosticLogViewer.pages(text), Optional(url), isTemp, Optional<String>.none
+          )
         } catch {
-          return ("", [String](), Optional<URL>.none, Optional(error.localizedDescription))
+          return ("", [String](), Optional<URL>.none, false, Optional(error.localizedDescription))
         }
       }.value
-      guard !Task.isCancelled else { return }
+      if Task.isCancelled {
+        if snapshot.3, let tempURL = snapshot.2 {
+          try? FileManager.default.removeItem(at: tempURL)
+        }
+        return
+      }
       rawText = snapshot.0; pages = snapshot.1; shareFileURL = snapshot.2
-      loadError = snapshot.3; page = 0; loading = false
+      temporaryShareFileURL = snapshot.3 ? snapshot.2 : nil
+      loadError = snapshot.4; page = 0; loading = false
+    }
+  }
+
+  /// 一時生成した共有用ログファイルを削除する
+  private func cleanupTemporaryShareFile() {
+    guard let tempURL = temporaryShareFileURL else { return }
+    temporaryShareFileURL = nil
+    try? FileManager.default.removeItem(at: tempURL)
+  }
+}
+
+/// 2カラム埋め込み時は親ビューのタイトルを上書きしないように制御するモディファイア
+private struct DebugLogDetailNavigationTitle: ViewModifier {
+  let isEmbedded: Bool
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if isEmbedded {
+      content
+    } else {
+      content
+        .navigationTitle(L10n.string("log_details", table: "Records"))
+        .navigationBarTitleDisplayMode(.inline)
     }
   }
 }

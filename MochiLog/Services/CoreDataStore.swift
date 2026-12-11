@@ -425,7 +425,9 @@ final class CoreDataStore: DataStore {
     let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
     request.sortDescriptors = [NSSortDescriptor(key: "logDate", ascending: false)]
     let cdRecords = (try? viewContext.fetch(request)) ?? []
-    DeviceLibraryMigrations.repairIfNeeded(cdRecords, in: viewContext)
+    if !viewContext.hasChanges {
+      DeviceLibraryMigrations.repairIfNeeded(cdRecords, in: viewContext)
+    }
     let records = cdRecords.map { $0.toBatteryRecord() }
     updateCachedRecords(records)
   }

@@ -31,6 +31,20 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   /// サンプルモードかどうか（iPhone側の設定を同期）
   @Published private(set) var isSampleMode = false
 
+  /// iPhone側の分析基準（"nominal" または "actual"）
+  @Published private(set) var analysisDataSource: String = "nominal"
+
+  /// 現在の分析基準に応じた表示用ヘルスパーセントを返す
+  func displayedHealth(for record: WatchBatteryRecord) -> Int? {
+    analysisDataSource == "actual"
+      ? record.displayedHealthPercent : record.displayedNominalHealthPercent
+  }
+
+  /// 現在の分析基準に応じた表示用ヘルステキストを返す
+  func displayedHealthText(for record: WatchBatteryRecord) -> String {
+    WatchBatteryRecord.percentageText(displayedHealth(for: record))
+  }
+
   // MARK: - プライベートプロパティ
 
   private var session: WCSession?
@@ -62,7 +76,8 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
           let decoded = try decoder.decode([WatchBatteryRecord].self, from: Data(contentsOf: file))
             .sorted { $0.logDate > $1.logDate }
           records = decoded
-          groupedDevices = Self.buildGroupedDevices(fromSortedRecords: decoded)
+          groupedDevices = Self.buildGroupedDevices(
+            fromSortedRecords: decoded, analysisDataSource: analysisDataSource)
           isSampleMode = true
         } catch { print("Screenshot fixture load failed: \(error)") }
         return
@@ -120,6 +135,11 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
   /// 受信したデータを処理
   private func handleReceivedData(_ data: [String: Any]) {
+    if data["transferringFile"] as? Bool == true {
+      // 大容量スナップショットは直後に didReceive file: で到着するためエラーにしない
+      syncError = nil
+      return
+    }
     if data["error"] != nil {
       syncError = L10n.string("watch_no_data")
       return
@@ -128,43 +148,76 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
     do {
       let snapshot = try WatchRecordSnapshot<WatchBatteryRecord>(context: data)
-      guard snapshot.canFollow(receivedSnapshot) else {
-        print("[WatchConnectivity] Ignored a superseded record snapshot")
-        return
-      }
-      let unchanged = receivedSnapshot.map { snapshot.hasSameContent(as: $0) } ?? false
-      receivedSnapshot = snapshot
-      if !unchanged {
-        let sorted = snapshot.records.sorted { $0.logDate > $1.logDate }
-        records = sorted
-        groupedDevices = Self.buildGroupedDevices(fromSortedRecords: sorted)
-        isSampleMode = snapshot.isSampleMode
-        lastSyncDate = snapshot.syncTimestamp.map { Date(timeIntervalSince1970: $0) }
-        print("[WatchConnectivity] Applied \(snapshot.records.count) records")
-      }
-      if let language = data["appLanguage"] as? String,
-        let selection = AppLanguage(rawValue: language),
-        LanguageSettings.shared.selection != selection
-      {
-        LanguageSettings.shared.selection = selection
-      }
-      syncError = nil
+      applySnapshot(snapshot, appLanguage: data["appLanguage"] as? String)
     } catch {
       syncError = L10n.string("watch_load_failed")
       print("[WatchConnectivity] データのデコードに失敗: \(error)")
     }
   }
 
+  /// transferFile で受信した大容量スナップショットを適用する
+  private func handleReceivedFile(payload: Data, metadata: [String: Any]) {
+    do {
+      let compressed = metadata["compressed"] as? Bool ?? false
+      let rawData =
+        compressed ? (try (payload as NSData).decompressed(using: .lzfse) as Data) : payload
+      let snapshot = try WatchRecordSnapshot<WatchBatteryRecord>(
+        rawRecordsData: rawData,
+        isSampleMode: metadata["isSampleMode"] as? Bool ?? false,
+        syncTimestamp: (metadata["syncDate"] as? TimeInterval).flatMap { $0.isFinite ? $0 : nil },
+        analysisDataSource: metadata["analysisDataSource"] as? String
+      )
+      applySnapshot(snapshot, appLanguage: metadata["appLanguage"] as? String)
+    } catch {
+      syncError = L10n.string("watch_load_failed")
+      print("[WatchConnectivity] ファイルスナップショットのデコードに失敗: \(error)")
+    }
+  }
+
+  private func applySnapshot(
+    _ snapshot: WatchRecordSnapshot<WatchBatteryRecord>,
+    appLanguage: String?
+  ) {
+    guard snapshot.canFollow(receivedSnapshot) else {
+      print("[WatchConnectivity] Ignored a superseded record snapshot")
+      return
+    }
+    let unchanged = receivedSnapshot.map { snapshot.hasSameContent(as: $0) } ?? false
+    receivedSnapshot = snapshot
+    let resolvedSource = snapshot.analysisDataSource ?? "nominal"
+    if !unchanged || analysisDataSource != resolvedSource {
+      analysisDataSource = resolvedSource
+      let sorted = snapshot.records.sorted { $0.logDate > $1.logDate }
+      records = sorted
+      groupedDevices = Self.buildGroupedDevices(
+        fromSortedRecords: sorted, analysisDataSource: resolvedSource)
+      isSampleMode = snapshot.isSampleMode
+      lastSyncDate = snapshot.syncTimestamp.map { Date(timeIntervalSince1970: $0) }
+      print("[WatchConnectivity] Applied \(snapshot.records.count) records (source=\(resolvedSource))")
+    }
+    if let language = appLanguage,
+      let selection = AppLanguage(rawValue: language),
+      LanguageSettings.shared.selection != selection
+    {
+      LanguageSettings.shared.selection = selection
+    }
+    syncError = nil
+  }
+
   /// 降順ソート済みレコードからデバイス別グループを1回で構築する
-  private static func buildGroupedDevices(fromSortedRecords sortedRecords: [WatchBatteryRecord])
-    -> [DeviceGroup]
-  {
+  private static func buildGroupedDevices(
+    fromSortedRecords sortedRecords: [WatchBatteryRecord],
+    analysisDataSource: String
+  ) -> [DeviceGroup] {
     let grouped = Dictionary(grouping: sortedRecords) { $0.deviceName }
     return grouped.compactMap { name, deviceRecords in
       guard let latestRecord = deviceRecords.first else { return nil }
+      let latestHealth =
+        analysisDataSource == "actual"
+        ? latestRecord.displayedHealthPercent : latestRecord.displayedNominalHealthPercent
       return DeviceGroup(
         name: name,
-        latestHealth: latestRecord.displayedHealthPercent,
+        latestHealth: latestHealth,
         latestCycleCount: latestRecord.cycleCount,
         records: deviceRecords
       )
@@ -230,6 +283,18 @@ extension WatchConnectivityManager: WCSessionDelegate {
     Task { @MainActor in
       print("[WatchConnectivity] メッセージを受信しました")
       handleReceivedData(message)
+    }
+  }
+
+  /// 大容量スナップショットファイルを受信したとき（リターン後にOSが一時ファイルを削除するため同期読み込みする）
+  nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
+    let metadata = file.metadata ?? [:]
+    guard metadata["type"] as? String == "watchSnapshot",
+      let payload = try? Data(contentsOf: file.fileURL)
+    else { return }
+    Task { @MainActor in
+      self.isSyncing = false
+      self.handleReceivedFile(payload: payload, metadata: metadata)
     }
   }
 

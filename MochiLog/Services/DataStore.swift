@@ -114,13 +114,17 @@ class DataStore: ObservableObject {
     let deviceModelCode: String?
     let osVersion: String?
     let productSku: String?
+    let storage: String?
+    let ram: String?
     let physicalDeviceID: UUID?
+    let manufactureDate: Date?
     let firstUseDate: Date?
     let cycleCount: Int
     let designCapacity: Int
     let nominalCapacity: Int
     let rawCapacity: Int
     let lowRateCapacity: Int?
+    let deflator: Double?
     let settingsDisplayPercent: Int?
     let diagnosticResult: String?
     let avgTemp: Double?
@@ -139,13 +143,17 @@ class DataStore: ObservableObject {
       deviceModelCode = r.deviceModelCode
       osVersion = r.osVersion
       productSku = r.productSku
+      storage = r.storage
+      ram = r.ram
       physicalDeviceID = r.physicalDeviceID
+      manufactureDate = r.manufactureDate
       firstUseDate = r.firstUseDate
       cycleCount = r.cycleCount
       designCapacity = r.designCapacity
       nominalCapacity = r.nominalCapacity
       rawCapacity = r.rawCapacity
       lowRateCapacity = r.lowRateCapacity
+      deflator = r.deflator
       settingsDisplayPercent = r.settingsDisplayPercent
       diagnosticResult = r.diagnosticResult
       avgTemp = r.avgTemp

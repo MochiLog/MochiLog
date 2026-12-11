@@ -42,7 +42,10 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
         task.progress.totalUnitCount = 100
         task.progress.completedUnitCount = 1
         task.expirationHandler = {
-          Task { @MainActor in owner.finish(success: false, key: "local_pair_expired") }
+          Task { @MainActor in
+            guard owner.processing === task else { return }
+            owner.finish(success: false, key: "local_pair_expired")
+          }
         }
         owner.launch()
       }
@@ -80,7 +83,10 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
         )
         self.background = UIApplication.shared.beginBackgroundTask(withName: "MochiLog OS pairing")
         { [weak self] in
-          Task { @MainActor [weak self] in self?.finish(success: false, key: "local_pair_expired") }
+          Task { @MainActor [weak self] in
+            guard let self, self.token == attempt else { return }
+            self.finish(success: false, key: "local_pair_expired")
+          }
         }
         MacTransferManager.appendDebugEvent(
           "Local pairing: continued processing unavailable; limited OS background time")
@@ -89,7 +95,8 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
     }
     timeout = Task { [weak self] in
       do { try await Task.sleep(for: .seconds(300)) } catch { return }
-      self?.finish(success: false, key: "local_pair_expired")
+      guard let self, self.token == attempt else { return }
+      self.finish(success: false, key: "local_pair_expired")
     }
     // Notifications are optional; the OS task banner and in-app screen also show the code.
     if requestNotifications {

@@ -10,15 +10,16 @@ struct ContentView: View {
 struct MochiCardSurface: ViewModifier {
   @Environment(\.colorScheme) private var colorScheme
   let cornerRadius: CGFloat
+  var showsShadow: Bool = true
 
   func body(content: Content) -> some View {
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     content
       .background {
         // 影はカード本体ではなく背景の単純な角丸シェイプにのみ適用し、
-        // 巨大な子階層（iPadの多数カード等）に対するオフスクリーン描画を防ぐ。
+        // 巨大な子階層（iPadの多数カード等）では showsShadow = false で毎フレームの再合成を防ぐ。
         // ダークモード時は影の透明度が0のためモディファイア自体を省略する。
-        if colorScheme == .dark {
+        if colorScheme == .dark || !showsShadow {
           shape.fill(Color(uiColor: .secondarySystemGroupedBackground))
         } else {
           shape
@@ -116,7 +117,7 @@ struct MochiEmptyStateView<Actions: View>: View {
 }
 
 extension View {
-  func mochiCard(cornerRadius: CGFloat = 24) -> some View {
-    modifier(MochiCardSurface(cornerRadius: cornerRadius))
+  func mochiCard(cornerRadius: CGFloat = 24, showsShadow: Bool = true) -> some View {
+    modifier(MochiCardSurface(cornerRadius: cornerRadius, showsShadow: showsShadow))
   }
 }

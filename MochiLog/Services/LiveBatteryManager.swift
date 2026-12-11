@@ -427,10 +427,10 @@ final class LiveBatteryManager: ObservableObject {
       let route: NWEndpoint = .hostPort(host: .ipv4(ip), port: endpointPort)
       if !routes.contains(route) { routes.append(route) }
     }
-    add(
-      pairing.manualHostAddress, pairing.lanPort ?? (pairing.platform == "windows" ? 54556 : 54555))
-    for address in pairing.lanAddresses ?? [] { add(address, pairing.lanPort) }
-    add(pairing.tailnetAddress, pairing.tailnetPort)
+    let defaultPort = pairing.lanPort ?? (pairing.platform?.lowercased() == "windows" ? 54556 : 54555)
+    add(pairing.manualHostAddress, defaultPort)
+    for address in pairing.lanAddresses ?? [] { add(address, defaultPort) }
+    add(pairing.tailnetAddress, pairing.tailnetPort ?? defaultPort)
     #if DEBUG
       if ProcessInfo.processInfo.environment["MOCHI_LIVE_BATTERY_PORT"] != nil { return routes }
     #endif

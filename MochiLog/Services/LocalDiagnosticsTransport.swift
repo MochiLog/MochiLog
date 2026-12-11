@@ -257,7 +257,20 @@ nonisolated enum LocalDiagnosticsTransport {
       }
       var candidates: [(String, String?, String)] = []; var seen: Set<String> = []
       for (directory, source) in directories {
-        let entries = directory == "/" ? root : (try? listing(directory)) ?? []
+        try cancellation?.check()
+        let entries: [String]
+        if directory == "/" {
+          entries = root
+        } else {
+          do {
+            entries = try listing(directory)
+          } catch is CancellationError {
+            // キャンセル例外だけは握りつぶさず即座に伝播させる
+            throw CancellationError()
+          } catch {
+            entries = []
+          }
+        }
         for entry in entries {
           let name = (entry as NSString).lastPathComponent
           guard name.hasPrefix("Analytics-"), name.hasSuffix(".ips.ca.synced") else { continue }

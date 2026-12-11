@@ -69,6 +69,8 @@ final class ICloudSyncManager: ObservableObject {
 
   /// 連続する CloudKit リモート変更通知をまとめて反映するためのデバウンス作業
   private var pendingRemoteRefreshWorkItem: DispatchWorkItem?
+  /// CloudKit イベントおよび OSLog 遅延取得の世代管理（古いエラー詳細の復活・切替後汚染を防ぐ）
+  private var eventGeneration: UInt64 = 0
   /// 直前に処理した永続履歴トークン（同一トークンの重複通知を抑制）
   nonisolated private let remoteTokenLock = NSLock()
   nonisolated(unsafe) private var lastRemoteHistoryToken: NSObject?
@@ -76,6 +78,18 @@ final class ICloudSyncManager: ObservableObject {
   /// DataStoreを登録する（AppDelegate/初期化時に呼ぶ）
   func register(dataStore: DataStore) {
     self.dataStore = dataStore
+  }
+
+  /// SwiftDataStore 再構成時に旧コンテナの通知・デバウンス・履歴トークン・表示ステータスを初期化する
+  func resetForReconfigure(iCloudEnabled: Bool) {
+    eventGeneration &+= 1
+    pendingRemoteRefreshWorkItem?.cancel()
+    pendingRemoteRefreshWorkItem = nil
+    remoteTokenLock.lock()
+    lastRemoteHistoryToken = nil
+    remoteTokenLock.unlock()
+    lastSyncStatus = .idle
+    lastErrorLog = nil
   }
 
   /// フォアグラウンド復帰時などにローカルストアの最新内容（バックグラウンド受信分を含む）を再読込する
@@ -149,7 +163,13 @@ final class ICloudSyncManager: ObservableObject {
     if let error = event.error {
       let logText = logCloudKitError(error, eventType: event.type)
 
-      Task { @MainActor in
+      Task { @MainActor [weak self] in
+        guard let self,
+          self.dataStore?.isICloudEnabled == true,
+          AppSettings.shared.iCloudSyncEnabled
+        else { return }
+        self.eventGeneration &+= 1
+        let capturedGeneration = self.eventGeneration
         if let ckError = self.extractCKError(error), ckError.code == .notAuthenticated {
           self.lastSyncStatus = .notAuthenticated
           Task { await self.logAccountStatus() }
@@ -159,10 +179,13 @@ final class ICloudSyncManager: ObservableObject {
         let details = await Task.detached(priority: .utility) {
           Self.coreDataLogDetails()
         }.value
+        // OSLog 走査中に後続の同期成功や iCloud OFF が発生していた場合は古いエラー詳細で上書きしない
+        guard self.eventGeneration == capturedGeneration,
+          self.dataStore?.isICloudEnabled == true,
+          AppSettings.shared.iCloudSyncEnabled
+        else { return }
         let finalLog = "[\(Date().formatted())]\n" + logText + details
-
         self.lastErrorLog = finalLog
-
       }
       return
     }
@@ -170,7 +193,11 @@ final class ICloudSyncManager: ObservableObject {
     let isEnded = event.endDate != nil
     let eventType = event.type
     Task { @MainActor [weak self] in
-      guard let self else { return }
+      guard let self,
+        self.dataStore?.isICloudEnabled == true,
+        AppSettings.shared.iCloudSyncEnabled
+      else { return }
+      self.eventGeneration &+= 1
       if !isEnded {
         if self.lastSyncStatus != .syncing {
           self.lastSyncStatus = .syncing
@@ -518,7 +545,8 @@ final class ICloudSyncManager: ObservableObject {
           guard existingIDs.insert(recordID).inserted else { continue }
 
           let localSnap = conflict.objectSnapshot ?? [:]
-          let serverSnap = conflict.cachedSnapshot ?? [:]
+          // 行キャッシュに未載のサーバー側スナップショットは persistedSnapshot へフォールバックする
+          let serverSnap = conflict.persistedSnapshot ?? conflict.cachedSnapshot ?? [:]
 
           appended.append(
             SyncConflictItem(

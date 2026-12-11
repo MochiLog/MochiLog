@@ -6,6 +6,7 @@ struct RegisteredWatchSelectSheet: View {
   @ObservedObject var appSettings = AppSettings.shared
 
   let onSelect: (String) -> Void
+  var onSelectOtherModel: (() -> Void)? = nil
 
   var body: some View {
     NavigationStack {
@@ -15,7 +16,7 @@ struct RegisteredWatchSelectSheet: View {
             // Buttonではなく行全体をタップ可能にする
             HStack {
               Label {
-                Text(watchModel)
+                Text(DeviceLibrary.localizedName(for: watchModel))
               } icon: {
                 Image(systemName: "applewatch")
                   .foregroundStyle(appSettings.accentColor.color)
@@ -27,16 +28,32 @@ struct RegisteredWatchSelectSheet: View {
             }
             .contentShape(Rectangle())
             .onTapGesture {
-              let selected = watchModel
+              // onDismiss との競合で pendingParseResult が先にクリアされないよう同期実行してから閉じる
+              onSelect(watchModel)
               dismiss()
-              // シートを閉じた直後にコールバックを実行
-              DispatchQueue.main.async {
-                onSelect(selected)
-              }
             }
           }
         } header: {
           Text(L10n.string("select_registered_watch", table: "Settings"))
+        }
+
+        if let onSelectOtherModel {
+          Section {
+            Button {
+              onSelectOtherModel()
+            } label: {
+              HStack {
+                Label(
+                  L10n.string("select_watch", table: "Settings"),
+                  systemImage: "list.bullet"
+                )
+                Spacer()
+                Image(systemName: "chevron.right")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+              }
+            }
+          }
         }
       }
       .navigationTitle(L10n.string("select_watch", table: "Settings"))

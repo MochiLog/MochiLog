@@ -277,6 +277,18 @@ private struct MacTransferLogStorageView: View {
           showingDeleteConfirmation = true
         }
         .disabled(!hasLogs)
+        .confirmationDialog(
+          L10n.text("mt_log_delete_confirm", table: "MacTransfer"),
+          isPresented: $showingDeleteConfirmation
+        ) {
+          Button(
+            L10n.text("mt_log_delete", table: "MacTransfer"),
+            role: .destructive
+          ) {
+            manager.clearDebugLogs()
+            revision += 1
+          }
+        }
       } footer: {
         Text(L10n.text("mt_log_delete_help", table: "MacTransfer"))
       }
@@ -288,17 +300,5 @@ private struct MacTransferLogStorageView: View {
       hasLogs = result
     }
     .navigationTitle(L10n.text("mt_log_storage_title", table: "MacTransfer"))
-    .confirmationDialog(
-      L10n.text("mt_log_delete_confirm", table: "MacTransfer"),
-      isPresented: $showingDeleteConfirmation
-    ) {
-      Button(
-        L10n.text("mt_log_delete", table: "MacTransfer"),
-        role: .destructive
-      ) {
-        manager.clearDebugLogs()
-        revision += 1
-      }
-    }
   }
 }

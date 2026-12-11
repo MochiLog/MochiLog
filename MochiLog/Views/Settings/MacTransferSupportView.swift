@@ -106,7 +106,17 @@ struct MacTransferSupportView: View {
     } message: {
       Text(preparationError ?? "")
     }
-    .onAppear { manager.receiveNow() }
+    .onAppear {
+      // ペアリングがあり自動収集が有効な場合のみ最新ログを確認し、設定 OFF 時に manualReceive を勝手に立てない
+      if !manager.pairings.isEmpty && AppSettings.shared.pcAutomaticCollectionEnabled {
+        manager.receiveNow()
+      }
+    }
+    .onDisappear {
+      if !showingComposer {
+        clearPreparedFiles()
+      }
+    }
   }
 
   private func clearPreparedFiles() {

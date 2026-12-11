@@ -165,7 +165,7 @@ struct TutorialView: View {
             // 次へボタン
             Button(action: {
               withAnimation {
-                currentPage += 1
+                currentPage = min(currentPage + 1, pages.count - 1)
               }
             }) {
               Text(L10n.string("next", table: "Common"))
@@ -178,6 +178,8 @@ struct TutorialView: View {
             }
             .opacity(currentPage < pages.count - 1 ? 1 : 0)
             .allowsHitTesting(currentPage < pages.count - 1)
+            .disabled(currentPage >= pages.count - 1)
+            .accessibilityHidden(currentPage >= pages.count - 1)
 
             // 完了ボタン
             Button(action: {
@@ -194,12 +196,14 @@ struct TutorialView: View {
             }
             .opacity(currentPage >= pages.count - 1 ? 1 : 0)
             .allowsHitTesting(currentPage >= pages.count - 1)
+            .disabled(currentPage < pages.count - 1)
+            .accessibilityHidden(currentPage < pages.count - 1)
           }
 
           // 戻るボタン - 常に存在させる
           Button(action: {
             withAnimation {
-              currentPage -= 1
+              currentPage = max(currentPage - 1, 0)
             }
           }) {
             Text(L10n.string("back", table: "Common"))
@@ -208,6 +212,8 @@ struct TutorialView: View {
           }
           .opacity(currentPage > 0 ? 1 : 0)
           .allowsHitTesting(currentPage > 0)
+          .disabled(currentPage <= 0)
+          .accessibilityHidden(currentPage <= 0)
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 40)
@@ -274,108 +280,116 @@ struct TutorialPageView: View {
   @State private var settingsButtonView: UIView?
 
   var body: some View {
-    VStack(spacing: 32) {
-      Spacer()
+    GeometryReader { proxy in
+      ScrollView(.vertical, showsIndicators: false) {
+        VStack(spacing: 28) {
+          Spacer(minLength: 8)
 
-      // アイコン
-      ZStack {
-        Circle()
-          .fill(page.iconColor.opacity(0.15))
-          .frame(width: 120, height: 120)
+          // アイコン
+          ZStack {
+            Circle()
+              .fill(page.iconColor.opacity(0.15))
+              .frame(width: 120, height: 120)
 
-        if page.useAppIcon, let icon = Bundle.main.icon {
-          Image(uiImage: icon)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 80, height: 80)
-            .cornerRadius(18)
-            .mochiShadow(radius: 4)
-        } else {
-          Image(systemName: page.icon)
-            .font(.system(size: 50))
-            .foregroundStyle(page.iconColor)
-        }
-      }
+            if page.useAppIcon, let icon = Bundle.main.icon {
+              Image(uiImage: icon)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 80, height: 80)
+                .cornerRadius(18)
+                .mochiShadow(radius: 4)
+            } else {
+              Image(systemName: page.icon)
+                .font(.system(size: 50))
+                .foregroundStyle(page.iconColor)
+            }
+          }
 
-      // テキスト
-      VStack(spacing: 16) {
-        Text(L10n.string(String.LocalizationValue(page.titleKey), table: "Onboarding"))
-          .font(.title2)
-          .fontWeight(.bold)
-          .multilineTextAlignment(.center)
-          .lineLimit(nil)
-          .fixedSize(horizontal: false, vertical: true)
+          // テキスト
+          VStack(spacing: 16) {
+            Text(L10n.string(String.LocalizationValue(page.titleKey), table: "Onboarding"))
+              .font(.title2)
+              .fontWeight(.bold)
+              .multilineTextAlignment(.center)
+              .lineLimit(nil)
+              .fixedSize(horizontal: false, vertical: true)
 
-        Text(L10n.string(String.LocalizationValue(page.descriptionKey), table: "Onboarding"))
-          .font(.body)
-          .foregroundStyle(.secondary)
-          .multilineTextAlignment(.center)
-          .lineLimit(nil)
-          .fixedSize(horizontal: false, vertical: true)
+            Text(L10n.string(String.LocalizationValue(page.descriptionKey), table: "Onboarding"))
+              .font(.body)
+              .foregroundStyle(.secondary)
+              .multilineTextAlignment(.center)
+              .lineLimit(nil)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, 16)
+          }
           .padding(.horizontal, 16)
-      }
-      .padding(.horizontal, 16)
 
-      // ボタンエリア - 常に同じ構造を維持してアニメーションを阻害しないようにする
-      VStack(spacing: 12) {
-        // 動画チュートリアルボタン
-        Button(action: { onOpenVideo?() }) {
-          HStack {
-            Image(systemName: "play.rectangle.fill")
-            Text(L10n.string("watch_video_tutorial", table: "Onboarding"))
-          }
-          .font(.subheadline)
-          .foregroundColor(.blue)
-        }
-        .opacity(page.showVideoButton ? 1 : 0)
-        .allowsHitTesting(page.showVideoButton)
-
-        // 設定（または動画を見ながら）ボタン
-        Button(action: { onOpenSettings?(settingsButtonView) }) {
-          HStack {
-            // アイコン: 両方のアイコンを常に存在させ、opacityで切り替え
-            ZStack {
-              Image(systemName: "gear")
-                .opacity(page.actionType == .openSettings ? 1 : 0)
-              Image(systemName: "play.circle.fill")
-                .opacity(page.actionType == .openSheet ? 1 : 0)
+          // ボタンエリア - 常に同じ構造を維持してアニメーションを阻害しないようにする
+          VStack(spacing: 12) {
+            // 動画チュートリアルボタン
+            Button(action: { onOpenVideo?() }) {
+              HStack {
+                Image(systemName: "play.rectangle.fill")
+                Text(L10n.string("watch_video_tutorial", table: "Onboarding"))
+              }
+              .font(.subheadline)
+              .foregroundColor(.blue)
             }
+            .opacity(page.showVideoButton ? 1 : 0)
+            .allowsHitTesting(page.showVideoButton)
+            .disabled(!page.showVideoButton)
+            .accessibilityHidden(!page.showVideoButton)
 
-            // テキスト: 両方のテキストを常に存在させ、opacityで切り替え
-            ZStack {
-              Text(
-                L10n.string(
-                  String.LocalizationValue(
-                    page.customButtonTitleKey ?? "open_analytics_settings"),
-                  table: "Onboarding")
-              )
-              .opacity(page.customButtonTitleKey != nil ? 1 : 0)
-              Text(L10n.string("open_analytics_settings", table: "Onboarding"))
-                .opacity(page.customButtonTitleKey == nil ? 1 : 0)
+            // 設定（または動画を見ながら）ボタン
+            Button(action: { onOpenSettings?(settingsButtonView) }) {
+              HStack {
+                // アイコン: 両方のアイコンを常に存在させ、opacityで切り替え
+                ZStack {
+                  Image(systemName: "gear")
+                    .opacity(page.actionType == .openSettings ? 1 : 0)
+                  Image(systemName: "play.circle.fill")
+                    .opacity(page.actionType == .openSheet ? 1 : 0)
+                }
+
+                // テキスト: 両方のテキストを常に存在させ、opacityで切り替え
+                ZStack {
+                  Text(
+                    L10n.string(
+                      String.LocalizationValue(
+                        page.customButtonTitleKey ?? "open_analytics_settings"),
+                      table: "Onboarding")
+                  )
+                  .opacity(page.customButtonTitleKey != nil ? 1 : 0)
+                  Text(L10n.string("open_analytics_settings", table: "Onboarding"))
+                    .opacity(page.customButtonTitleKey == nil ? 1 : 0)
+                }
+              }
+              .font(.headline)
+              .foregroundColor(.white)
+              .padding(.horizontal, 24)
+              .padding(.vertical, 12)
+              .background(Color.blue)
+              .cornerRadius(12)
             }
+            .background(
+              PIPSourceView { view in
+                settingsButtonView = view
+              }
+            )
+            .padding(.top, 8)
+            .opacity(page.showSettingsButton ? 1 : 0)
+            .allowsHitTesting(page.showSettingsButton)
+            .disabled(!page.showSettingsButton)
+            .accessibilityHidden(!page.showSettingsButton)
           }
-          .font(.headline)
-          .foregroundColor(.white)
-          .padding(.horizontal, 24)
-          .padding(.vertical, 12)
-          .background(Color.blue)
-          .cornerRadius(12)
-        }
-        .background(
-          PIPSourceView { view in
-            settingsButtonView = view
-          }
-        )
-        .padding(.top, 8)
-        .opacity(page.showSettingsButton ? 1 : 0)
-        .allowsHitTesting(page.showSettingsButton)
-      }
-      .frame(minHeight: 100)
+          .frame(minHeight: 100)
 
-      Spacer()
-      Spacer()
+          Spacer(minLength: 12)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+      }
     }
-    .padding()
   }
 }
 

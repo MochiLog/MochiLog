@@ -31,6 +31,18 @@ struct CycleTrendView: View {
   @State private var isUserInteracted: Bool = false
   @State private var accentColor = AppSettings.shared.accentColor
 
+  /// iPad 独立モードでの毎フレーム再計算を防ぐ計算結果キャッシュ
+  private struct ComputedCycleData {
+    let key: Int
+    let startDay: Date
+    let endDay: Date
+    let chartRecords: [BatteryRecord]
+    let maxCycle: Int
+    let canMoveNext: Bool
+    let canMovePrevious: Bool
+  }
+  @State private var cachedCycleData: ComputedCycleData?
+
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -74,12 +86,71 @@ struct CycleTrendView: View {
     }
   }
 
+  /// iPad 独立モードの入力キャッシュキー（親のヘルスグラフ期間変更では変化しない）
+  private var independentComputeKey: Int {
+    var hasher = Hasher()
+    hasher.combine(selectedRange)
+    hasher.combine(Int(windowEnd.timeIntervalSince1970))
+    hasher.combine(allRecords.count)
+    hasher.combine(allRecords.first?.id)
+    hasher.combine(allRecords.first?.cycleCount)
+    hasher.combine(allRecords.last?.id)
+    hasher.combine(allRecords.last?.cycleCount)
+    return hasher.finalize()
+  }
+
+  /// 独立モード用のチャートデータを入力変更時のみ再計算してキャッシュへ反映する
+  private func recomputeIndependentDataIfNeeded() {
+    guard sharedVisibleRecords == nil || sharedStartDay == nil || sharedEndDay == nil else {
+      return
+    }
+    let key = independentComputeKey
+    if cachedCycleData?.key == key { return }
+    let range = selectedRange
+    let end = windowEnd
+    let recordDates = allRecords.map(\.logDate)
+    let window = ChartWindowNavigator.computeChartWindow(
+      recordDates: recordDates, windowEnd: end, range: range)
+    let visible = ChartWindowNavigator.visibleRecordsWithContext(
+      in: allRecords,
+      start: window.startDay,
+      end: window.endDay
+    )
+    let chartRecords = ChartAxisHelper.downsampledRecords(
+      visible, startDay: window.startDay, endDay: window.endDay)
+    let maxCycle = visible.reduce(0) { max($0, $1.cycleCount) }
+    let canNext: Bool
+    let canPrev: Bool
+    if range == .auto {
+      canNext = false
+      canPrev = false
+    } else {
+      canNext =
+        sharedCanMoveNext
+        ?? ChartWindowNavigator.canMoveNext(currentEnd: end, range: range, records: allRecords)
+      canPrev =
+        sharedCanMovePrevious
+        ?? ChartWindowNavigator.canMovePrevious(
+          currentEnd: end, range: range, records: allRecords)
+    }
+    cachedCycleData = ComputedCycleData(
+      key: key,
+      startDay: window.startDay,
+      endDay: window.endDay,
+      chartRecords: chartRecords,
+      maxCycle: maxCycle,
+      canMoveNext: canNext,
+      canMovePrevious: canPrev
+    )
+  }
+
   var body: some View {
     let range = selectedRange
     let end = windowEnd
     let resolvedStartDay: Date
     let resolvedEndDay: Date
-    let resolvedVisibleRecords: [BatteryRecord]
+    let resolvedChartRecords: [BatteryRecord]
+    let resolvedMaxCycle: Int
     let resolvedCanMoveNext: Bool
     let resolvedCanMovePrevious: Bool
 
@@ -89,20 +160,32 @@ struct CycleTrendView: View {
     {
       resolvedStartDay = precomputedStart
       resolvedEndDay = precomputedEnd
-      resolvedVisibleRecords = precomputedVisible
+      resolvedChartRecords = ChartAxisHelper.downsampledRecords(
+        precomputedVisible, startDay: precomputedStart, endDay: precomputedEnd)
+      resolvedMaxCycle = precomputedVisible.reduce(0) { max($0, $1.cycleCount) }
       resolvedCanMoveNext = range != .auto && (sharedCanMoveNext ?? false)
       resolvedCanMovePrevious = range != .auto && (sharedCanMovePrevious ?? false)
+    } else if let cached = cachedCycleData, cached.key == independentComputeKey {
+      resolvedStartDay = cached.startDay
+      resolvedEndDay = cached.endDay
+      resolvedChartRecords = cached.chartRecords
+      resolvedMaxCycle = cached.maxCycle
+      resolvedCanMoveNext = cached.canMoveNext
+      resolvedCanMovePrevious = cached.canMovePrevious
     } else {
       let recordDates = allRecords.map(\.logDate)
       let window = ChartWindowNavigator.computeChartWindow(
         recordDates: recordDates, windowEnd: end, range: range)
-      resolvedStartDay = window.startDay
-      resolvedEndDay = window.endDay
-      resolvedVisibleRecords = ChartWindowNavigator.visibleRecordsWithContext(
+      let visible = ChartWindowNavigator.visibleRecordsWithContext(
         in: allRecords,
         start: window.startDay,
         end: window.endDay
       )
+      resolvedStartDay = window.startDay
+      resolvedEndDay = window.endDay
+      resolvedChartRecords = ChartAxisHelper.downsampledRecords(
+        visible, startDay: window.startDay, endDay: window.endDay)
+      resolvedMaxCycle = visible.reduce(0) { max($0, $1.cycleCount) }
       if range == .auto {
         resolvedCanMoveNext = false
         resolvedCanMovePrevious = false
@@ -120,7 +203,7 @@ struct CycleTrendView: View {
 
     #if DEBUG
       let _ = print(
-        "[Performance] CycleTrendView.body構築開始 - allRecords: \(allRecords.count)件, visible: \(resolvedVisibleRecords.count)件"
+        "[Performance] CycleTrendView.body構築開始 - allRecords: \(allRecords.count)件, chart: \(resolvedChartRecords.count)件"
       )
     #endif
 
@@ -176,18 +259,16 @@ struct CycleTrendView: View {
         }
 
         if isChartReady {
-          let chartRecords = ChartAxisHelper.downsampledRecords(
-            resolvedVisibleRecords, startDay: resolvedStartDay, endDay: resolvedEndDay)
-          let series = resolveVisibleSeries(for: chartRecords, allNames: sortedAllDeviceNames)
-          let maxCycle = resolvedVisibleRecords.reduce(0) { max($0, $1.cycleCount) }
+          let series = resolveVisibleSeries(
+            for: resolvedChartRecords, allNames: sortedAllDeviceNames)
 
           cycleChartView(
-            chartRecords: chartRecords,
+            chartRecords: resolvedChartRecords,
             visibleDeviceNames: series.names,
             visibleDeviceColors: series.colors,
             startDay: resolvedStartDay,
             endDay: resolvedEndDay,
-            maxCycle: maxCycle
+            maxCycle: resolvedMaxCycle
           )
           AccessibleChartLegend(names: series.names, colors: series.colors)
         } else {
@@ -218,9 +299,15 @@ struct CycleTrendView: View {
       // 次のランループでChart描画を開始（タブ切り替えアニメーションをブロックしない）
       if !isChartReady {
         DispatchQueue.main.async {
+          recomputeIndependentDataIfNeeded()
           isChartReady = true
         }
+      } else {
+        recomputeIndependentDataIfNeeded()
       }
+    }
+    .onChange(of: independentComputeKey) { _ in
+      recomputeIndependentDataIfNeeded()
     }
     .onChange(
       of: sharedShiftWindow == nil

@@ -43,14 +43,17 @@ struct SwiftDataMigrationRunner {
     let descriptor = FetchDescriptor<SDBatteryRecord>()
     guard let allRecords = try? modelContext.fetch(descriptor) else { return }
 
+    // 新規／再インストール＋iCloud同期（previousVersion == nil）で低温記録を誤破壊しないよう、
+    // 2.0.0以下からの明示アップデート時かつ1/10バグ範囲（0 < avgTemp < 6.0）のみ補正する
+    let shouldFixLegacyAvgTemp =
+      previousVersion.map { compareVersion($0, lessThanOrEqual: "2.0.0") } ?? false
+    var allSavesSucceeded = true
+
     for record in allRecords {
       var needsSave = false
 
-      // avgTemp修正（2.0.0以下からのアップデートのみ）
-      if previousVersion == nil
-        || (previousVersion != nil && compareVersion(previousVersion!, lessThanOrEqual: "2.0.0"))
-      {
-        if let avgTemp = record.avgTemp, avgTemp < 10.0 {
+      if shouldFixLegacyAvgTemp {
+        if let avgTemp = record.avgTemp, avgTemp > 0.0 && avgTemp < 6.0 {
           record.avgTemp = avgTemp * 10.0
           needsSave = true
         }
@@ -66,6 +69,7 @@ struct SwiftDataMigrationRunner {
         do {
           try modelContext.save()
         } catch {
+          allSavesSucceeded = false
           print("[SwiftDataMigration] Save failed in v1: \(error)")
           ICloudSyncManager.shared.handleSaveError(error)
           modelContext.rollback()
@@ -73,8 +77,10 @@ struct SwiftDataMigrationRunner {
       }
     }
 
-    UserDefaults.standard.set(true, forKey: key)
-    print("[SwiftDataMigration] \(version) completed.")
+    if allSavesSucceeded {
+      UserDefaults.standard.set(true, forKey: key)
+      print("[SwiftDataMigration] \(version) completed.")
+    }
   }
 
   @MainActor
@@ -116,6 +122,7 @@ struct SwiftDataMigrationRunner {
         print("[SwiftDataMigration] Save failed in \(version): \(error)")
         ICloudSyncManager.shared.handleSaveError(error)
         modelContext.rollback()
+        return
       }
     }
 

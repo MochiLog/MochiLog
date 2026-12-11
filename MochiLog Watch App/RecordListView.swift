@@ -24,7 +24,7 @@ struct RecordListView: View {
       }
     }
     .listStyle(.plain)
-    .navigationTitle(deviceName)
+    .navigationTitle(DeviceNameLocalizer.localizedName(for: deviceName))
     .navigationBarTitleDisplayMode(.large)
   }
 }
@@ -32,7 +32,12 @@ struct RecordListView: View {
 // MARK: - レコード行
 
 struct RecordRow: View {
+  @EnvironmentObject var connectivityManager: WatchConnectivityManager
   let record: WatchBatteryRecord
+
+  private var displayedHealth: Int? {
+    connectivityManager.displayedHealth(for: record)
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
@@ -43,13 +48,13 @@ struct RecordRow: View {
 
       // メトリクス
       HStack(spacing: 10) {
-        // ヘルス
+        // ヘルス（iPhone 側の公称/実測設定に連動）
         HStack(spacing: 4) {
           Circle()
             .fill(healthGradient)
             .frame(width: 8, height: 8)
 
-          Text(record.healthPercentText)
+          Text(WatchBatteryRecord.percentageText(displayedHealth))
             .font(.headline)
             .fontWeight(.semibold)
             .foregroundStyle(healthGradient)
@@ -92,8 +97,9 @@ struct RecordRow: View {
 
   /// ヘルスステータスのグラデーション（iOS側と統一）
   private var healthGradient: LinearGradient {
-    LinearGradient(
-      colors: [.green, .green.opacity(0.8)],
+    let baseColor = WatchHealthStyle.color(for: displayedHealth)
+    return LinearGradient(
+      colors: [baseColor, baseColor.opacity(0.8)],
       startPoint: .leading,
       endPoint: .trailing
     )

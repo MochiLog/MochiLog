@@ -33,9 +33,9 @@ struct Migration_v1_iPhone16e_AvgTemp: Migration {
     for record in allRecords {
       var needsSave = false
 
-      // 1. avgTempの修正（バージョン2.0.0以下からのアップデート時のみ）
+      // 1. avgTempの修正（バージョン2.0.0以下からの明示アップデート時かつ1/10バグ範囲のみ）
       if shouldRunAvgTempMigration(from: previousVersion, to: currentVersion) {
-        if let avgTemp = record.avgTemp, avgTemp < 10.0 {
+        if let avgTemp = record.avgTemp, avgTemp > 0.0 && avgTemp < 6.0 {
           record.avgTemp = avgTemp * 10.0
           fixedAvgTempCount += 1
           needsSave = true
@@ -75,13 +75,13 @@ struct Migration_v1_iPhone16e_AvgTemp: Migration {
   private static func shouldRunAvgTempMigration(
     from previousVersion: String?, to currentVersion: String?
   ) -> Bool {
-    // 以前のバージョンが記録されていない場合（2.0.0以前からのアップデート）
-    // マイグレーション機能は2.0.1で初めて導入されたため、記録がない = 2.0.0以前
+    // 新規インストール／再インストール＋iCloud同期時に previousVersion == nil で低温レコードを破壊しないよう、
+    // 2.0.0以下からの明示アップデート履歴がある場合のみ実行する
     guard let previousVersion = previousVersion else {
       print(
-        "[Migration \(version)] No previous version found (upgrading from ≤2.0.0), running avgTemp migration"
+        "[Migration \(version)] No previous version found (fresh install or reinstall), skipping avgTemp migration"
       )
-      return true
+      return false
     }
 
     // 以前のバージョンが2.0.0以下かチェック

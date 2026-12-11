@@ -288,12 +288,12 @@ private struct DeviceProfileEditor: View {
           .textFieldStyle(.roundedBorder).focused($focusedField, equals: "name")
           .accessibilityIdentifier("profiles.name")
       }
-      if profile.capacityVariants.isEmpty {
+      if current.capacityVariants.isEmpty {
         capacityField(profileText("profile_capacity"), text: $capacity, field: "capacity")
       } else {
         capacityField(
           profileText("profile_esim_capacity"), text: $esimCapacity, field: "esimCapacity")
-        if profile.capacityVariants.contains(where: { $0.configuration == .physicalSIM }) {
+        if current.capacityVariants.contains(where: { $0.configuration == .physicalSIM }) {
           capacityField(
             profileText("profile_physical_sim_capacity"), text: $physicalSIMCapacity,
             field: "physicalSIMCapacity")
@@ -432,16 +432,17 @@ private struct DeviceProfileEditor: View {
     let models = modelNumbers.split(whereSeparator: \.isNewline).map {
       $0.trimmingCharacters(in: .whitespaces)
     }
-    if (isNew || !profile.identifiers.isEmpty) && ids.isEmpty {
+    let base = current
+    if (isNew || !base.identifiers.isEmpty) && ids.isEmpty {
       throw DeviceProfileStore.ProfileError(key: "profile_identifiers_invalid")
     }
     return DeviceProfile(
-      id: profile.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+      id: base.id, name: name.trimmingCharacters(in: .whitespacesAndNewlines),
       identifiers: ids,
-      capacity: Int(profile.capacityVariants.isEmpty ? capacity : esimCapacity) ?? 0,
+      capacity: Int(base.capacityVariants.isEmpty ? capacity : esimCapacity) ?? 0,
       soc: soc.trimmingCharacters(in: .whitespacesAndNewlines), boards: mappings,
-      modelNumbers: models, modelNumbersByIdentifier: profile.modelNumbersByIdentifier,
-      capacityVariants: profile.capacityVariants.map { variant in
+      modelNumbers: models, modelNumbersByIdentifier: base.modelNumbersByIdentifier,
+      capacityVariants: base.capacityVariants.map { variant in
         switch variant.configuration {
         case .esim:
           return DeviceCapacityVariant(

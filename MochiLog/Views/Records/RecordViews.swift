@@ -103,49 +103,62 @@ private struct InfoPopoverAnchor: UIViewRepresentable {
   }
 
   private func showPopover(from uiView: UIView, context: Context) {
-    guard let windowScene = uiView.window?.windowScene,
-      let root = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController
-    else {
-      DispatchQueue.main.async { isPresented = false }
-      return
-    }
-
-    // 最前面のViewControllerを取得
-    var topVC = root
-    while let presented = topVC.presentedViewController {
-      topVC = presented
-    }
-    guard topVC.presentedViewController == nil, !topVC.isBeingDismissed else {
-      DispatchQueue.main.async { isPresented = false }
-      return
-    }
-
-    // ポップオーバーコンテンツのビュー
-    let contentView = InfoPopoverContent(title: title, hint: hint)
-    let hostingVC = UIHostingController(rootView: contentView)
-    hostingVC.modalPresentationStyle = .popover
-
-    // 幅300でレイアウトしたときの自然な高さを計算してサイズを決定
-    hostingVC.view.translatesAutoresizingMaskIntoConstraints = false
-    let fittingSize = hostingVC.view.systemLayoutSizeFitting(
-      CGSize(width: 300, height: UIView.layoutFittingCompressedSize.height),
-      withHorizontalFittingPriority: .required,
-      verticalFittingPriority: .fittingSizeLevel
-    )
-    // 画面の半分を超えないようキャップする
-    let maxHeight = max(1, topVC.view.safeAreaLayoutGuide.layoutFrame.height * 0.5)
-    hostingVC.preferredContentSize = CGSize(width: 300, height: min(fittingSize.height, maxHeight))
-
-    if let pop = hostingVC.popoverPresentationController {
-      pop.sourceView = uiView
-      pop.sourceRect = uiView.bounds
-      pop.permittedArrowDirections = [.up, .down, .left, .right]
-      pop.delegate = context.coordinator
-    }
-
     context.coordinator.isShowing = true
-    context.coordinator.presentedVC = hostingVC
-    topVC.present(hostingVC, animated: true)
+    context.coordinator.anchorView = uiView
+
+    DispatchQueue.main.async {
+      guard uiView.window != nil, self.isPresented else {
+        context.coordinator.isShowing = false
+        return
+      }
+      guard
+        let root = uiView.window?.rootViewController
+          ?? uiView.window?.windowScene?.windows.first(where: { $0.isKeyWindow })?
+          .rootViewController
+      else {
+        context.coordinator.isShowing = false
+        self.isPresented = false
+        return
+      }
+
+      // 最前面のViewControllerを取得
+      var topVC = root
+      while let presented = topVC.presentedViewController {
+        topVC = presented
+      }
+      guard topVC.presentedViewController == nil, !topVC.isBeingDismissed else {
+        context.coordinator.isShowing = false
+        self.isPresented = false
+        return
+      }
+
+      // ポップオーバーコンテンツのビュー
+      let contentView = InfoPopoverContent(title: self.title, hint: self.hint)
+      let hostingVC = UIHostingController(rootView: contentView)
+      hostingVC.modalPresentationStyle = .popover
+
+      // 幅300でレイアウトしたときの自然な高さを計算してサイズを決定
+      hostingVC.view.translatesAutoresizingMaskIntoConstraints = false
+      let fittingSize = hostingVC.view.systemLayoutSizeFitting(
+        CGSize(width: 300, height: UIView.layoutFittingCompressedSize.height),
+        withHorizontalFittingPriority: .required,
+        verticalFittingPriority: .fittingSizeLevel
+      )
+      // 画面の半分を超えないようキャップする
+      let maxHeight = max(1, topVC.view.safeAreaLayoutGuide.layoutFrame.height * 0.5)
+      hostingVC.preferredContentSize = CGSize(
+        width: 300, height: min(fittingSize.height, maxHeight))
+
+      if let pop = hostingVC.popoverPresentationController {
+        pop.sourceView = uiView
+        pop.sourceRect = uiView.bounds
+        pop.permittedArrowDirections = [.up, .down, .left, .right]
+        pop.delegate = context.coordinator
+      }
+
+      context.coordinator.presentedVC = hostingVC
+      topVC.present(hostingVC, animated: true)
+    }
   }
 
   // MARK: - Coordinator
@@ -153,6 +166,7 @@ private struct InfoPopoverAnchor: UIViewRepresentable {
     @Binding var isPresented: Bool
     var isShowing = false
     weak var presentedVC: UIViewController?
+    weak var anchorView: UIView?
 
     init(isPresented: Binding<Bool>) {
       self._isPresented = isPresented
@@ -164,6 +178,17 @@ private struct InfoPopoverAnchor: UIViewRepresentable {
       traitCollection: UITraitCollection
     ) -> UIModalPresentationStyle {
       return .none
+    }
+
+    /// 画面回転やマルチタスクのリサイズ時にアンカー位置を追従させる
+    func popoverPresentationController(
+      _ popoverPresentationController: UIPopoverPresentationController,
+      willRepositionPopoverTo rect: UnsafeMutablePointer<CGRect>,
+      in view: AutoreleasingUnsafeMutablePointer<UIView>
+    ) {
+      guard let anchor = anchorView, anchor.window != nil else { return }
+      view.pointee = anchor
+      rect.pointee = anchor.bounds
     }
 
     /// ドラッグやタップ外で閉じたとき状態を同期
@@ -420,10 +445,15 @@ struct RecordDetailView: View {
   @Environment(\.displayScale) private var displayScale
   @Environment(\.colorScheme) private var colorScheme
 
+  private struct SharePayload: Identifiable {
+    let id = UUID()
+    let items: [Any]
+    let thumbnailImage: UIImage?
+  }
+
   @EnvironmentObject private var dataStore: DataStore
   @State private var shareImage: Image?
-  @State private var isShowingSharingSheet = false
-  @State private var shareItems: [Any] = []
+  @State private var sharePayload: SharePayload?
   @State private var isGeneratingImage = false
   @State private var cachedChartImage: UIImage?
 
@@ -1033,13 +1063,11 @@ struct RecordDetailView: View {
     }
     .scrollContentBackground(.hidden)
     .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-    .sheet(isPresented: $isShowingSharingSheet) {
-      if !shareItems.isEmpty {
-        ActivityViewController(
-          activityItems: shareItems,
-          thumbnailImage: cachedChartImage
-        )
-      }
+    .sheet(item: $sharePayload) { payload in
+      ActivityViewController(
+        activityItems: payload.items,
+        thumbnailImage: payload.thumbnailImage
+      )
     }
 
   }
@@ -1309,12 +1337,7 @@ struct RecordDetailView: View {
     }
     items.append(text)
 
-    shareItems = items
-
-    // 次のrunloopで共有シートを表示（ActivityViewControllerの初回初期化を待つ）
-    DispatchQueue.main.async {
-      self.isShowingSharingSheet = true
-    }
+    sharePayload = SharePayload(items: items, thumbnailImage: cachedChartImage)
   }
 
   // Local helper that uses accent color for 'good' state when available

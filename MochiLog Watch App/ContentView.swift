@@ -60,9 +60,9 @@ struct ContentView: View {
         .listRowBackground(Color.clear)
       }
 
-      // 最終同期情報
-      if let lastSync = connectivityManager.lastSyncDate {
-        Section {
+      // 最終同期情報・手動再同期・エラー表示
+      Section {
+        if let lastSync = connectivityManager.lastSyncDate {
           HStack(spacing: 4) {
             Image(systemName: "arrow.triangle.2.circlepath")
               .font(.caption2)
@@ -74,8 +74,32 @@ struct ContentView: View {
           .foregroundStyle(.secondary)
           .padding(.vertical, 2)
         }
-        .listRowBackground(Color.clear)
+
+        if let error = connectivityManager.syncError {
+          Text(error)
+            .font(.caption2)
+            .foregroundStyle(.red)
+        }
+
+        Button {
+          connectivityManager.requestDataFromiPhone()
+        } label: {
+          if connectivityManager.isSyncing {
+            HStack(spacing: 6) {
+              ProgressView()
+                .scaleEffect(0.75)
+              Text(L10n.string("syncing"))
+            }
+            .font(.caption)
+          } else {
+            Label(L10n.string("sync_now"), systemImage: "arrow.triangle.2.circlepath")
+              .font(.caption)
+          }
+        }
+        .buttonStyle(.bordered)
+        .disabled(!connectivityManager.isReachable || connectivityManager.isSyncing)
       }
+      .listRowBackground(Color.clear)
     }
     .listStyle(.plain)
   }
@@ -198,8 +222,8 @@ struct DeviceCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      // デバイス名
-      Text(device.name)
+      // デバイス名（表示言語へローカライズ）
+      Text(DeviceNameLocalizer.localizedName(for: device.name))
         .font(.headline)
         .fontWeight(.semibold)
         .lineLimit(2)
@@ -246,13 +270,51 @@ struct DeviceCard: View {
     .contentShape(Rectangle())
   }
 
-  /// ヘルスパーセンテージに応じたグラデーション（iOS側と統一）
+  /// ヘルスパーセンテージに応じたグラデーション（iOS側と統一: <80 赤 / <90 オレンジ / >=90 緑）
   private var healthGradient: LinearGradient {
-    LinearGradient(
-      colors: [.green, .green.opacity(0.8)],
+    let baseColor = WatchHealthStyle.color(for: device.latestHealth)
+    return LinearGradient(
+      colors: [baseColor, baseColor.opacity(0.8)],
       startPoint: .leading,
       endPoint: .trailing
     )
+  }
+}
+
+/// Watch App 全体で iOS 側と一致するバッテリーヘルス配色・診断アイコンを提供するヘルパー
+enum WatchHealthStyle {
+  static func color(for percentage: Int?) -> Color {
+    guard let percentage else { return .secondary }
+    if percentage < 80 { return .red }
+    if percentage < 90 { return .orange }
+    return .green
+  }
+
+  static func diagnosticIcon(for record: WatchBatteryRecord, displayedHealth: Int?) -> (
+    symbol: String, color: Color
+  ) {
+    if let code = record.diagnosticCode {
+      switch code {
+      case "diag_replace_recommended":
+        return ("exclamationmark.triangle.fill", .red)
+      case "diag_slightly_degraded":
+        return ("info.circle.fill", .orange)
+      case "diag_normal":
+        return ("checkmark.circle.fill", .green)
+      default:
+        break
+      }
+    }
+    if record.diagnosticResult.contains("交換推奨") || record.diagnosticResult.contains("Replace") {
+      return ("exclamationmark.triangle.fill", .red)
+    }
+    if record.diagnosticResult.contains("やや劣化") || record.diagnosticResult.contains("Slightly") {
+      return ("info.circle.fill", .orange)
+    }
+    let resolved = color(for: displayedHealth)
+    if resolved == .red { return ("exclamationmark.triangle.fill", .red) }
+    if resolved == .orange { return ("info.circle.fill", .orange) }
+    return ("checkmark.circle.fill", .green)
   }
 }
 

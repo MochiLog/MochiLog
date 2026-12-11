@@ -28,6 +28,7 @@ struct RecordListView<Header: View>: View {
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @State private var collapsedSections: Set<String> = []
   @State private var allowSectionAnimation = false
+  @State private var iPadContainerWidth: CGFloat = 0
 
   // MARK: - ページネーション用の状態
   /// 各デバイスの表示件数（初期値: 50件）
@@ -91,9 +92,8 @@ struct RecordListView<Header: View>: View {
       Group {
         if horizontalSizeClass == .regular && !dynamicTypeSize.isAccessibilitySize {
           iPadGridLayout
-        } else if UIDevice.current.userInterfaceIdiom == .pad {
-          iPhoneLayout
         } else {
+          // iPad compact / Accessibility Size も軽量な phoneLogList に統一する
           phoneLogList
         }
       }
@@ -142,123 +142,143 @@ struct RecordListView<Header: View>: View {
     displayLimits[section.id] = currentLimit + loadMoreCount
   }
 
+  /// iPad 用の利用可能幅（カラム数・グリッド幅の不要な連続再評価を防ぐため整数 pt に丸めて保持）
+  private func updateIPadContainerWidth(_ width: CGFloat) {
+    let rounded = floor(width)
+    if rounded > 0 && abs(iPadContainerWidth - rounded) >= 1 {
+      iPadContainerWidth = rounded
+    }
+  }
+
   // MARK: - iPad レイアウト（複数列表示）
   private var iPadGridLayout: some View {
-    GeometryReader { geometry in
-      ScrollView {
-        header
-          .frame(maxWidth: 1200)
-          .padding(.horizontal, 24)
-          .padding(.top, 12)
+    let resolvedWidth = iPadContainerWidth > 0 ? iPadContainerWidth : 1024
+    let availableWidth = max(320, min(resolvedWidth, 1248) - 48)
+    let minSectionWidth: CGFloat = 340
+    let maxColumns = max(1, Int((availableWidth + 24) / (minSectionWidth + 24)))
+    let sections = cachedSections
+    let columnsCount = max(1, min(sections.count, maxColumns))
 
-        let availableWidth = min(geometry.size.width, 1248) - 48
-        let minSectionWidth: CGFloat = 340
-        let maxColumns = max(1, Int((availableWidth + 24) / (minSectionWidth + 24)))
-        let sections = cachedSections
-        let columnsCount = min(sections.count, maxColumns)
-
-        // LazyVGridは「行内の最大高さに全セルを揃える」ため、
-        // セルの高さが異なると空白が発生する。
-        // HStack(alignment: .top) を使うことで各カラムが完全独立し、
-        // 互いの高さに引っ張られなくなる。
-        HStack(alignment: .top, spacing: 24) {
-          ForEach(0..<columnsCount, id: \.self) { columnIndex in
-            // カラムに属するセクションを振り分け（2列なら偶数/奇数インデックス）
-            let columnSections = sections.indices
-              .filter { $0 % columnsCount == columnIndex }
-              .map { sections[$0] }
-            VStack(alignment: .leading, spacing: 24) {
-              ForEach(columnSections, id: \.id) { section in
-                VStack(alignment: .leading, spacing: 16) {
-                  // カスタムヘッダーでリッチなセクション表示
-                  Button {
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                      allowSectionAnimation = true
-                      if collapsedSections.contains(section.id) {
-                        collapsedSections.remove(section.id)
-                      } else {
-                        collapsedSections.insert(section.id)
-                      }
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                      allowSectionAnimation = false
-                    }
-                  } label: {
-                    HStack(spacing: 12) {
-                      let splitName = splitDeviceName(section.displayName)
-
-                      // エレガントなアイコン表示
-                      MochiIconBadge(
-                        systemName: MochiDeviceSymbol.systemName(for: section.id),
-                        tint: accentColor.color,
-                        size: 40,
-                        iconFont: .system(size: 18, weight: .semibold),
-                        cornerRadius: 12
-                      )
-
-                      VStack(alignment: .leading, spacing: 2) {
-                        Text(splitName.primary)
-                          .font(.title3)
-                          .fontWeight(.bold)
-                          .foregroundColor(.primary)
-                        if let secondary = splitName.secondary {
-                          Text(secondary)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                        }
-                      }
-
-                      Spacer()
-
-                      Text("\(totalRecordsForSection(section))")
-                        .font(.caption.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(
-                          Color(uiColor: .tertiarySystemGroupedBackground),
-                          in: Capsule()
-                        )
-                        .accessibilityHidden(true)
-
-                      ZStack {
-                        Circle()
-                          .fill(Color(uiColor: .tertiarySystemGroupedBackground))
-                          .frame(width: 32, height: 32)
-                        Image(systemName: "chevron.up")
-                          .foregroundStyle(.secondary)
-                          .font(.system(size: 13, weight: .semibold))
-                          .rotationEffect(
-                            .degrees(collapsedSections.contains(section.id) ? 180 : 0))
-                      }
-                      .accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
-                  }
-                  .buttonStyle(.plain)
-                  .accessibilityLabel(section.displayName)
-
-                  if !collapsedSections.contains(section.id) {
-                    iPadDeviceSectionContent(
-                      section: section,
-                      sectionRecords: recordsForSection(section),
-                      outerColumnCount: columnsCount,
-                      availableWidth: availableWidth
-                    )
-                  }
-                }
-                .padding(20)
-                .mochiCard()
-              }
-            }
-            .frame(maxWidth: .infinity)
-          }
-        }
+    return ScrollView {
+      header
         .frame(maxWidth: 1200)
-        .padding(24)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+
+      // LazyVGridは「行内の最大高さに全セルを揃える」ため、
+      // セルの高さが異なると空白が発生する。
+      // HStack(alignment: .top) を使うことで各カラムが完全独立し、
+      // 互いの高さに引っ張られなくなる。
+      HStack(alignment: .top, spacing: 24) {
+        ForEach(0..<columnsCount, id: \.self) { columnIndex in
+          // カラムに属するセクションを振り分け（2列なら偶数/奇数インデックス）
+          let columnSections = sections.indices
+            .filter { $0 % columnsCount == columnIndex }
+            .map { sections[$0] }
+          VStack(alignment: .leading, spacing: 24) {
+            ForEach(columnSections, id: \.id) { section in
+              VStack(alignment: .leading, spacing: 16) {
+                // カスタムヘッダーでリッチなセクション表示
+                Button {
+                  withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                    allowSectionAnimation = true
+                    if collapsedSections.contains(section.id) {
+                      collapsedSections.remove(section.id)
+                    } else {
+                      collapsedSections.insert(section.id)
+                    }
+                  }
+                } label: {
+                  HStack(spacing: 12) {
+                    let splitName = splitDeviceName(section.displayName)
+
+                    // エレガントなアイコン表示
+                    MochiIconBadge(
+                      systemName: MochiDeviceSymbol.systemName(for: section.id),
+                      tint: accentColor.color,
+                      size: 40,
+                      iconFont: .system(size: 18, weight: .semibold),
+                      cornerRadius: 12
+                    )
+
+                    VStack(alignment: .leading, spacing: 2) {
+                      Text(splitName.primary)
+                        .font(.title3)
+                        .fontWeight(.bold)
+                        .foregroundColor(.primary)
+                      if let secondary = splitName.secondary {
+                        Text(secondary)
+                          .font(.caption)
+                          .foregroundColor(.secondary)
+                      }
+                    }
+
+                    Spacer()
+
+                    Text("\(totalRecordsForSection(section))")
+                      .font(.caption.weight(.semibold))
+                      .monospacedDigit()
+                      .foregroundStyle(.secondary)
+                      .padding(.horizontal, 9)
+                      .padding(.vertical, 4)
+                      .background(
+                        Color(uiColor: .tertiarySystemGroupedBackground),
+                        in: Capsule()
+                      )
+                      .accessibilityHidden(true)
+
+                    ZStack {
+                      Circle()
+                        .fill(Color(uiColor: .tertiarySystemGroupedBackground))
+                        .frame(width: 32, height: 32)
+                      Image(systemName: "chevron.up")
+                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13, weight: .semibold))
+                        .rotationEffect(
+                          .degrees(collapsedSections.contains(section.id) ? 180 : 0))
+                    }
+                    .accessibilityHidden(true)
+                  }
+                  .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(section.displayName)
+
+                if !collapsedSections.contains(section.id) {
+                  iPadDeviceSectionContent(
+                    section: section,
+                    sectionRecords: recordsForSection(section),
+                    outerColumnCount: columnsCount,
+                    availableWidth: availableWidth
+                  )
+                }
+              }
+              .padding(20)
+              // 巨大可変高さセクションカードへのブラーシャドウはスクロール毎に再合成され FPS を低下させるため無効化する
+              .mochiCard(showsShadow: false)
+            }
+          }
+          .frame(maxWidth: .infinity)
+        }
       }
+      .frame(maxWidth: 1200)
+      .padding(24)
+      .frame(maxWidth: .infinity)
+    }
+    .background {
+      GeometryReader { geometry in
+        Color.clear
+          .onAppear { updateIPadContainerWidth(geometry.size.width) }
+          .onChange(of: geometry.size.width) { newWidth in
+            updateIPadContainerWidth(newWidth)
+          }
+      }
+    }
+    .task(id: collapsedSections) {
+      do {
+        try await Task.sleep(for: .milliseconds(450))
+        allowSectionAnimation = false
+      } catch {}
     }
     .background(Color(uiColor: .systemGroupedBackground))
   }
@@ -334,7 +354,6 @@ struct RecordListView<Header: View>: View {
               .accessibilityIdentifier("home.record.\(record.id)")
               .accessibilityValue(selectionValue(record))
               .deleteDisabled(isSelecting)
-              .id(isSelecting)
               .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
             }
             .onDelete { offsets in
@@ -369,117 +388,6 @@ struct RecordListView<Header: View>: View {
         try await Task.sleep(for: .milliseconds(500))
         allowSectionAnimation = false
       } catch {}
-    }
-  }
-
-  // MARK: - iPad compact layout
-  private var iPhoneLayout: some View {
-    List {
-      header
-        .listRowInsets(EdgeInsets())
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-
-      ForEach(cachedSections, id: \.id) { section in
-        let isExpanded = !collapsedSections.contains(section.id)
-        let sectionRecords = isExpanded ? recordsForSection(section) : []
-        Section {
-          DisclosureGroup(
-            isExpanded: Binding(
-              get: { isExpanded },
-              set: { isExpanded in
-                withAnimation(.snappy) {
-                  allowSectionAnimation = true
-                  if isExpanded {
-                    collapsedSections.remove(section.id)
-                  } else {
-                    collapsedSections.insert(section.id)
-                  }
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                  allowSectionAnimation = false
-                }
-              }
-            )
-          ) {
-            ForEach(sectionRecords, id: \.id) { record in
-              Button {
-                activateRecord(record)
-              } label: {
-                selectableRecordRow(record)
-                  .contentShape(Rectangle())
-              }
-              .buttonStyle(.plain)
-              .accessibilityIdentifier("home.record.\(record.id)")
-              .accessibilityValue(selectionValue(record))
-              .deleteDisabled(isSelecting)
-              .id(isSelecting)
-              .transition(
-                .asymmetric(
-                  insertion: .move(edge: .top).combined(with: .opacity),
-                  removal: .move(edge: .bottom).combined(with: .opacity)
-                ))
-            }
-            .onDelete { offsets in
-              if !isSelecting, let onDelete = onRecordDelete {
-                let items = offsets.map { sectionRecords[$0] }
-                items.forEach { onDelete($0) }
-              }
-            }
-
-            // もっと読み込むボタン
-            if hasMoreRecords(section) {
-              Button {
-                withAnimation(.snappy) {
-                  loadMoreRecords(for: section)
-                }
-              } label: {
-                HStack {
-                  Spacer()
-                  Text(L10n.string("load_more", table: "Home"))
-                    .font(.subheadline)
-                  Text("(\(sectionRecords.count)/\(totalRecordsForSection(section)))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                  Spacer()
-                }
-                .padding(.vertical, 8)
-              }
-              .buttonStyle(.borderless)
-            }
-          } label: {
-            HStack(spacing: 10) {
-              MochiIconBadge(
-                systemName: MochiDeviceSymbol.systemName(for: section.id),
-                tint: accentColor.color,
-                size: 28,
-                iconFont: .caption.weight(.semibold)
-              )
-              Text(section.displayName)
-                .font(.headline)
-                .foregroundStyle(.primary)
-              Spacer(minLength: 8)
-              Text("\(totalRecordsForSection(section))")
-                .font(.caption2.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
-                .accessibilityHidden(true)
-            }
-            .padding(.vertical, 4)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(section.displayName)
-          }
-          .animation(.snappy, value: collapsedSections)
-        }
-        .transition(
-          .asymmetric(
-            insertion: .move(edge: .top).combined(with: .opacity),
-            removal: .move(edge: .top).combined(with: .opacity)
-          ))
-      }
     }
   }
 
@@ -541,7 +449,7 @@ struct RecordListView<Header: View>: View {
     }
   }
 
-  /// iPad用個別レコードカード
+  /// iPad用個別レコードカード（コンテキストメニューは必要時のみ条件付き付与し、描画コストを削減する）
   @ViewBuilder
   private func iPadRecordCard(
     record: BatteryRecord,
@@ -550,7 +458,7 @@ struct RecordListView<Header: View>: View {
   ) -> some View {
     let isCardSelected = isSelecting && selectedRecordIDs.contains(record.id)
     let cardShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    Button {
+    let cardButton = Button {
       activateRecord(record)
     } label: {
       HStack(spacing: 12) {
@@ -587,8 +495,9 @@ struct RecordListView<Header: View>: View {
     .buttonStyle(.plain)
     .accessibilityIdentifier("home.record.\(record.id)")
     .accessibilityValue(selectionValue(record))
-    .contextMenu {
-      if showContextMenu, let onDelete = onRecordDelete {
+
+    if showContextMenu && !isSelecting, let onDelete = onRecordDelete {
+      cardButton.contextMenu {
         Button(role: .destructive) {
           onDelete(record)
         } label: {
@@ -599,6 +508,8 @@ struct RecordListView<Header: View>: View {
           }
         }
       }
+    } else {
+      cardButton
     }
   }
 

@@ -12,7 +12,11 @@ struct DeviceDeletePickerView: View {
     if searchText.isEmpty {
       return availableDevices
     } else {
-      return availableDevices.filter { $0.localizedCaseInsensitiveContains(searchText) }
+      // 正規名だけでなく現在言語の表示名でも検索できるよう双方を照合する
+      return availableDevices.filter { name in
+        name.localizedCaseInsensitiveContains(searchText)
+          || DeviceLibrary.localizedName(for: name).localizedCaseInsensitiveContains(searchText)
+      }
     }
   }
 

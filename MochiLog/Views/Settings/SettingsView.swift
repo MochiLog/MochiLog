@@ -48,6 +48,7 @@ struct SettingsView: View {
 
   // デバイスごとの削除機能用の状態
   @State private var showingDeviceDeletePicker = false
+  @State private var pendingDeviceDeleteConfirmation = false
   @State private var showingDeviceDeleteConfirmation = false
   @State private var selectedDeviceToDelete: String?
 
@@ -59,6 +60,7 @@ struct SettingsView: View {
   @State private var exportDocument: YAMLDocument?
   @State private var exportFilename = ""
   @State private var showingImportSheet = false
+  @State private var pendingImportAlert = false
   @State private var showingImportAlert = false
   @State private var importResultMessage = ""
   @State private var showingExportError = false
@@ -82,6 +84,12 @@ struct SettingsView: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
           settingsList(availableWidth: geometry.size.width)
+        }
+        .onAppear {
+          // 1カラムから2カラムへリサイズした際に iCloud 遷移フラグが残らないようリセットする
+          if appSettings.showingICloudSettings {
+            appSettings.showingICloudSettings = false
+          }
         }
       } else {
         NavigationStack {
@@ -147,7 +155,8 @@ struct SettingsView: View {
       if let watch = watchToRemove {
         Text(
           String(
-            format: L10n.string("remove_watch_confirm_specific", table: "Settings"), watch
+            format: L10n.string("remove_watch_confirm_specific", table: "Settings"),
+            DeviceLibrary.localizedName(for: watch)
           ))
       } else {
         Text(L10n.string("remove_watch_confirm", table: "Settings"))
@@ -164,10 +173,19 @@ struct SettingsView: View {
     } message: {
       Text(L10n.string("remove_all_watches_confirm", table: "Settings"))
     }
-    .sheet(isPresented: $showingDeviceDeletePicker) {
+    .sheet(
+      isPresented: $showingDeviceDeletePicker,
+      onDismiss: {
+        // シート閉じアニメーション完了後に確認アラートを表示して競合消失を防ぐ
+        if pendingDeviceDeleteConfirmation {
+          pendingDeviceDeleteConfirmation = false
+          showingDeviceDeleteConfirmation = true
+        }
+      }
+    ) {
       DeviceDeletePickerView(availableDevices: availableDevices) { deviceName in
         selectedDeviceToDelete = deviceName
-        showingDeviceDeleteConfirmation = true
+        pendingDeviceDeleteConfirmation = true
       }
     }
     .alert(
@@ -187,7 +205,7 @@ struct SettingsView: View {
         Text(
           String(
             format: L10n.string("delete_device_data_confirm", table: "Settings"),
-            deviceName
+            DeviceLibrary.localizedName(for: deviceName)
           ))
       }
     }
@@ -243,7 +261,16 @@ struct SettingsView: View {
       Text(exportErrorMessage)
     }
     // インポート中プログレスシート
-    .sheet(isPresented: $isImporting) {
+    .sheet(
+      isPresented: $isImporting,
+      onDismiss: {
+        // プログレスシートのクローズ完了後に結果アラートを表示して競合消失を防ぐ
+        if pendingImportAlert {
+          pendingImportAlert = false
+          showingImportAlert = true
+        }
+      }
+    ) {
       ImportProgressSheet(progress: $importProgress)
         .interactiveDismissDisabled(true)
     }
@@ -275,6 +302,9 @@ struct SettingsView: View {
                 }
               ) { category in
                 Button {
+                  if appSettings.showingICloudSettings {
+                    appSettings.showingICloudSettings = false
+                  }
                   selectedCategory.wrappedValue = category
                 } label: {
                   CategoryCardView(
@@ -341,6 +371,7 @@ struct SettingsView: View {
                     case .dataManagement:
                       DataManagementSettingsView(
                         showingDeleteAllConfirmation: $showingDeleteConfirmation,
+                        showingNoDataToDeleteAlert: $showingNoDataToDeleteAlert,
                         showingDeleteDeviceConfirmation: $showingDeviceDeleteConfirmation,
                         deletingDeviceId: $selectedDeviceToDelete,
                         appSettings: appSettings,
@@ -385,9 +416,6 @@ struct SettingsView: View {
             }
           }
           .modifier(SettingsInlineNavigationTitle(title: selectedCategory.wrappedValue.title))
-          .navigationDestination(isPresented: $appSettings.showingICloudSettings) {
-            ICloudSettingsView(appSettings: appSettings)
-          }
         }
         .id(selectedCategory.wrappedValue)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -792,26 +820,18 @@ struct SettingsView: View {
       guard let url = urls.first else { return }
 
       Task {
-        // セキュリティスコープ付きリソースへのアクセスを開始
-        guard url.startAccessingSecurityScopedResource() else {
-          await MainActor.run {
-            importResultMessage =
-              L10n.string(
-                "import_error",
-                table: "Settings"
-              ) + ": ファイルへのアクセス権限がありません"
-            showingImportAlert = true
-          }
-          return
-        }
-
+        // セキュリティスコープ付きリソースの場合はアクセスを開始（非スコープURLではfalseでもそのまま読み込みを試行）
+        let accessed = url.startAccessingSecurityScopedResource()
         defer {
-          url.stopAccessingSecurityScopedResource()
+          if accessed {
+            url.stopAccessingSecurityScopedResource()
+          }
         }
 
         // プログレスシートを表示
         await MainActor.run {
           importProgress = 0.0
+          pendingImportAlert = false
           isImporting = true
         }
 
@@ -828,7 +848,6 @@ struct SettingsView: View {
           )
 
           await MainActor.run {
-            isImporting = false
             if importResult.hasErrors {
               importResultMessage = L10n.string(
                 "import_partial_success",
@@ -848,17 +867,26 @@ struct SettingsView: View {
                 table: "Settings"
               ).replacingOccurrences(of: "{count}", with: "\(importResult.importedRecords)")
             }
-            showingImportAlert = true
+            if isImporting {
+              pendingImportAlert = true
+              isImporting = false
+            } else {
+              showingImportAlert = true
+            }
           }
         } catch {
           await MainActor.run {
-            isImporting = false
             importResultMessage =
               L10n.string(
                 "import_error",
                 table: "Settings"
               ) + ": \(error.localizedDescription)"
-            showingImportAlert = true
+            if isImporting {
+              pendingImportAlert = true
+              isImporting = false
+            } else {
+              showingImportAlert = true
+            }
           }
         }
       }

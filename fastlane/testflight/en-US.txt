@@ -2,7 +2,9 @@
 
 - Fixed an issue where anomalous cycle-regression records missing auxiliary telemetry (such as repeated initial snapshots on Apple Watch) caused jagged spikes in analytics charts. Added stricter parser candidate ranking, import guards, chart exclusion, and safe one-tap cleanup with YAML backup for existing affected records.
 - Improved scrolling frame rate on the iPad Home tab by eliminating offscreen card shadow passes, reducing unnecessary redraws, and streamlining lazy column layout.
-- Improved iCloud sync reliability by initializing sync observers before container setup, listening to persistent store remote-change notifications, and refreshing records on foreground activation.
+- Improved iCloud sync reliability (restart-free toggle switching, earlier sync observer initialization, persistent store remote-change notifications, and automatic refresh on foreground activation).
+- Overhauled Apple Watch companion sync and UI (LZFSE compression + file-transfer fallback for large histories, unified nominal/raw metric setting and health colors with iPhone, localized device names, manual sync trigger, and error status display).
+- Hardened iPad and iPhone stability and polish (iPad share sheet, confirmation dialog, and info popover anchoring; multi-scene shared store; analytics/Home scroll performance; guaranteed background collection rescheduling; and low-temperature migration safeguards).
 - Fixed an issue where analytics logs containing only cached battery data from an earlier day could be saved under a newer date; MochiLog now resolves them to their original measurement day and skips duplicates.
 - Fixed an issue on iOS 27+ where the battery first-use date (DOFU) could be omitted from valid daily logs.
 - Added a review screen to inspect and clean up existing stale or anomalous regressed records with an automatic YAML backup (Home banner or Settings → Advanced). If original logs remain in the Mac/Windows archive, automatic repair runs with a live progress banner and a keep-app-open notice until completion.

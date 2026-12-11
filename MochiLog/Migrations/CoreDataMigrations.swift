@@ -66,6 +66,7 @@ struct CoreDataMigrationRunner {
           let e = error
           Task { @MainActor in ICloudSyncManager.shared.handleSaveError(e) }
           viewContext.rollback()
+          return
         }
       }
 

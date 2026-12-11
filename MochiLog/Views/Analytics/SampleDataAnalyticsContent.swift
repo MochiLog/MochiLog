@@ -136,59 +136,42 @@ struct SampleDataAnalyticsContent: View {
       // デバイス選択ピッカー
       DevicePickerView(deviceNames: deviceNames, selectedDevice: $selectedDevice)
 
-      // iPad: 2列レイアウト、iPhone: 1列レイアウト
-      if horizontalSizeClass == .regular && availableWidth >= 740
+      // AnyLayout で 2列/1列を切り替えることで、初回二重構築や 740pt 跨ぎリサイズ時の状態リセットを防ぐ
+      let isTwoColumn =
+        horizontalSizeClass == .regular
+        && (availableWidth == 0
+          ? UIDevice.current.userInterfaceIdiom == .pad : availableWidth >= 740)
         && !dynamicTypeSize.isAccessibilitySize
-      {
-        // iPad向け2列グリッド
-        VStack(spacing: 20) {
-          HStack(alignment: .top, spacing: 20) {
-            // ヘルス推移グラフ
-            HealthTrendView(
-              visibleRecords: chartRecords,
-              startDay: startDay,
-              endDay: endDay,
-              unit: unit,
-              selectedRange: $selectedRange,
-              canMoveNext: canNext,
-              canMovePrevious: canPrev,
-              shiftWindow: shiftWindow,
-              allDeviceNames: sortedAllDeviceNames
-            )
+      let chartsLayout =
+        isTwoColumn
+        ? AnyLayout(HStackLayout(alignment: .top, spacing: 20))
+        : AnyLayout(VStackLayout(spacing: 20))
 
-            // サイクル推移グラフ（iPadは独立動作、initialRangeで初期化）
-            cycleTrend(
-              unit: unit, filtered: currentFiltered, chartRecords: chartRecords,
-              startDay: startDay, endDay: endDay, canNext: canNext, canPrev: canPrev)
-          }
+      VStack(spacing: 20) {
+        chartsLayout {
+          // ヘルス推移グラフ
+          HealthTrendView(
+            visibleRecords: chartRecords,
+            startDay: startDay,
+            endDay: endDay,
+            unit: unit,
+            selectedRange: $selectedRange,
+            canMoveNext: canNext,
+            canMovePrevious: canPrev,
+            shiftWindow: shiftWindow,
+            allDeviceNames: sortedAllDeviceNames
+          )
 
-          // 統計情報（iPad）
-          StatisticsView(filteredRecords: visibleRecords)
+          // サイクル推移グラフ
+          cycleTrend(
+            unit: unit, filtered: currentFiltered, chartRecords: chartRecords,
+            startDay: startDay, endDay: endDay, canNext: canNext, canPrev: canPrev)
         }
-        .frame(maxWidth: 1200)
-      } else {
-        // iPhone向け1列レイアウト
-        // ヘルス推移グラフ
-        HealthTrendView(
-          visibleRecords: chartRecords,
-          startDay: startDay,
-          endDay: endDay,
-          unit: unit,
-          selectedRange: $selectedRange,
-          canMoveNext: canNext,
-          canMovePrevious: canPrev,
-          shiftWindow: shiftWindow,
-          allDeviceNames: sortedAllDeviceNames
-        )
 
-        // サイクル推移グラフ（iPhoneでは親と期間を共有）
-        cycleTrend(
-          unit: unit, filtered: currentFiltered, chartRecords: chartRecords,
-          startDay: startDay, endDay: endDay, canNext: canNext, canPrev: canPrev)
-
-        // 統計情報（iPhone）
+        // 統計情報
         StatisticsView(filteredRecords: visibleRecords)
       }
+      .frame(maxWidth: 1200)
     }
     .frame(maxWidth: 1200)
     .padding(.horizontal)

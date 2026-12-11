@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 // MARK: - データ管理設定ビュー
 struct DataManagementSettingsView: View {
   @Binding var showingDeleteAllConfirmation: Bool
+  @Binding var showingNoDataToDeleteAlert: Bool
   @Binding var showingDeleteDeviceConfirmation: Bool
   @Binding var deletingDeviceId: String?
   @ObservedObject var appSettings: AppSettings
@@ -32,6 +33,12 @@ struct DataManagementSettingsView: View {
       deleteAllSection
     }
     .padding(.horizontal)
+    .onChange(of: availableDevices) { devices in
+      // 選択中のデバイスが削除等で消えた場合は選択状態をクリアする
+      if let selected = deletingDeviceId, !devices.contains(selected) {
+        deletingDeviceId = nil
+      }
+    }
   }
 
   // MARK: - エクスポートセクション
@@ -177,7 +184,11 @@ struct DataManagementSettingsView: View {
   private var deleteAllSection: some View {
     GroupBox {
       Button(role: .destructive) {
-        showingDeleteAllConfirmation = true
+        if records.isEmpty {
+          showingNoDataToDeleteAlert = true
+        } else {
+          showingDeleteAllConfirmation = true
+        }
       } label: {
         HStack(spacing: 20) {
           Image(systemName: "exclamationmark.triangle.fill")

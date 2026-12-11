@@ -1157,7 +1157,7 @@ extension HomeView {
       return FileImportResult(
         id: id, filename: filename, parsedDate: logDate,
         deviceName: actualDeviceName, rawText: rawText, status: .needsReview,
-        errorMessage: Locale.preferredLanguages.first?.hasPrefix("ja") == true
+        errorMessage: L10n.language == "ja"
           ? "同じ日付の旧記録があり、別のログか確認が必要です"
           : "An older record exists for this date; confirm this is a different log",
         physicalDeviceID: physicalDeviceID)

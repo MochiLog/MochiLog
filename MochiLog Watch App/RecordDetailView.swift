@@ -9,14 +9,19 @@ import SwiftUI
 
 /// バッテリーレコードの詳細ビュー
 struct RecordDetailView: View {
+  @EnvironmentObject var connectivityManager: WatchConnectivityManager
   let record: WatchBatteryRecord
+
+  private var displayedHealth: Int? {
+    connectivityManager.displayedHealth(for: record)
+  }
 
   var body: some View {
     ScrollView {
       VStack(spacing: 16) {
-        // ヘルスリング（iOS側と同じスタイル）
+        // ヘルスリング（iOS側の公称/実測設定および配色と統一）
         HealthRingView(
-          percentage: record.displayedHealthPercent
+          percentage: displayedHealth
         )
         .frame(height: 120)
         .padding(.top, 8)
@@ -46,10 +51,12 @@ struct RecordDetailView: View {
 
           // 診断結果
           if !record.diagnosticResult.isEmpty {
+            let diagnosticStyle = WatchHealthStyle.diagnosticIcon(
+              for: record, displayedHealth: displayedHealth)
             HStack(spacing: 8) {
-              Image(systemName: "checkmark.circle.fill")
+              Image(systemName: diagnosticStyle.symbol)
                 .font(.body)
-                .foregroundStyle(.green)
+                .foregroundStyle(diagnosticStyle.color)
 
               VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.string("diagnostic_result"))
@@ -96,7 +103,7 @@ struct RecordDetailView: View {
               .font(.caption)
               .foregroundStyle(.secondary)
 
-            Text(record.deviceName)
+            Text(DeviceNameLocalizer.localizedName(for: record.deviceName))
               .font(.subheadline)
               .fontWeight(.medium)
           }
@@ -111,7 +118,7 @@ struct RecordDetailView: View {
       .padding(.horizontal, 8)
       .padding(.bottom, 16)
     }
-    .navigationTitle(record.deviceName)
+    .navigationTitle(DeviceNameLocalizer.localizedName(for: record.deviceName))
     .navigationBarTitleDisplayMode(.inline)
   }
 }
@@ -121,18 +128,22 @@ struct RecordDetailView: View {
 struct HealthRingView: View {
   let percentage: Int?
 
+  private var ringColor: Color {
+    WatchHealthStyle.color(for: percentage)
+  }
+
   var body: some View {
     ZStack {
       // 背景リング
       Circle()
         .stroke(Color.gray.opacity(0.2), lineWidth: 10)
 
-      // プログレスリング（iOS側と同じグラデーション）
+      // プログレスリング（iOS側と同じ配色）
       Circle()
         .trim(from: 0, to: CGFloat(min(max(percentage ?? 0, 0), 100)) / 100)
         .stroke(
           AngularGradient(
-            gradient: Gradient(colors: [.green, .green]),
+            gradient: Gradient(colors: [ringColor, ringColor.opacity(0.85)]),
             center: .center
           ),
           style: StrokeStyle(lineWidth: 10, lineCap: .round)
@@ -145,6 +156,7 @@ struct HealthRingView: View {
         Text(WatchBatteryRecord.percentageText(percentage))
           .font(.title2)
           .fontWeight(.bold)
+          .foregroundStyle(ringColor)
       }
     }
     .padding(8)
@@ -161,11 +173,17 @@ struct MetricRow: View {
   var body: some View {
     ViewThatFits(in: .horizontal) {
       HStack {
-        Label(label, systemImage: icon).font(.caption).foregroundStyle(.secondary)
-        Spacer()
-        Text(value).font(.headline).fontWeight(.semibold)
+        Label(label, systemImage: icon)
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: true, vertical: false)
+        Spacer(minLength: 8)
+        Text(value)
+          .font(.headline)
+          .fontWeight(.semibold)
+          .fixedSize(horizontal: true, vertical: false)
       }
-      .fixedSize(horizontal: true, vertical: false)
+      .frame(maxWidth: .infinity)
       VStack(alignment: .leading, spacing: 4) {
         Label(label, systemImage: icon).font(.caption).foregroundStyle(.secondary)
         Text(value).font(.headline).fontWeight(.semibold)

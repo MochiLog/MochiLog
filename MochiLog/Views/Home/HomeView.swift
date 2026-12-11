@@ -166,8 +166,8 @@ struct MainTabView: View {
         if #available(iOS 18.0, *) {
           // iOS 18+: sidebarAdaptable スタイル（サイドバーを閉じると上部にタブバー）
           modernTabView
-        } else if horizontalSizeClass == .regular {
-          // iOS 17以下 + iPad: NavigationSplitView
+        } else if UIDevice.current.userInterfaceIdiom == .pad {
+          // iOS 17以下 + iPad: Split View / Slide Over 切替でビューツリーが破棄されないよう NavigationSplitView を維持する
           legacySplitView
         } else {
           // iOS 17以下 + iPhone: 従来のTabView
@@ -233,6 +233,9 @@ struct MainTabView: View {
     .onReceive(appSettings.$liveBatteryEnabled.removeDuplicates()) { newValue in
       if liveBatteryEnabled != newValue {
         liveBatteryEnabled = newValue
+      }
+      if !newValue && selectedTab == .liveBattery {
+        selectedTab = .home
       }
     }
     .onChange(of: selectedTab) { newValue in
@@ -322,8 +325,6 @@ struct MainTabView: View {
       .navigationTitle("MochiLog")
       .listStyle(.sidebar)
     } detail: {
-      // .id(selectedTab) でタブ切り替え時にビューを強制再生成し、
-      // 前のタブの NavigationStack 状態が残留するのを防ぐ
       Group {
         switch selectedTab {
         case .home:
@@ -333,10 +334,9 @@ struct MainTabView: View {
         case .settings:
           SettingsView()
         case .liveBattery:
-          if #available(iOS 17, *), showsLiveBattery { LiveBatteryView() }
+          if #available(iOS 17, *), showsLiveBattery { LiveBatteryView() } else { HomeView() }
         }
       }
-      .id(selectedTab)
     }
     .tint(accentColor.color)
   }
@@ -677,8 +677,9 @@ struct HomeView: View {
   @State var showingMagSafeSelection = false
 
   // MARK: - バッチインポート（共有メニューからの複数ファイル処理）用
-  /// バッチ処理の結果（リアルタイム更新対象）
-  @ObservedObject private var sharedImports = SharedImportQueue.shared
+  /// SharedImportQueue の進捗・結果更新で HomeView 全体が再描画されないよう非購読参照とし、
+  /// $revision のみ .onReceive で購読してシート内ラッパーで結果配列を購読する
+  private let sharedImports = SharedImportQueue.shared
   var batchImportResults: [FileImportResult] {
     get { sharedImports.results }
     nonmutating set { sharedImports.results = newValue }
@@ -686,6 +687,7 @@ struct HomeView: View {
   /// バッチ結果シートの表示フラグ
   @State var showingBatchResults = false
   @State var pendingBatchReview: PendingBatchReview?
+  @State private var forceFullWatchPicker = false
   @State private var showingRegisterWatchAlert = false
   @State private var watchNameToRegister = ""
   @State private var showingParseErrorSavedAlert = false
@@ -967,8 +969,10 @@ struct HomeView: View {
         // Clear transient UI and pending state when all data is removed
         pendingParseResult = nil
         selectedRecord = nil
+        navigatingRecord = nil
         showingMismatchAlert = false
         showingWatchSelection = false
+        forceFullWatchPicker = false
         showingManualDevicePicker = false
         showingRegisterWatchAlert = false
         showingDeviceSelectionFromRegistered = false
@@ -1016,8 +1020,17 @@ struct HomeView: View {
         // UserDefaultsフォールバックは廃止（MochiLogAppから直接Notificationが送信される）
       }
       .onReceive(dataStore.$recordsDescending) { updatedRecords in
+        let validIDs = Set(updatedRecords.map(\.id))
         if !selectedRecordIDs.isEmpty {
-          selectedRecordIDs.formIntersection(Set(updatedRecords.map(\.id)))
+          selectedRecordIDs.formIntersection(validIDs)
+        }
+        if !showingSampleData {
+          if let nav = navigatingRecord, !validIDs.contains(nav.id) {
+            navigatingRecord = nil
+          }
+          if let sel = selectedRecord, !validIDs.contains(sel.id) {
+            selectedRecord = nil
+          }
         }
         finishBatchReviewIfSaved(in: updatedRecords)
       }
@@ -1055,34 +1068,44 @@ struct HomeView: View {
       .sheet(
         isPresented: $showingWatchSelection,
         onDismiss: {
+          forceFullWatchPicker = false
           if pendingParseResult != nil { clearPendingImportState() }
         }
       ) {
-        // 登録済みWatchがある場合は登録済みリストから選択
-        // ない場合は全Watchモデルから選択
-        if registeredWatches.isEmpty {
+        // 他 iPhone 由来の共有 Watch ログは自端末登録 Watch で代替できないため常に全機種ピッカーを開く
+        let isForeignSharedWatch =
+          pendingBatchReview.map { CloudLogSharingState.sharedToken(in: $0.sourceURL) != nil }
+          ?? false
+        if registeredWatches.isEmpty || isForeignSharedWatch || forceFullWatchPicker {
           HierarchicalDevicePickerView(initialCategory: .watch, lockCategory: true) {
             name, identifier in
             completeRecordWithSelectedDevice(name: name, identifier: identifier, showDetail: false) {
               _ in
               selectedRecord = nil
-              // 初回登録を提案
-              watchNameToRegister = name
-              DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-                showingRegisterWatchAlert = true
+              // 自端末の初回 Watch ログ時のみ登録提案を行う（他端末共有ログで誤登録させない）
+              if !isForeignSharedWatch && registeredWatches.isEmpty {
+                watchNameToRegister = name
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                  showingRegisterWatchAlert = true
+                }
               }
             }
           }
         } else {
-          RegisteredWatchSelectSheet { selectedWatch in
-            completeRecordWithSelectedDevice(
-              name: selectedWatch,
-              identifier: DeviceLibrary.getIdentifierForDeviceName(selectedWatch),
-              showDetail: false
-            ) { _ in
-              selectedRecord = nil
+          RegisteredWatchSelectSheet(
+            onSelect: { selectedWatch in
+              completeRecordWithSelectedDevice(
+                name: selectedWatch,
+                identifier: DeviceLibrary.getIdentifierForDeviceName(selectedWatch),
+                showDetail: false
+              ) { _ in
+                selectedRecord = nil
+              }
+            },
+            onSelectOtherModel: {
+              forceFullWatchPicker = true
             }
-          }
+          )
         }
       }
       .alert(
@@ -1172,10 +1195,7 @@ struct HomeView: View {
       }
       // MARK: - バッチインポート結果シート
       .sheet(isPresented: $showingBatchResults) {
-        BatchImportResultView(
-          results: $sharedImports.results,
-          isAutomaticRepair: sharedImports.isAutomaticRepairActive
-        ) { result in
+        HomeBatchImportSheetHost { result in
           if let sourceURL = result.sourceURL, !CloudLogSharingState.allowsImport(sourceURL) {
             NotificationCenter.default.post(
               name: NSNotification.Name("ShowImportError"), object: nil,
@@ -1338,5 +1358,19 @@ struct HomeView: View {
           .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
       }
     }
+  }
+}
+
+/// SharedImportQueue の変更購読をバッチ結果シート内に局所化し、HomeView 全体の再描画を防ぐラッパー
+private struct HomeBatchImportSheetHost: View {
+  @ObservedObject private var sharedImports = SharedImportQueue.shared
+  let onSelectForManualImport: (FileImportResult) -> Void
+
+  var body: some View {
+    BatchImportResultView(
+      results: $sharedImports.results,
+      isAutomaticRepair: sharedImports.isAutomaticRepairActive,
+      onSelectForManualImport: onSelectForManualImport
+    )
   }
 }

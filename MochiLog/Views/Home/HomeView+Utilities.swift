@@ -81,8 +81,10 @@ extension HomeView {
       maxSoC: result.dailyMaxSoC
     )
 
-    // If diagnostic result is missing but we have a design capacity, compute it from raw
-    if record.diagnosticResult == nil && designCapacityUsed > 0 && record.rawCapacity > 0 {
+    // 診断結果が未設定、または手動機種選択等で設計容量が上書きされた場合は選択機種の設計容量で再計算する
+    if (record.diagnosticResult == nil || designCapacityOverride != nil)
+      && designCapacityUsed > 0 && record.rawCapacity > 0
+    {
       let rawRatio = (Double(record.rawCapacity) / Double(designCapacityUsed)) * 100.0
       if rawRatio < 80.0 {
         record.diagnosticResult = L10n.string("diag_replace_recommended", table: "Records")
@@ -111,6 +113,9 @@ extension HomeView {
     withAnimation(.snappy) {
       if let selected = selectedRecord, items.contains(where: { $0.id == selected.id }) {
         selectedRecord = nil
+      }
+      if let navigating = navigatingRecord, items.contains(where: { $0.id == navigating.id }) {
+        navigatingRecord = nil
       }
       dataStore.deleteBatch(items)
     }

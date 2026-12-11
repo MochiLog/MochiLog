@@ -500,6 +500,7 @@ final class MacTransferManager: ObservableObject {
     guard let selected = pairings.first(where: { $0.hostID == hostID }),
       pairing?.hostID != hostID
     else { return }
+    manualReceive = false
     stop()
     activeFileOffer = nil
     pairing = selected
@@ -520,7 +521,10 @@ final class MacTransferManager: ObservableObject {
       throw error
     }
     let wasSelected = pairing?.hostID == hostID
-    if wasSelected { stop() }
+    if wasSelected {
+      manualReceive = false
+      stop()
+    }
     UserDefaults.standard.removeObject(forKey: "MacTransferPendingAutoRepair.\(hostID.uuidString)")
     pairings = remaining
     pendingRevocations = pending
@@ -1313,6 +1317,7 @@ final class MacTransferManager: ObservableObject {
   }
 
   func stop() {
+    manualReceive = false
     responseDeadline?.cancel()
     responseDeadline = nil
     isRunning = false

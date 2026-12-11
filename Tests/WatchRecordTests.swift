@@ -79,6 +79,31 @@ struct WatchRecordTests {
     assert(legacy.syncTimestamp == nil && legacy.canFollow(nil) && !legacy.canFollow(freshReply))
     let legacyResend = Snapshot(records: [changed], isSampleMode: false, syncTimestamp: 400)
     assert(legacyResend.canFollow(freshReply) && legacyResend.hasSameContent(as: freshReply))
+
+    // analysisDataSource と LZFSE 圧縮（大容量レコード）のラウンドトリップ検証
+    let largeRecords = (0..<400).map { idx in
+      WatchBatteryRecord(
+        deviceName: "iPhone 17 Pro",
+        logDate: Date(timeIntervalSince1970: 1_700_000_000 + Double(idx) * 86_400),
+        cycleCount: idx + 1,
+        nominalHealthPercent: 98.5 - Double(idx) * 0.01,
+        healthPercent: 97.2 - Double(idx) * 0.01,
+        diagnosticResult: "Normal",
+        diagnosticCode: "diag_normal"
+      )
+    }
+    let largeSnapshot = Snapshot.capture(
+      largeRecords, isSampleMode: false, analysisDataSource: "raw", after: nil, now: 500)
+    let compressedContext = try largeSnapshot.context(appLanguage: "ja")
+    assert(compressedContext["recordsLZFSE"] is Data, "大容量レコードはLZFSE圧縮キーで送出されるべき")
+    assert(
+      compressedContext["analysisDataSource"] as? String == "raw",
+      "analysisDataSource がコンテキストに引き継がれるべき")
+    let decodedLarge = try Snapshot(context: compressedContext)
+    assert(decodedLarge.records == largeRecords, "LZFSE圧縮されたレコードが損失なく復元されるべき")
+    assert(decodedLarge.analysisDataSource == "raw")
+    assert(decodedLarge.syncTimestamp == 500)
+
     print("PASS: Watch snapshots keep retry timestamps, include same-count changes and reject late data")
   }
 }

@@ -213,6 +213,7 @@ final class SwiftDataStore: DataStore {
       cloudKitDatabase: iCloudEnabled ? .private("iCloud.net.ryuya-dev.MochiLog") : .none
     )
     do {
+      ICloudSyncManager.shared.resetForReconfigure(iCloudEnabled: iCloudEnabled)
       let newContainer = try ModelContainer(for: schema, configurations: [config])
       let newContext = newContainer.mainContext
       newContext.autosaveEnabled = false
@@ -501,9 +502,11 @@ final class SwiftDataStore: DataStore {
       sortBy: [SortDescriptor(\.logDate, order: .reverse)]
     )
     let sdRecords = (try? modelContext.fetch(descriptor)) ?? []
-    DeviceLibraryMigrations.repairIfNeeded(sdRecords, in: modelContext)
-    // 呼び出し元の未保存変更がある場合は、自動リフレッシュによる横取り保存・ロールバックを避ける
+    // 呼び出し元の未保存変更がある場合は、マイグレーションや自動リフレッシュによる横取り保存・ロールバックを避ける
     let hadExternalUncommittedChanges = modelContext.hasChanges
+    if !hadExternalUncommittedChanges {
+      DeviceLibraryMigrations.repairIfNeeded(sdRecords, in: modelContext)
+    }
     var didMutateInRefresh = false
 
     // 旧レコードで recordID が nil のものに明示的に UUID を補完する
