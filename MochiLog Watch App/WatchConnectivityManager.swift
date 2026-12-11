@@ -44,8 +44,12 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
   // MARK: - セッション管理
 
+  private var hasStartedSession = false
+
   /// Watch Connectivityセッションを開始
   func startSession() {
+    guard !hasStartedSession else { return }
+    hasStartedSession = true
     #if DEBUG && targetEnvironment(simulator)
       if ProcessInfo.processInfo.environment["MOCHI_STORE_SCREENSHOTS"] == "1" {
         // Same Codable payload as WatchConnectivity, supplied by the screenshot script.
@@ -83,7 +87,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       session.activationState == .activated,
       session.isReachable
     else {
-      syncError = L10n.string("watch_connection_failed", table: "Language")
+      syncError = L10n.string("watch_connection_failed")
       return
     }
 
@@ -105,7 +109,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
         Task { @MainActor in
           self?.isSyncing = false
           self?.syncError = String(
-            format: L10n.string("watch_sync_error", table: "Language"), error.localizedDescription)
+            format: L10n.string("watch_sync_error"), error.localizedDescription)
           print("[WatchConnectivity] データリクエストエラー: \(error)")
         }
       }
@@ -117,7 +121,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   /// 受信したデータを処理
   private func handleReceivedData(_ data: [String: Any]) {
     if data["error"] != nil {
-      syncError = L10n.string("watch_no_data", table: "Language")
+      syncError = L10n.string("watch_no_data")
       return
     }
     guard !data.isEmpty else { return } // No cached context on the first activation.
@@ -146,7 +150,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       }
       syncError = nil
     } catch {
-      syncError = L10n.string("watch_load_failed", table: "Language")
+      syncError = L10n.string("watch_load_failed")
       print("[WatchConnectivity] データのデコードに失敗: \(error)")
     }
   }
@@ -179,7 +183,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
     Task { @MainActor in
       if let error = error {
         syncError = String(
-          format: L10n.string("watch_sync_error", table: "Language"), error.localizedDescription)
+          format: L10n.string("watch_sync_error"), error.localizedDescription)
         print("[WatchConnectivity] アクティベーション失敗: \(error)")
         return
       }

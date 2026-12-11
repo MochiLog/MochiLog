@@ -10,8 +10,8 @@ struct MochiLogApplication: App {
 
   var body: some Scene {
     WindowGroup {
+      // URL・ファイルオープンは MochiLogSceneDelegate 側で一括ルーティングするため、ここでの二重 onOpenURL は置かない
       MochiLogWindowContent()
-        .onOpenURL { MochiLogApp.route([$0]) }
     }
   }
 }

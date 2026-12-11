@@ -53,6 +53,10 @@ final class ErrorLogStore {
     return decoded
   }
 
+  /// 保持件数・保持期間の上限（長期利用での無制限肥大化を防ぐ）
+  private static let maxLogCount = 200
+  private static let maxRetentionSeconds: TimeInterval = 30 * 86_400
+
   func saveLog(message: String, rawText: String?) {
     let id = "log_\(UUID().uuidString).json"
     let entry = ErrorLogEntry(
@@ -66,6 +70,46 @@ final class ErrorLogStore {
       let rawURL = folderURL.appendingPathComponent(
         id.replacingOccurrences(of: ".json", with: ".txt"))
       try? raw.write(to: rawURL, atomically: true, encoding: .utf8)
+    }
+    pruneOldLogs()
+  }
+
+  /// 上限件数・保持日数を超えた古いエラーログ（.json / .txt ペア）を自動削除する
+  private func pruneOldLogs() {
+    guard
+      let files = try? fileManager.contentsOfDirectory(
+        at: folderURL,
+        includingPropertiesForKeys: [.contentModificationDateKey],
+        options: [.skipsHiddenFiles]
+      )
+    else { return }
+    let jsonFiles = files.filter { $0.pathExtension == "json" }
+    guard jsonFiles.count > Self.maxLogCount
+      || jsonFiles.contains(where: { url in
+        let date =
+          (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+          ?? .distantPast
+        return Date().timeIntervalSince(date) > Self.maxRetentionSeconds
+      })
+    else { return }
+
+    let now = Date()
+    let sorted = jsonFiles.sorted { lhs, rhs in
+      let lDate =
+        (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+        ?? .distantPast
+      let rDate =
+        (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+        ?? .distantPast
+      return lDate > rDate
+    }
+    for (index, url) in sorted.enumerated() {
+      let modified =
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+        ?? .distantPast
+      if index >= Self.maxLogCount || now.timeIntervalSince(modified) > Self.maxRetentionSeconds {
+        deleteLog(id: url.lastPathComponent)
+      }
     }
   }
 

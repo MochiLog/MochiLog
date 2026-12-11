@@ -774,7 +774,11 @@ extension HomeView {
               status: String(describing: status), logDate: result.parsedDate,
               detail: result.errorMessage, sourceURL: url)
           }
-          queue.acknowledge(url, saved: status == .success || status == .duplicate)
+          let isMacTransferFile = url.pathComponents.contains("MacTransferInbox")
+          // Share Extension 由来の .error は手動確認で復元不可のため Review/ へ残さずクリーンアップする
+          let shouldConsume =
+            status == .success || status == .duplicate || (!isMacTransferFile && status == .error)
+          queue.acknowledge(url, saved: shouldConsume)
           processedCount += 1
           queue.updateProgress(completed: processedCount, total: batchImportResults.count)
         }

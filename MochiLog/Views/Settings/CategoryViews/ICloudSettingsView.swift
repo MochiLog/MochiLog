@@ -6,6 +6,7 @@ struct ICloudSettingsContentView: View {
   @ObservedObject var syncManager = ICloudSyncManager.shared
 
   @State private var isSyncing: Bool = false
+  @State private var conflictCountAtSyncStart: Int = 0
   @State private var showConflictAlert: Bool = false
   @State private var selectedConflict: SyncConflictItem?
   @State private var isICloudSignedIn: Bool = FileManager.default.ubiquityIdentityToken != nil
@@ -400,11 +401,13 @@ struct ICloudSettingsContentView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
           dataStore.refreshRecords()
         }
-        let previousConflictCount = syncManager.unresolvedConflicts.count
         isSyncing = false
-        appSettings.lastICloudSyncDate = Date().timeIntervalSince1970
-        // 新たなコンフリクトが発生していたら自動表示
-        if syncManager.unresolvedConflicts.count > previousConflictCount,
+        // 同期成功時のみ最終同期日時を更新する（失敗時は前回成功時刻を保持）
+        if case .success = newStatus {
+          appSettings.lastICloudSyncDate = Date().timeIntervalSince1970
+        }
+        // 強制同期開始時より新たなコンフリクトが増えていたら自動表示
+        if syncManager.unresolvedConflicts.count > conflictCountAtSyncStart,
           let latestConflict = syncManager.unresolvedConflicts.last
         {
           selectedConflict = latestConflict
@@ -416,6 +419,7 @@ struct ICloudSettingsContentView: View {
   }
 
   private func forceSync() {
+    conflictCountAtSyncStart = syncManager.unresolvedConflicts.count
     isSyncing = true
     // ローカルの未保存変更をCloudKitへプッシュ
     dataStore.save()

@@ -189,6 +189,22 @@ class DataStore: ObservableObject {
     revision &+= 1
   }
 
+  /// iCloud 有効状態フラグを更新する（サブクラスの再構成時に使用）
+  func setICloudEnabledState(_ enabled: Bool) {
+    isICloudEnabled = enabled
+  }
+
+  /// キャッシュスナップショットをリセットし、次回 refreshRecords() で確実に通知を発火させる
+  func resetCachedSnapshot() {
+    lastCachedSnapshot = nil
+  }
+
+  /// iCloud 設定変更時にアプリ再起動なしで永続ストアを再構成する（iOS 17+ SwiftDataStore で実装）
+  @discardableResult
+  func reconfigure(iCloudEnabled: Bool) -> Bool {
+    false
+  }
+
   /// 永続化済みレコードの「Unknown」デバイス名と未登録設計容量（0）を管理オブジェクト上で直接補完する
   @discardableResult
   func reconcileUnknownDevicesAndCapacities() -> Int { 0 }

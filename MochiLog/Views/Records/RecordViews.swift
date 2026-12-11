@@ -94,6 +94,10 @@ private struct InfoPopoverAnchor: UIViewRepresentable {
     }
   }
 
+  static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+    coordinator.dismissPopover()
+  }
+
   func makeCoordinator() -> Coordinator {
     Coordinator(isPresented: $isPresented)
   }
@@ -101,12 +105,19 @@ private struct InfoPopoverAnchor: UIViewRepresentable {
   private func showPopover(from uiView: UIView, context: Context) {
     guard let windowScene = uiView.window?.windowScene,
       let root = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController
-    else { return }
+    else {
+      DispatchQueue.main.async { isPresented = false }
+      return
+    }
 
     // 最前面のViewControllerを取得
     var topVC = root
     while let presented = topVC.presentedViewController {
       topVC = presented
+    }
+    guard topVC.presentedViewController == nil, !topVC.isBeingDismissed else {
+      DispatchQueue.main.async { isPresented = false }
+      return
     }
 
     // ポップオーバーコンテンツのビュー
@@ -664,11 +675,8 @@ struct RecordDetailView: View {
                     ) {
                       HStack(spacing: 8) {
                         Text("\(record.rawCapacity) mAh")
-                        let health =
-                          appSettings.analysisDataSource == .nominal
-                          ? record.nominalHealthPercent : record.healthPercent
                         Text("(\(String(format: "%.1f%%", record.healthPercent)))")
-                          .foregroundStyle(healthColorLocal(health))
+                          .foregroundStyle(healthColorLocal(record.healthPercent))
                       }
                     }
                     if let lowRate = record.lowRateCapacity {
@@ -898,11 +906,8 @@ struct RecordDetailView: View {
                 ) {
                   HStack(spacing: 8) {
                     Text("\(record.rawCapacity) mAh")
-                    let health =
-                      appSettings.analysisDataSource == .nominal
-                      ? record.nominalHealthPercent : record.healthPercent
                     Text("(\(String(format: "%.1f%%", record.healthPercent)))")
-                      .foregroundStyle(healthColorLocal(health))
+                      .foregroundStyle(healthColorLocal(record.healthPercent))
                   }
                 }
                 if let lowRate = record.lowRateCapacity {
@@ -1021,6 +1026,7 @@ struct RecordDetailView: View {
             Image(systemName: "square.and.arrow.up")
           }
         }
+        .disabled(isGeneratingImage)
         .accessibilityLabel(L10n.string("share", table: "Common"))
         .accessibilityIdentifier("record.share")
       }

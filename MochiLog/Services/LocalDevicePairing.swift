@@ -193,7 +193,6 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
     guard active else { return }
     active = false; token = nil; pin = ""; statusKey = key
     service?.delegate = nil; service?.stop(); service = nil
-    worker?.ready = nil; worker?.code = nil; worker?.result = nil
     worker?.cancel(); worker = nil
     timeout?.cancel(); timeout = nil
     BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskID)
@@ -238,10 +237,24 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
 
 /// Socket lifetime and blocking FFI calls belong to one worker thread.
 nonisolated final class LocalPairingWorker: @unchecked Sendable {
-  var ready: (@Sendable (String, UInt16, [String: Data]) -> Void)?
-  var code: (@Sendable (String) -> Void)?
+  private var _ready: (@Sendable (String, UInt16, [String: Data]) -> Void)?
+  private var _code: (@Sendable (String) -> Void)?
+  private var _result:
+    (@Sendable (Result<LocalDiagnosticsCredential, LocalDiagnosticsTransport.Failure>) -> Void)?
+  var ready: (@Sendable (String, UInt16, [String: Data]) -> Void)? {
+    get { lock.lock(); defer { lock.unlock() }; return _ready }
+    set { lock.lock(); defer { lock.unlock() }; _ready = newValue }
+  }
+  var code: (@Sendable (String) -> Void)? {
+    get { lock.lock(); defer { lock.unlock() }; return _code }
+    set { lock.lock(); defer { lock.unlock() }; _code = newValue }
+  }
   var result:
     (@Sendable (Result<LocalDiagnosticsCredential, LocalDiagnosticsTransport.Failure>) -> Void)?
+  {
+    get { lock.lock(); defer { lock.unlock() }; return _result }
+    set { lock.lock(); defer { lock.unlock() }; _result = newValue }
+  }
   private let physicalID: UUID
   private let hostName: String
   private let lock = NSLock()
@@ -253,6 +266,7 @@ nonisolated final class LocalPairingWorker: @unchecked Sendable {
   func cancel() {
     lock.lock(); defer { lock.unlock() }
     stopped = true
+    _ready = nil; _code = nil; _result = nil
     for fd in sockets { _ = shutdown(fd, SHUT_RDWR) }
   }
   private var cancelled: Bool { lock.lock(); defer { lock.unlock() }; return stopped }

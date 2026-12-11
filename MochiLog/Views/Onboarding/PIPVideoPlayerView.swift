@@ -293,8 +293,11 @@ class PIPTutorialController: NSObject, AVPictureInPictureControllerDelegate {
   private var pipVideoCallViewController: Any?  // AVPictureInPictureVideoCallViewController
   private var pipContentViewController: UIViewController?  // UIHostingController
   private var observation: NSKeyValueObservation?
+  private var timeoutWorkItem: DispatchWorkItem?
 
   func startPIPAndOpenSettings(sourceView: UIView?) {
+    // 再タップ時に既存のPiPや監視・タイムアウトが残らないよう先に停止する
+    stopPIP()
     self.sourceView = sourceView
 
     // PIPコントローラー作成準備
@@ -328,9 +331,8 @@ class PIPTutorialController: NSObject, AVPictureInPictureControllerDelegate {
       hostingController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       self.pipContentViewController = hostingController
 
-      // HostingControllerをVideoCallVCに追加
-      // 注: AVPictureInPictureVideoCallViewControllerはUIViewControllerなのでaddChild可能
-      // ただし view に追加するのが重要
+      // HostingControllerをChild VC Containment手順に従ってVideoCallVCへ追加
+      pipVideoCallVC.addChild(hostingController)
       hostingController.view.translatesAutoresizingMaskIntoConstraints = false
       pipVideoCallVC.view.addSubview(hostingController.view)
 
@@ -341,6 +343,7 @@ class PIPTutorialController: NSObject, AVPictureInPictureControllerDelegate {
         hostingController.view.trailingAnchor.constraint(
           equalTo: pipVideoCallVC.view.trailingAnchor),
       ])
+      hostingController.didMove(toParent: pipVideoCallVC)
 
       // ContentSourceを作成
       let contentSource = AVPictureInPictureController.ContentSource(
@@ -369,35 +372,36 @@ class PIPTutorialController: NSObject, AVPictureInPictureControllerDelegate {
         self.cleanupAndOpenSettings()
       }
     }
+    self.timeoutWorkItem = timeoutWork
     DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: timeoutWork)
 
-    // KVOで監視して、準備ができ次第開始
+    // KVOで監視して、準備ができ次第メインスレッドで開始
     observation = pipController?.observe(\.isPictureInPicturePossible, options: [.initial, .new]) {
-      [weak self] controller, change in
-      guard let self = self else { return }
-      print("[PIP] isPossible changed to: \(controller.isPictureInPicturePossible)")
+      [weak self] controller, _ in
+      DispatchQueue.main.async {
+        guard let self = self, self.pipController === controller else { return }
+        print("[PIP] isPossible changed to: \(controller.isPictureInPicturePossible)")
 
-      if controller.isPictureInPicturePossible {
-        // 準備完了：監視を停止して開始
-        self.observation?.invalidate()
-        self.observation = nil
+        if controller.isPictureInPicturePossible {
+          // 準備完了：監視を停止して開始
+          self.observation?.invalidate()
+          self.observation = nil
 
-        // 念のため少しだけ遅延させてUIレンダリングを確定させる
-        DispatchQueue.main.async {
           controller.startPictureInPicture()
           print("[PIP] startPictureInPicture called")
 
-          // アプリに戻ってきたらPIPを終了する監視を追加
+          // 重複登録を避けてアプリ復帰時のPIP終了監視を追加
+          NotificationCenter.default.removeObserver(
+            self, name: UIApplication.willEnterForegroundNotification, object: nil)
           NotificationCenter.default.addObserver(
             self, selector: #selector(self.handleAppForeground),
             name: UIApplication.willEnterForegroundNotification, object: nil)
 
           // 少し待ってから設定を開く（PIPアニメーション開始時間を確保）
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            // ここで必ずしもタイムアウトをキャンセルする必要はないが、
-            // PIPが開始していればcleanupは呼ばれないようにする制御はstopPIP側では難しいので
-            // isPictureInPictureActive チェックでガードする
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self = self, self.pipController === controller else { return }
             timeoutWork.cancel()
+            self.timeoutWorkItem = nil
             self.openSettings()
           }
         }
@@ -417,7 +421,7 @@ class PIPTutorialController: NSObject, AVPictureInPictureControllerDelegate {
 
   /// クリーンアップして設定を開く
   private func cleanupAndOpenSettings() {
-    NotificationCenter.default.removeObserver(self)
+    stopPIP()
     openSettings()
   }
 
@@ -428,9 +432,21 @@ class PIPTutorialController: NSObject, AVPictureInPictureControllerDelegate {
 
   /// PIPを停止
   func stopPIP() {
+    timeoutWorkItem?.cancel()
+    timeoutWorkItem = nil
+    observation?.invalidate()
+    observation = nil
     NotificationCenter.default.removeObserver(self)
-    pipController?.stopPictureInPicture()
+    pipController?.delegate = nil
+    if pipController?.isPictureInPictureActive == true {
+      pipController?.stopPictureInPicture()
+    }
     pipController = nil
+    if let contentVC = pipContentViewController {
+      contentVC.willMove(toParent: nil)
+      contentVC.view.removeFromSuperview()
+      contentVC.removeFromParent()
+    }
     pipContentViewController = nil
     pipVideoCallViewController = nil
   }

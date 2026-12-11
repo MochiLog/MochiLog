@@ -143,14 +143,18 @@ struct SupportFormView: View {
     if MFMailComposeViewController.canSendMail() {
       isShowingMailCompose = true
     } else {
-      // メールアプリが使えない場合はmailto URLを試す
+      // メールアプリが使えない場合は URLComponents で安全に mailto URL を構築する（& や = の欠損を防ぐ）
       let subject = "[MochiLog] \(inquiryType.localizedName)"
       let body = composeEmailBody()
+      var components = URLComponents()
+      components.scheme = "mailto"
+      components.path = "support@mochilog.ryuya-dev.net"
+      components.queryItems = [
+        URLQueryItem(name: "subject", value: subject),
+        URLQueryItem(name: "body", value: body),
+      ]
 
-      if let encoded = "mailto:support@mochilog.ryuya-dev.net?subject=\(subject)&body=\(body)"
-        .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-        let url = URL(string: encoded)
-      {
+      if let url = components.url {
         UIApplication.shared.open(url) { success in
           if success {
             dismiss()
@@ -218,8 +222,9 @@ struct MailComposeView: UIViewControllerRepresentable {
       didFinishWith result: MFMailComposeResult,
       error: Error?
     ) {
-      controller.dismiss(animated: true)
-      onComplete(result)
+      controller.dismiss(animated: true) {
+        self.onComplete(result)
+      }
     }
   }
 }

@@ -7,7 +7,6 @@ struct SupportSettingsView: View {
   @State private var showingTutorial = false
   @State private var showingDonation = false
   @ObservedObject private var donationManager = DonationManager.shared
-  @State private var showingShortcutSetupPrompt = false
 
   var body: some View {
     VStack(spacing: 16) {
@@ -220,9 +219,6 @@ struct SupportSettingsView: View {
     }
     .padding(.horizontal)
     .task { _ = await donationManager.checkDistribution() }
-    .onAppear {
-      setupShortcutNotification()
-    }
     .sheet(isPresented: $showingSupportForm) {
       SupportFormView()
     }
@@ -231,28 +227,6 @@ struct SupportSettingsView: View {
     }
     .sheet(isPresented: $showingDonation) {
       DonationView()
-    }
-    .alert(
-      L10n.string("shortcut_required_title", table: "Settings"),
-      isPresented: $showingShortcutSetupPrompt
-    ) {
-      Button(L10n.string("setup_now", table: "Settings"), role: .none) {
-        SettingsRedirectHelper.openShortcutSetup()
-      }
-      Button(L10n.string("cancel", table: "Common"), role: .cancel) {}
-    } message: {
-      Text(L10n.string("shortcut_required_message", table: "Settings"))
-    }
-  }
-
-  private func setupShortcutNotification() {
-    NotificationCenter.default.addObserver(
-      forName: NSNotification.Name("ShortcutNotFound"),
-      object: nil,
-      queue: .main
-    ) { _ in
-      // ショートカットが見つからない場合はセットアップ誘導アラートを表示
-      showingShortcutSetupPrompt = true
     }
   }
 }

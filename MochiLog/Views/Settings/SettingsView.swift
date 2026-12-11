@@ -760,19 +760,16 @@ struct SettingsView: View {
 
   // MARK: - エクスポート/インポート処理
 
-  /// エクスポート開始時にのみ YAML ドキュメントとファイル名を生成する
+  /// エクスポート開始時にのみ YAML ドキュメントとファイル名を生成する（失敗時はエラー表示し破損ファイルを出力しない）
   private func startExport() {
-    exportDocument = YAMLDocument(yaml: generateExportYAML())
-    exportFilename = DataExportService.generateFileName()
-    showingExportSheet = true
-  }
-
-  /// エクスポート用YAMLを生成
-  private func generateExportYAML() -> String {
     do {
-      return try DataExportService.exportToYAML(records: records)
+      let yaml = try DataExportService.exportToYAML(records: records)
+      exportDocument = YAMLDocument(yaml: yaml)
+      exportFilename = DataExportService.generateFileName()
+      showingExportSheet = true
     } catch {
-      return "# Export failed: \(error.localizedDescription)"
+      exportErrorMessage = error.localizedDescription
+      showingExportError = true
     }
   }
 

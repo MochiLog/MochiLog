@@ -223,6 +223,9 @@ struct DataExportService {
   /// - Returns: ファイル名（例: MochiLog_Export_2026-02-15.yaml）
   static func generateFileName() -> String {
     let formatter = DateFormatter()
+    // 和暦・仏暦設定でも西暦のファイル名になるようグレゴリオ暦＋POSIXロケールを固定する
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd"
     let dateString = formatter.string(from: Date())
     return "MochiLog_Export_\(dateString).yaml"

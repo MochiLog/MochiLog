@@ -153,6 +153,7 @@ struct ExactDuplicatesReviewView: View {
     }
     .onReceive(dataStore.$recordsDescending) { updated in
       groups = ExactDuplicateRecords.groups(in: updated)
+      selected.formIntersection(Set(groups.map(\.id)))
     }
     .alert(
       L10n.string("exact_duplicates_title", table: "ExactDuplicates"),

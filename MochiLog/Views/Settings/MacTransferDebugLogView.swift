@@ -107,7 +107,7 @@ struct MacTransferDebugLogView: View {
   }
 
   private func computerTitle(_ computer: MacTransferPairing) -> String {
-    let platform = computer.platform == "Windows" ? "Windows" : "Mac"
+    let platform = computer.platform?.lowercased() == "windows" ? "Windows" : "Mac"
     let suffix =
       manager.pairings.count > 1
       ? " · \(computer.hostID.uuidString.prefix(6))" : ""

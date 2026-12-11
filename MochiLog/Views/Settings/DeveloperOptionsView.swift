@@ -11,8 +11,7 @@ struct DeveloperOptionsView: View {
   @State private var showingDiscordPopup = false
 
   var body: some View {
-    NavigationStack {
-      Form {
+    Form {
         // デバイス識別子の上書きセクション
         Section {
           HStack {
@@ -206,9 +205,8 @@ struct DeveloperOptionsView: View {
       } message: {
         Text("全てのマイグレーションフラグをリセットします。次回起動時に再実行されます。")
       }
-      .sheet(isPresented: $showingDiscordPopup) {
-        DiscordAnnouncementView()
-      }
+    .sheet(isPresented: $showingDiscordPopup) {
+      DiscordAnnouncementView()
     }
     .onAppear {
       lastSeenVersionInput = appSettings.lastSeenVersion ?? ""

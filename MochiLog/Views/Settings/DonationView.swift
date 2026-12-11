@@ -75,13 +75,23 @@ final class DonationManager: ObservableObject {
     updates?.cancel()
   }
 
+  @Published var isLoadingProducts = false
+  @Published var loadErrorMessage: String?
+
   /// 商品情報を取得
   func fetchProducts() async {
     guard await checkDistribution() else { return }
+    isLoadingProducts = true
+    loadErrorMessage = nil
+    defer { isLoadingProducts = false }
     do {
       let storeProducts = try await Product.products(for: productIDs)
       self.products = storeProducts.sorted(by: { $0.price < $1.price })
+      if self.products.isEmpty {
+        self.loadErrorMessage = L10n.string("purchase_error_message", table: "Settings")
+      }
     } catch {
+      self.loadErrorMessage = error.localizedDescription
       print("Failed to fetch products: \(error)")
     }
   }
@@ -98,8 +108,8 @@ final class DonationManager: ObservableObject {
         await transaction.finish()
         await updatePurchasedProducts()
         return true
-      case .unverified:
-        return false
+      case .unverified(_, let error):
+        throw error
       }
     case .pending, .userCancelled:
       return false
@@ -148,9 +158,25 @@ struct DonationView: View {
         }
 
         Section(L10n.string("donation_options", table: "Settings")) {
-          if donationManager.products.isEmpty {
+          if donationManager.isLoadingProducts {
             ProgressView()
               .frame(maxWidth: .infinity)
+          } else if donationManager.products.isEmpty {
+            VStack(spacing: 12) {
+              Text(
+                donationManager.loadErrorMessage
+                  ?? L10n.string("purchase_error_message", table: "Settings")
+              )
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+              .multilineTextAlignment(.center)
+              Button(L10n.string("retry", table: "Common")) {
+                Task { await donationManager.fetchProducts() }
+              }
+              .buttonStyle(.bordered)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
           } else {
             ForEach(donationManager.products) { product in
               Button {

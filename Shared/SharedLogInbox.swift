@@ -121,4 +121,44 @@ enum SharedLogInbox {
       try? FileManager.default.removeItem(at: batch)
     }
   }
+
+  /// 中断された古い .pending ディレクトリおよび保持期限を超えた Review 退避バッチを掃除する
+  static func cleanupStaleItems(
+    at root: URL,
+    now: Date = Date(),
+    pendingMaxAge: TimeInterval = 3_600,
+    reviewMaxAge: TimeInterval = 7 * 86_400
+  ) {
+    let fm = FileManager.default
+    guard fm.fileExists(atPath: root.path) else { return }
+
+    // 1. 共有拡張キャンセル・強制終了等で残留した古い .pending を削除
+    if let topItems = try? fm.contentsOfDirectory(
+      at: root, includingPropertiesForKeys: [.contentModificationDateKey], options: [])
+    {
+      for item in topItems where item.pathExtension == "pending" {
+        let modified =
+          (try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+          ?? .distantPast
+        if now.timeIntervalSince(modified) >= pendingMaxAge {
+          try? fm.removeItem(at: item)
+        }
+      }
+    }
+
+    // 2. 手動確認されずに一定期間経過した Review/ 配下の古いバッチを削除
+    let reviewRoot = root.appendingPathComponent("Review", isDirectory: true)
+    if let reviewItems = try? fm.contentsOfDirectory(
+      at: reviewRoot, includingPropertiesForKeys: [.contentModificationDateKey], options: [])
+    {
+      for item in reviewItems {
+        let modified =
+          (try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+          ?? .distantPast
+        if now.timeIntervalSince(modified) >= reviewMaxAge {
+          try? fm.removeItem(at: item)
+        }
+      }
+    }
+  }
 }

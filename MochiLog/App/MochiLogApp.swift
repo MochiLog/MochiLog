@@ -27,6 +27,14 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
     }
     if #available(iOS 27, *) { LocalDevicePairing.register() }
     WatchConnectivityManager.shared.startSession()
+    // 承認待ち・中断された寄付トランザクションを起動直後から確実に監視する
+    _ = DonationManager.shared
+    // Share Extension の中断残留 .pending / 古い Review ファイルを定期掃除する
+    if let inboxRoot = SharedLogInbox.root {
+      Task.detached(priority: .utility) {
+        SharedLogInbox.cleanupStaleItems(at: inboxRoot)
+      }
+    }
     return true
   }
 
@@ -373,14 +381,16 @@ struct MochiLogRootView: View {
       // ある程度待機してから新しいストアを作成・適用
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
         let isEnabled = appSettings.iCloudSyncEnabled
-        print("DataStore再生成開始: iCloud \(isEnabled ? "有効" : "無効")")
+        print("DataStore再構成開始: iCloud \(isEnabled ? "有効" : "無効")")
 
-        // 注: iOS 17+ ではストア再生成、iOS 16 では iCloud 未サポートなので影響なし
-        // DataStore は @StateObject なので直接差し替えは不可
-        // 代わりにリフレッシュで対応
-        dataStore.refreshRecords()
-        self.viewID = UUID()
-        print("DataStore再生成完了: ID \(self.viewID)")
+        // iOS 17+ ではアプリ再起動なしで ModelContainer を新しい CloudKit 設定へ切り替える
+        // 画面階層（viewID）は破棄しないため、設定画面に留まったままシームレスに反映される
+        if #available(iOS 17, *) {
+          let reconfigured = dataStore.reconfigure(iCloudEnabled: isEnabled)
+          print("DataStore再構成完了: success=\(reconfigured), iCloud=\(dataStore.isICloudEnabled)")
+        } else {
+          dataStore.refreshRecords()
+        }
 
         // タブインデックスを復元
         if let tabIndex = preserveTabIndex {

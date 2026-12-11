@@ -143,8 +143,8 @@ final class SwiftDataStore: DataStore {
   /// VersionedSchema内のBatteryRecord型への便利エイリアス
   private typealias SDBatteryRecord = CurrentBatterySchema.BatteryRecord
 
-  private let modelContainer: ModelContainer
-  private let modelContext: ModelContext
+  private var modelContainer: ModelContainer
+  private var modelContext: ModelContext
 
   init(iCloudEnabled: Bool) {
     let schema = Schema(versionedSchema: CurrentBatterySchema.self)
@@ -192,6 +192,40 @@ final class SwiftDataStore: DataStore {
     modelContext = modelContainer.mainContext
     modelContext.autosaveEnabled = false
     super.init(isICloudEnabled: false)
+  }
+
+  /// アプリ再起動なしで CloudKit 同期設定（.private / .none）を切り替えて ModelContainer を再構成する
+  @discardableResult
+  override func reconfigure(iCloudEnabled: Bool) -> Bool {
+    guard isICloudEnabled != iCloudEnabled else { return true }
+    if modelContext.hasChanges {
+      do {
+        try modelContext.save()
+      } catch {
+        ICloudSyncManager.shared.handleSaveError(error)
+        modelContext.rollback()
+      }
+    }
+    let schema = Schema(versionedSchema: CurrentBatterySchema.self)
+    let config = ModelConfiguration(
+      schema: schema,
+      isStoredInMemoryOnly: false,
+      cloudKitDatabase: iCloudEnabled ? .private("iCloud.net.ryuya-dev.MochiLog") : .none
+    )
+    do {
+      let newContainer = try ModelContainer(for: schema, configurations: [config])
+      let newContext = newContainer.mainContext
+      newContext.autosaveEnabled = false
+      modelContainer = newContainer
+      modelContext = newContext
+      setICloudEnabledState(iCloudEnabled)
+      resetCachedSnapshot()
+      refreshRecords()
+      return true
+    } catch {
+      print("[SwiftDataStore] ModelContainer の再構成に失敗: \(error)")
+      return false
+    }
   }
 
   // MARK: - CRUD

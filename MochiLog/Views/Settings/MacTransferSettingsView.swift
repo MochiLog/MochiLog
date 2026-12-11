@@ -940,6 +940,16 @@ private final class ScannerController: UIViewController, AVCaptureMetadataOutput
     previewLayer?.frame = view.bounds
   }
 
+  override func viewWillAppear(_ animated: Bool) {
+    super.viewWillAppear(animated)
+    guard !delivered else { return }
+    sessionQueue.async {
+      if !self.session.isRunning {
+        self.session.startRunning()
+      }
+    }
+  }
+
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
     sessionQueue.async { self.session.stopRunning() }

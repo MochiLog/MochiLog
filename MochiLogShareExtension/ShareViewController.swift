@@ -63,6 +63,7 @@ final class ShareViewController: UIViewController {
     do {
       let pending = try SharedLogInbox.begin(at: root)
       batch = pending
+      activePendingBatch = pending
       var received = 0
       var errors: [String] = []
       for (index, provider) in providers.enumerated() {
@@ -86,6 +87,7 @@ final class ShareViewController: UIViewController {
         try? FileManager.default.removeItem(at: pending)
       }
       batch = nil
+      activePendingBatch = nil
       status.text =
         japanese
         ? "\(providers.count)件中\(received)件を受け取りました"
@@ -99,6 +101,7 @@ final class ShareViewController: UIViewController {
         + (errors.isEmpty ? "" : "\n\n" + errors.joined(separator: "\n"))
     } catch {
       if let batch { try? FileManager.default.removeItem(at: batch) }
+      activePendingBatch = nil
       status.text = japanese ? "共有データを保存できませんでした" : "Could not save shared files"
       details.text = error.localizedDescription
     }
@@ -148,8 +151,14 @@ final class ShareViewController: UIViewController {
     }
   }
 
+  private var activePendingBatch: URL?
+
   @objc private func cancelImport() {
     task?.cancel()
+    if let pending = activePendingBatch {
+      try? FileManager.default.removeItem(at: pending)
+      activePendingBatch = nil
+    }
     extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
   }
 
