@@ -15,25 +15,48 @@ enum SharedLogInbox {
     return batch
   }
 
-  static func copy(_ source: URL, index: Int, into batch: URL) throws {
+  static let maximumFileBytes = 64 * 1024 * 1024
+  static let maximumBatchBytes = 256 * 1024 * 1024
+
+  @discardableResult
+  static func copy(
+    _ source: URL, index: Int, into batch: URL,
+    remainingBytes: Int = maximumBatchBytes, checkCancellation: () throws -> Void = {}
+  ) throws -> Int {
+    try checkCancellation()
+    let limit = min(maximumFileBytes, remainingBytes)
+    if let size = try? source.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > limit {
+      throw CocoaError(.fileReadTooLarge)
+    }
     let folder = batch.appendingPathComponent(String(index), isDirectory: true)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    // The parent is created only by begin(); a provider callback cannot recreate a canceled batch.
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
     do {
       var coordinationError: NSError?
-      var copyResult: Result<Void, Error> = .failure(CocoaError(.fileReadUnknown))
+      var copyResult: Result<Int, Error> = .failure(CocoaError(.fileReadUnknown))
       NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordinationError)
       { readable in
         copyResult = Result {
-          let values = try readable.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+          try checkCancellation()
+          let values = try readable.resourceValues(forKeys: [
+            .isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey,
+          ])
           guard values.isRegularFile == true, values.isSymbolicLink != true else {
             throw CocoaError(.fileReadUnsupportedScheme)
           }
-          try FileManager.default.copyItem(
-            at: readable, to: folder.appendingPathComponent(source.lastPathComponent))
+          guard let size = values.fileSize, size <= limit else {
+            throw CocoaError(.fileReadTooLarge)
+          }
+          let destination = folder.appendingPathComponent(source.lastPathComponent)
+          try FileManager.default.copyItem(at: readable, to: destination)
+          try checkCancellation()
+          let actualSize = try destination.resourceValues(forKeys: [.fileSizeKey]).fileSize
+          guard let actualSize, actualSize <= limit else { throw CocoaError(.fileReadTooLarge) }
+          return actualSize
         }
       }
       if let coordinationError { throw coordinationError }
-      try copyResult.get()
+      return try copyResult.get()
     } catch {
       try? FileManager.default.removeItem(at: folder)
       throw error

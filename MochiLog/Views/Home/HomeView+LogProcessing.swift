@@ -742,12 +742,14 @@ extension HomeView {
           if let text, let parsedResult {
             let parsedResult = await DeviceCatalogImportResolver.resolve(
               parsedResult, text: text, validation: validation, threshold: threshold)
+            let foreignSource = CloudLogSharingState.sharedToken(in: url) != nil
+            if foreignSource { await CloudLogSharingState.shared.ensureScope() }
             var item = processBatchItem(
               id: id, parseResult: parsedResult,
               filename: url.lastPathComponent, rawText: text,
               physicalDeviceID: queue.physicalDeviceID(for: url),
               transportRecordID: transportRecordID,
-              foreignSource: CloudLogSharingState.sharedToken(in: url) != nil,
+              foreignSource: foreignSource,
               importAllowed: CloudLogSharingState.allowsImport(url))
             item.sourceURL = url
             item.transportRecordID = transportRecordID

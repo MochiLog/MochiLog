@@ -1,0 +1,8 @@
+"done" = "OK";
+"cancel" = "Cancelar";
+"storage_unavailable" = "El almacenamiento compartido no está disponible";
+"receiving" = "Recibiendo registros (%1$ld/%2$ld)";
+"received" = "Se recibieron %1$ld de %2$ld archivos";
+"next" = "Toca OK y abre MochiLog para importar los registros juntos.";
+"none" = "No se pudo recibir ningún registro.";
+"save_failed" = "No se pudieron guardar los archivos compartidos";

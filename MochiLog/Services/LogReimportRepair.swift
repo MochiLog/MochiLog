@@ -208,16 +208,16 @@ enum LogReimportRepair {
     // 本来の日付が欠測していたため、代表1件を本来の測定日へ修正し、誤日付の余剰コピーがあれば削除する
     let targetToMove = misplacedRecords.first ?? primaryStale
     let extraMisplaced = misplacedRecords.filter { $0.id != targetToMove.id }
-    if !extraMisplaced.isEmpty {
-      store.deleteBatch(extraMisplaced)
-      try store.saveChanges()
-    }
     let didRepair = try store.repairRecord(
       id: targetToMove.id,
       firstUseDateIfMissing: parseResult.firstUseDate,
       correctedLogDate: resolvedLogDate
     )
     if didRepair {
+      if !extraMisplaced.isEmpty {
+        store.deleteBatch(extraMisplaced)
+        try store.saveChanges()
+      }
       let updated =
         store.recordsDescending.first(where: { $0.id == targetToMove.id }) ?? targetToMove
       return .relocatedStaleRecord(updated)

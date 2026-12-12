@@ -24,7 +24,7 @@ enum ShareChartRenderer {
     let upper = max(lower + 1, maximum + padding)
 
     let size = CGSize(width: 848, height: 528)
-    let plot = CGRect(x: 92, y: 42, width: 714, height: 408)
+    let plot = CGRect(x: 120, y: 42, width: 686, height: 408)
     let format = UIGraphicsImageRendererFormat()
     format.scale = max(1, scale)
     format.opaque = true
@@ -57,7 +57,7 @@ enum ShareChartRenderer {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .right
         ("\(value)mAh" as NSString).draw(
-          in: CGRect(x: 4, y: y - 10, width: 78, height: 20),
+          in: CGRect(x: 4, y: y - 10, width: plot.minX - 14, height: 20),
           withAttributes: [
             .font: UIFont.systemFont(ofSize: 14, weight: .medium),
             .foregroundColor: labelColor, .paragraphStyle: paragraph,
@@ -69,7 +69,8 @@ enum ShareChartRenderer {
         let date = Date(timeIntervalSince1970: start + (end - start) * fraction)
         let text = dateFormatter.string(from: date) as NSString
         let textSize = text.size(withAttributes: [.font: UIFont.systemFont(ofSize: 14)])
-        let x = plot.minX + plot.width * CGFloat(fraction) - textSize.width / 2
+        let centeredX = plot.minX + plot.width * CGFloat(fraction) - textSize.width / 2
+        let x = max(4, min(centeredX, size.width - textSize.width - 4))
         text.draw(
           at: CGPoint(x: x, y: plot.maxY + 16),
           withAttributes: [
@@ -94,7 +95,9 @@ enum ShareChartRenderer {
         for point in chartPoints.dropFirst() { context.addLine(to: point) }
         context.strokePath()
       }
-      for point in chartPoints {
+      let stride = max(1, (chartPoints.count + 59) / 60)
+      for (index, point) in chartPoints.enumerated()
+      where index % stride == 0 || index == chartPoints.count - 1 {
         context.fillEllipse(in: CGRect(x: point.x - 4, y: point.y - 4, width: 8, height: 8))
       }
     }

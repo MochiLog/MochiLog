@@ -218,6 +218,7 @@ final class LiveBatteryManager: ObservableObject {
   private var cloudObserver: AnyCancellable?
   @Published private(set) var states: [UUID: String] = [:]
   @Published private(set) var busy = false
+  private var pendingRefreshRequest = false
   /// ペアリング一覧が変更された際に LiveBatteryView へ更新を伝えるためのリビジョン
   @Published private(set) var pairingRevision = 0
   private var browser: NWBrowser?
@@ -399,6 +400,7 @@ final class LiveBatteryManager: ObservableObject {
 
   func stop() {
     active = false
+    pendingRefreshRequest = false
     task?.cancel(); task = nil
     browser?.browseResultsChangedHandler = nil
     browser?.cancel(); browser = nil
@@ -448,154 +450,170 @@ final class LiveBatteryManager: ObservableObject {
 
   func receiveNow(refresh: Bool = false) async {
     guard #available(iOS 27, *) else { return }
-    guard active, !busy else { return }
+    guard active else { return }
+    if busy {
+      if refresh { pendingRefreshRequest = true }
+      return
+    }
     busy = true
     defer { busy = false }
-    let pairings = activePairings
-    for pairing in pairings {
-      guard !Task.isCancelled, active else { return }
-      let candidates = routes(for: pairing)
-      if candidates.isEmpty {
-        if states[pairing.hostID] != "network" { states[pairing.hostID] = "network" }
-        continue
-      }
-      let symmetricKey = SymmetricKey(data: pairing.secret)
-      var sourceIDs = [pairing.physicalDeviceID]
-      var sourceIndex = 0
-      while sourceIndex < sourceIDs.count {
-        let sourceID = sourceIDs[sourceIndex]
-        sourceIndex += 1
-        let own = sourceID == pairing.physicalDeviceID
-        let consentScope = CloudLogSharingState.shared.scope
-        if !own && consentScope == nil { continue }
-        let previous =
-          own ? readings[pairing.hostID] : sharedSources[pairing.hostID]?[sourceID]?.reading
-        var received = false
-        for route in candidates.prefix(6) {
-          guard !Task.isCancelled, active else { return }
-          do {
-            let nonce = UUID()
-            let message =
-              "v2|\(pairing.hostID.uuidString)|\(pairing.physicalDeviceID.uuidString)|\(nonce.uuidString)|"
-            let mac = RawBatteryField.hexString(
-              HMAC<SHA256>.authenticationCode(for: Data(message.utf8), using: symmetricKey))
-            let request: [String: String] = [
-              "hostID": pairing.hostID.uuidString,
-              "physicalDeviceID": pairing.physicalDeviceID.uuidString, "nonce": nonce.uuidString,
-              "ack": "", "mac": mac, "version": "2", "liveBatteryVersion": "1",
-              "liveBatteryRevision": previous?.revision ?? "",
-              "liveBatterySharedVersion": "1", "liveBatterySourceID": sourceID.uuidString,
-              "cloudSharingVersion": "1", "cloudSharingScope": consentScope ?? "",
-              "liveBatteryRefresh": refresh ? "1" : "0", "liveBatteryDetailsVersion": "1",
-              "liveBatteryDetailsRevision": previous?.detailsRevision ?? "",
-            ]
-            let issuedAt = Int64(Date().timeIntervalSince1970)
-            let aad = Data(
-              "v3|request|\(pairing.hostID.uuidString)|\(pairing.physicalDeviceID.uuidString)|\(nonce.uuidString)|\(issuedAt)"
-                .utf8)
-            let inner = try JSONSerialization.data(
-              withJSONObject:
-                LocalPairingAddressPolicy.addingDiagnosticRouteHints(to: request))
-            let box = try AES.GCM.seal(inner, using: symmetricKey, authenticating: aad)
-            var payload = try JSONSerialization.data(
-              withJSONObject: [
-                "version": "3",
-                "hostID": pairing.hostID.uuidString,
-                "physicalDeviceID": pairing.physicalDeviceID.uuidString,
-                "nonce": nonce.uuidString, "issuedAt": issuedAt,
-                "box": box.combined!.base64EncodedString(),
-              ] as [String: Any])
-            payload.append(10)
-            let encrypted = try await LiveBatteryTransport.exchange(route, payload: payload)
-            let responseAAD = Data(
-              "v2|response|\(pairing.hostID.uuidString)|\(pairing.physicalDeviceID.uuidString)|\(nonce.uuidString)"
-                .utf8)
-            let plain = try AES.GCM.open(
-              AES.GCM.SealedBox(combined: encrypted),
-              using: symmetricKey, authenticating: responseAAD)
-            guard plain.count >= 2, plain[0] == 0, plain[1] == 0 else {
-              throw LiveBatteryTransport.Failure.unsupported
-            }
-            let json = try JSONSerialization.jsonObject(with: plain.dropFirst(2)) as? [String: Any]
-            guard json?["type"] as? String == "live-battery", json?["version"] as? Int == 1,
-              let state = json?["state"] as? String,
-              ["waiting", "unavailable", "stale", "current"].contains(state)
-            else { throw LiveBatteryTransport.Failure.unsupported }
-            guard let json, active, !Task.isCancelled,
-              activePairings.contains(where: {
-                $0.hostID == pairing.hostID && $0.physicalDeviceID == pairing.physicalDeviceID
-              })
-            else { return }
-            if json["sharedVersion"] as? Int == 1 {
-              guard json["sourcePhysicalDeviceID"] as? String == sourceID.uuidString else {
-                throw LiveBatteryTransport.Failure.invalid
-              }
-              if !own {
-                guard let consentScope, consentScope == CloudLogSharingState.shared.scope,
-                  json["scope"] as? String == consentScope
-                else { throw LiveBatteryTransport.Failure.invalid }
-              }
-              if own {
-                var accepted: [UUID: SharedSource] = [:]
-                if let consentScope, json["scope"] as? String == consentScope,
-                  let manifest = json["sources"] as? [[String: String]], manifest.count <= 64
-                {
-                  for source in manifest {
-                    guard let id = source["physicalDeviceID"].flatMap(UUID.init(uuidString:)),
-                      id != pairing.physicalDeviceID,
-                      let model = source["model"], model.count <= 128
-                    else { continue }
-                    let old = sharedSources[pairing.hostID]?[id]
-                    accepted[id] = SharedSource(
-                      model: model, scope: consentScope,
-                      reading: old?.scope == consentScope ? old?.reading : nil,
-                      state: old?.state ?? "waiting")
-                    if !sourceIDs.contains(id) { sourceIDs.append(id) }
-                  }
-                }
-                if sharedSources[pairing.hostID] != accepted {
-                  sharedSources[pairing.hostID] = accepted
-                }
-              }
-            } else if !own {
-              throw LiveBatteryTransport.Failure.unsupported
-            } else {
-              if sharedSources[pairing.hostID] != [:] {
-                sharedSources[pairing.hostID] = [:]
-              }
-            }
-            let reading = try Self.reading(json, previous: previous)
-            if own {
-              if let reading, readings[pairing.hostID] != reading { readings[pairing.hostID] = reading }
-              if states[pairing.hostID] != state { states[pairing.hostID] = state }
-            } else if var source = sharedSources[pairing.hostID]?[sourceID] {
-              let nextReading = reading ?? previous
-              if source.reading != nextReading || source.state != state {
-                source.reading = nextReading
-                source.state = state
-                sharedSources[pairing.hostID]?[sourceID] = source
-              }
-            }
-            received = true
-            break
-          } catch LiveBatteryTransport.Failure.unsupported {
-            if own {
-              if states[pairing.hostID] != "update" { states[pairing.hostID] = "update" }
-            } else if sharedSources[pairing.hostID]?[sourceID]?.state != "update" {
-              sharedSources[pairing.hostID]?[sourceID]?.state = "update"
-            }
-            received = true; break
-          } catch {
-            // 次の候補ルートを引き続き試行するため、全ルート失敗後の判定（下段）まで offline 表示へ切り替えない
-            continue
-          }
+    var refreshRound = refresh
+    repeat {
+      pendingRefreshRequest = false
+      let requestedRefresh = refreshRound
+      await withTaskGroup(of: Void.self) { group in
+        for pairing in activePairings {
+          group.addTask { await self.receive(from: pairing, refresh: requestedRefresh) }
         }
-        if !received {
-          if own {
-            if states[pairing.hostID] != "offline" { states[pairing.hostID] = "offline" }
-          } else if sharedSources[pairing.hostID]?[sourceID]?.state != "offline" {
-            sharedSources[pairing.hostID]?[sourceID]?.state = "offline"
+      }
+      refreshRound = pendingRefreshRequest
+    } while refreshRound && active && !Task.isCancelled
+  }
+
+  @available(iOS 27, *)
+  private func receive(from pairing: MacTransferPairing, refresh: Bool) async {
+    guard !Task.isCancelled, active else { return }
+    let candidates = routes(for: pairing)
+    if candidates.isEmpty {
+      if states[pairing.hostID] != "network" { states[pairing.hostID] = "network" }
+      return
+    }
+    let symmetricKey = SymmetricKey(data: pairing.secret)
+    var sourceIDs = [pairing.physicalDeviceID]
+    var sourceIndex = 0
+    while sourceIndex < sourceIDs.count {
+      let sourceID = sourceIDs[sourceIndex]
+      sourceIndex += 1
+      let own = sourceID == pairing.physicalDeviceID
+      let consentScope = CloudLogSharingState.shared.scope
+      if !own && consentScope == nil { continue }
+      let previous =
+        own ? readings[pairing.hostID] : sharedSources[pairing.hostID]?[sourceID]?.reading
+      var received = false
+      for route in candidates.prefix(6) {
+        guard !Task.isCancelled, active else { return }
+        do {
+          let nonce = UUID()
+          let message =
+            "v2|\(pairing.hostID.uuidString)|\(pairing.physicalDeviceID.uuidString)|\(nonce.uuidString)|"
+          let mac = RawBatteryField.hexString(
+            HMAC<SHA256>.authenticationCode(for: Data(message.utf8), using: symmetricKey))
+          let request: [String: String] = [
+            "hostID": pairing.hostID.uuidString,
+            "physicalDeviceID": pairing.physicalDeviceID.uuidString, "nonce": nonce.uuidString,
+            "ack": "", "mac": mac, "version": "2", "liveBatteryVersion": "1",
+            "liveBatteryRevision": previous?.revision ?? "",
+            "liveBatterySharedVersion": "1", "liveBatterySourceID": sourceID.uuidString,
+            "cloudSharingVersion": "1", "cloudSharingScope": consentScope ?? "",
+            "liveBatteryRefresh": refresh ? "1" : "0", "liveBatteryDetailsVersion": "1",
+            "liveBatteryDetailsRevision": previous?.detailsRevision ?? "",
+          ]
+          let issuedAt = Int64(Date().timeIntervalSince1970)
+          let aad = Data(
+            "v3|request|\(pairing.hostID.uuidString)|\(pairing.physicalDeviceID.uuidString)|\(nonce.uuidString)|\(issuedAt)"
+              .utf8)
+          let inner = try JSONSerialization.data(
+            withJSONObject:
+              LocalPairingAddressPolicy.addingDiagnosticRouteHints(to: request))
+          let box = try AES.GCM.seal(inner, using: symmetricKey, authenticating: aad)
+          var payload = try JSONSerialization.data(
+            withJSONObject: [
+              "version": "3",
+              "hostID": pairing.hostID.uuidString,
+              "physicalDeviceID": pairing.physicalDeviceID.uuidString,
+              "nonce": nonce.uuidString, "issuedAt": issuedAt,
+              "box": box.combined!.base64EncodedString(),
+            ] as [String: Any])
+          payload.append(10)
+          let encrypted = try await LiveBatteryTransport.exchange(route, payload: payload)
+          let responseAAD = Data(
+            "v2|response|\(pairing.hostID.uuidString)|\(pairing.physicalDeviceID.uuidString)|\(nonce.uuidString)"
+              .utf8)
+          let plain = try AES.GCM.open(
+            AES.GCM.SealedBox(combined: encrypted),
+            using: symmetricKey, authenticating: responseAAD)
+          guard plain.count >= 2, plain[0] == 0, plain[1] == 0 else {
+            throw LiveBatteryTransport.Failure.unsupported
           }
+          let json = try JSONSerialization.jsonObject(with: plain.dropFirst(2)) as? [String: Any]
+          guard json?["type"] as? String == "live-battery", json?["version"] as? Int == 1,
+            let state = json?["state"] as? String,
+            ["waiting", "unavailable", "stale", "current"].contains(state)
+          else { throw LiveBatteryTransport.Failure.unsupported }
+          guard let json, active, !Task.isCancelled,
+            activePairings.contains(where: {
+              $0.hostID == pairing.hostID && $0.physicalDeviceID == pairing.physicalDeviceID
+            })
+          else { return }
+          if json["sharedVersion"] as? Int == 1 {
+            guard json["sourcePhysicalDeviceID"] as? String == sourceID.uuidString else {
+              throw LiveBatteryTransport.Failure.invalid
+            }
+            if !own {
+              guard let consentScope, consentScope == CloudLogSharingState.shared.scope,
+                json["scope"] as? String == consentScope
+              else { throw LiveBatteryTransport.Failure.invalid }
+            }
+            if own {
+              var accepted: [UUID: SharedSource] = [:]
+              if let consentScope, json["scope"] as? String == consentScope,
+                let manifest = json["sources"] as? [[String: String]], manifest.count <= 64
+              {
+                for source in manifest {
+                  guard let id = source["physicalDeviceID"].flatMap(UUID.init(uuidString:)),
+                    id != pairing.physicalDeviceID,
+                    let model = source["model"], model.count <= 128
+                  else { continue }
+                  let old = sharedSources[pairing.hostID]?[id]
+                  accepted[id] = SharedSource(
+                    model: model, scope: consentScope,
+                    reading: old?.scope == consentScope ? old?.reading : nil,
+                    state: old?.state ?? "waiting")
+                  if !sourceIDs.contains(id) { sourceIDs.append(id) }
+                }
+              }
+              if sharedSources[pairing.hostID] != accepted {
+                sharedSources[pairing.hostID] = accepted
+              }
+            }
+          } else if !own {
+            throw LiveBatteryTransport.Failure.unsupported
+          } else {
+            if sharedSources[pairing.hostID] != [:] {
+              sharedSources[pairing.hostID] = [:]
+            }
+          }
+          let reading = try Self.reading(json, previous: previous)
+          if own {
+            if let reading, readings[pairing.hostID] != reading { readings[pairing.hostID] = reading }
+            if states[pairing.hostID] != state { states[pairing.hostID] = state }
+          } else if var source = sharedSources[pairing.hostID]?[sourceID] {
+            let nextReading = reading ?? previous
+            if source.reading != nextReading || source.state != state {
+              source.reading = nextReading
+              source.state = state
+              sharedSources[pairing.hostID]?[sourceID] = source
+            }
+          }
+          received = true
+          break
+        } catch LiveBatteryTransport.Failure.unsupported {
+          if own {
+            if states[pairing.hostID] != "update" { states[pairing.hostID] = "update" }
+          } else if sharedSources[pairing.hostID]?[sourceID]?.state != "update" {
+            sharedSources[pairing.hostID]?[sourceID]?.state = "update"
+          }
+          received = true; break
+        } catch {
+          // 次の候補ルートを引き続き試行するため、全ルート失敗後の判定（下段）まで offline 表示へ切り替えない
+          continue
+        }
+      }
+      if !received {
+        if own {
+          if states[pairing.hostID] != "offline" { states[pairing.hostID] = "offline" }
+        } else if sharedSources[pairing.hostID]?[sourceID]?.state != "offline" {
+          sharedSources[pairing.hostID]?[sourceID]?.state = "offline"
         }
       }
     }
@@ -699,7 +717,7 @@ final class LiveBatteryTransport: @unchecked Sendable {
     parameters.prohibitExpensivePaths = !allowsCellular
     connection = NWConnection(to: endpoint, using: parameters)
   }
-  static func exchange(_ endpoint: NWEndpoint, payload: Data, timeoutSeconds: TimeInterval = 30)
+  static func exchange(_ endpoint: NWEndpoint, payload: Data, timeoutSeconds: TimeInterval = 15)
     async throws -> Data
   {
     let transport = LiveBatteryTransport(

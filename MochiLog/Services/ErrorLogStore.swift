@@ -1,17 +1,18 @@
 import Foundation
 
-struct ErrorLogEntry: Codable, Identifiable, Hashable {
+nonisolated struct ErrorLogEntry: Codable, Identifiable, Hashable, Sendable {
   let id: String  // filename / uuid
   let timestamp: Date
   let message: String
   let rawTextPreview: String?
 }
 
-final class ErrorLogStore {
+nonisolated final class ErrorLogStore: Sendable {
   static let shared = ErrorLogStore()
 
   private let folderURL: URL
   private let fileManager = FileManager.default
+  private let lock = NSLock()
 
   private init() {
     let appSupport: URL
@@ -28,6 +29,8 @@ final class ErrorLogStore {
   }
 
   func listLogs() -> [ErrorLogEntry] {
+    lock.lock()
+    defer { lock.unlock() }
     guard
       let files = try? fileManager.contentsOfDirectory(
         at: folderURL, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
@@ -36,7 +39,8 @@ final class ErrorLogStore {
     var results: [ErrorLogEntry] = []
     for url in files where url.pathExtension == "json" {
       if let data = try? Data(contentsOf: url),
-        let decoded = try? decoder.decode(ErrorLogEntry.self, from: data)
+        let decoded = try? decoder.decode(ErrorLogEntry.self, from: data),
+        decoded.id == url.lastPathComponent
       {
         results.append(decoded)
       }
@@ -46,18 +50,23 @@ final class ErrorLogStore {
   }
 
   func readLog(id: String) -> ErrorLogEntry? {
-    let url = folderURL.appendingPathComponent(id)
-    guard let data = try? Data(contentsOf: url),
-      let decoded = try? JSONDecoder().decode(ErrorLogEntry.self, from: data)
+    lock.lock()
+    defer { lock.unlock() }
+    guard let url = logURL(id: id), let data = try? Data(contentsOf: url),
+      let decoded = try? JSONDecoder().decode(ErrorLogEntry.self, from: data),
+      decoded.id == id
     else { return nil }
     return decoded
   }
 
   /// 保持件数・保持期間の上限（長期利用での無制限肥大化を防ぐ）
   private static let maxLogCount = 200
+  private static let maxRawBytes = 5 * 1024 * 1024
   private static let maxRetentionSeconds: TimeInterval = 30 * 86_400
 
   func saveLog(message: String, rawText: String?) {
+    lock.lock()
+    defer { lock.unlock() }
     let id = "log_\(UUID().uuidString).json"
     let entry = ErrorLogEntry(
       id: id, timestamp: Date(), message: message, rawTextPreview: rawText?.prefix(500).description)
@@ -67,9 +76,9 @@ final class ErrorLogStore {
     }
     // also optionally save raw text as a .txt alongside for inspection
     if let raw = rawText {
-      let rawURL = folderURL.appendingPathComponent(
-        id.replacingOccurrences(of: ".json", with: ".txt"))
-      try? raw.write(to: rawURL, atomically: true, encoding: .utf8)
+      let rawURL = url.deletingPathExtension().appendingPathExtension("txt")
+      let preview = String(decoding: raw.utf8.prefix(Self.maxRawBytes - 2), as: UTF8.self)
+      try? preview.write(to: rawURL, atomically: true, encoding: .utf8)
     }
     pruneOldLogs()
   }
@@ -108,33 +117,50 @@ final class ErrorLogStore {
         (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
         ?? .distantPast
       if index >= Self.maxLogCount || now.timeIntervalSince(modified) > Self.maxRetentionSeconds {
-        deleteLog(id: url.lastPathComponent)
+        deleteLogFiles(id: url.lastPathComponent)
       }
     }
   }
 
   func deleteLog(id: String) {
-    let url = folderURL.appendingPathComponent(id)
+    lock.lock()
+    defer { lock.unlock() }
+    deleteLogFiles(id: id)
+  }
+
+  private func deleteLogFiles(id: String) {
+    guard let url = logURL(id: id) else { return }
     try? fileManager.removeItem(at: url)
-    // also delete txt file
-    let rawURL = folderURL.appendingPathComponent(
-      id.replacingOccurrences(of: ".json", with: ".txt"))
-    try? fileManager.removeItem(at: rawURL)
+    try? fileManager.removeItem(at: url.deletingPathExtension().appendingPathExtension("txt"))
+  }
+
+  private func logURL(id: String, extension suffix: String = "json") -> URL? {
+    guard id.hasSuffix(".json"), id.hasPrefix("log_"),
+      !id.contains("/"), !id.contains("\\"), !id.contains("\0")
+    else { return nil }
+    return folderURL.appendingPathComponent(id).deletingPathExtension().appendingPathExtension(suffix)
   }
 
   func readRawText(id: String) -> String? {
-    let rawURL = folderURL.appendingPathComponent(
-      id.replacingOccurrences(of: ".json", with: ".txt"))
-    return try? String(contentsOf: rawURL, encoding: .utf8)
+    lock.lock()
+    defer { lock.unlock() }
+    guard let rawURL = logURL(id: id, extension: "txt") else { return nil }
+    guard let reader = try? FileHandle(forReadingFrom: rawURL) else { return nil }
+    defer { try? reader.close() }
+    guard let bytes = try? reader.read(upToCount: Self.maxRawBytes) else { return nil }
+    return String(decoding: bytes, as: UTF8.self)
   }
 
   func rawFileURL(id: String) -> URL? {
-    let rawURL = folderURL.appendingPathComponent(
-      id.replacingOccurrences(of: ".json", with: ".txt"))
+    lock.lock()
+    defer { lock.unlock() }
+    guard let rawURL = logURL(id: id, extension: "txt") else { return nil }
     return fileManager.fileExists(atPath: rawURL.path) ? rawURL : nil
   }
 
   func clearAll() {
+    lock.lock()
+    defer { lock.unlock() }
     guard
       let files = try? fileManager.contentsOfDirectory(
         at: folderURL, includingPropertiesForKeys: nil, options: [])

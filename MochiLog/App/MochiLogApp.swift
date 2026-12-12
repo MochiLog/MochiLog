@@ -185,6 +185,7 @@ final class MochiLogSceneDelegate: UIResponder, UIWindowSceneDelegate {
   func sceneDidBecomeActive(_ scene: UIScene) {
     // バックグラウンド中に CloudKit が受信した変更をUIキャッシュへ確実に反映する
     ICloudSyncManager.shared.refreshDataStoreIfNeeded()
+    CloudLogSharingState.shared.refresh()
     Task { await DeviceCatalogUpdater.shared.checkIfDue() }
     if #available(iOS 27, *) { MacTransferManager.shared.start() }
     if #available(iOS 17, *) {

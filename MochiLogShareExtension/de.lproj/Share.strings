@@ -1,0 +1,8 @@
+"done" = "Fertig";
+"cancel" = "Abbrechen";
+"storage_unavailable" = "Der gemeinsame Speicher ist nicht verfügbar";
+"receiving" = "Protokolle werden empfangen (%1$ld/%2$ld)";
+"received" = "%1$ld von %2$ld Dateien empfangen";
+"next" = "Tippe auf „Fertig“ und öffne MochiLog, um die Protokolle zusammen zu importieren.";
+"none" = "Es konnten keine Protokolle empfangen werden.";
+"save_failed" = "Geteilte Dateien konnten nicht gespeichert werden";

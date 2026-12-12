@@ -36,9 +36,9 @@ struct SupportFormView: View {
   @State private var attachDiagnostic = true
 
   private var isFormValid: Bool {
-    !name.trimmingCharacters(in: .whitespaces).isEmpty
-      && !email.trimmingCharacters(in: .whitespaces).isEmpty
-      && !message.trimmingCharacters(in: .whitespaces).isEmpty
+    !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && !email.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
   var body: some View {
@@ -126,6 +126,7 @@ struct SupportFormView: View {
             ]
           } ?? []
         ) { result in
+          isShowingMailCompose = false
           if result == .sent {
             dismiss()
           }

@@ -1,0 +1,8 @@
+"done" = "Done";
+"cancel" = "Cancel";
+"storage_unavailable" = "Shared storage is unavailable";
+"receiving" = "Receiving logs %1$ld/%2$ld";
+"received" = "Received %1$ld of %2$ld files";
+"next" = "Tap Done, then open MochiLog to import these logs together.";
+"none" = "No logs could be received.";
+"save_failed" = "Could not save shared files";

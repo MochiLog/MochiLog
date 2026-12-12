@@ -839,7 +839,6 @@ struct SettingsView: View {
           let importResult = try await DataImportService.importFromYAML(
             url: url,
             dataStore: dataStore,
-            existingRecords: records,
             allowDuplicates: appSettings.allowDuplicateRecords,
             progressHandler: { @MainActor progress in
               // @MainActorクロージャなのでState変数を直接更新可能

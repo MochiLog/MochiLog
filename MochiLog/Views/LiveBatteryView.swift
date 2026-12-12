@@ -84,6 +84,7 @@ struct LiveBatteryView: View {
           }
           .buttonStyle(.borderedProminent)
           .accessibilityIdentifier("live.receive")
+          .disabled(manager.busy || local.batteryBusy)
 
           Button {
             Task {
@@ -101,7 +102,6 @@ struct LiveBatteryView: View {
               .padding(.leading, 4)
           }
         }
-        .disabled(manager.busy || local.batteryBusy)
 
         let currentSources = sources
         if currentSources.isEmpty {

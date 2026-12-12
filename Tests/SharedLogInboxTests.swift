@@ -23,6 +23,31 @@ import Foundation
         originals.appendingPathComponent("missing.ips"), index: 8, into: batch)
       fatalError("Missing file must fail")
     } catch {}
+    let normal = originals.appendingPathComponent("0/same-name.ips")
+    do {
+      try SharedLogInbox.copy(normal, index: 8, into: batch, remainingBytes: 0)
+      fatalError("An exhausted batch budget accepted another file")
+    } catch let error as CocoaError {
+      assert(error.code == .fileReadTooLarge)
+    }
+    let oversized = originals.appendingPathComponent("oversized.ips")
+    try Data().write(to: oversized)
+    let writer = try FileHandle(forWritingTo: oversized)
+    try writer.truncate(atOffset: UInt64(SharedLogInbox.maximumFileBytes + 1))
+    try writer.close()
+    do {
+      try SharedLogInbox.copy(oversized, index: 8, into: batch)
+      fatalError("Oversized input was not rejected")
+    } catch let error as CocoaError {
+      assert(error.code == .fileReadTooLarge)
+    }
+    let canceledBatch = try SharedLogInbox.begin(at: inbox)
+    try fm.removeItem(at: canceledBatch)
+    do {
+      try SharedLogInbox.copy(normal, index: 0, into: canceledBatch)
+      fatalError("A delayed provider callback recreated a canceled batch")
+    } catch {}
+    assert(!fm.fileExists(atPath: canceledBatch.path))
     try SharedLogInbox.publish(batch)
     let files = try SharedLogInbox.pendingFiles(at: inbox)
     assert(files.count == 8, "Same filenames must not overwrite each other")

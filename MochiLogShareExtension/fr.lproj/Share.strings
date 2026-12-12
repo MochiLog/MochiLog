@@ -1,0 +1,8 @@
+"done" = "Terminé";
+"cancel" = "Annuler";
+"storage_unavailable" = "Le stockage partagé est indisponible";
+"receiving" = "Réception des journaux (%1$ld/%2$ld)";
+"received" = "%1$ld fichiers reçus sur %2$ld";
+"next" = "Touchez Terminé, puis ouvrez MochiLog pour importer les journaux ensemble.";
+"none" = "Aucun journal n’a pu être reçu.";
+"save_failed" = "Impossible d’enregistrer les fichiers partagés";

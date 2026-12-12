@@ -62,7 +62,7 @@ struct DataImportService {
   // MARK: - バックグラウンド処理用の中間値型（Sendable）
 
   /// バックグラウンドで変換されたレコードの中間データ（@MainActor に依存しない値型）
-  private struct ConvertedRecord: Sendable {
+  private nonisolated struct ConvertedRecord: Sendable {
     let logDate: Date
     var deviceName: String
     var deviceModelCode: String?
@@ -95,7 +95,6 @@ struct DataImportService {
   /// - Parameters:
   ///   - url: YAMLファイルのURL
   ///   - dataStore: データストア
-  ///   - existingRecords: 既存のレコード（重複チェック用）
   ///   - allowDuplicates: 重複を許可するかどうか
   ///   - progressHandler: 進捗を通知するハンドラー（0.0〜1.0、MainActorから呼ばれる）
   /// - Returns: インポート結果
@@ -103,18 +102,13 @@ struct DataImportService {
   static func importFromYAML(
     url: URL,
     dataStore: DataStore,
-    existingRecords: [BatteryRecord],
     allowDuplicates: Bool,
     progressHandler: (@MainActor (Double) -> Void)? = nil
   ) async throws -> ImportResult {
 
     // フェーズ1: ファイル読み込み（バックグラウンド）
-    // String(contentsOf:) はスレッドセーフなので Task.detached で実行可能
     let yamlString: String = try await Task.detached(priority: .userInitiated) {
-      guard let content = try? String(contentsOf: url, encoding: .utf8) else {
-        throw ImportError.fileReadError
-      }
-      return content
+      try readYAML(from: url)
     }.value
 
     // 進捗: 10%（ファイル読み込み完了）
@@ -141,31 +135,10 @@ struct DataImportService {
     let totalCount = exportRecords.count
     let needsMagSafeMigration = compareVersion(appVersion, lessThan: "3.0.0")
 
-    // フェーズ3: 既存レコードのインデックスを構築（値型キーで文字列補間を回避）
     let baseCalendar = Calendar.current
-    let existingKeys: Set<RecordKey> = await MainActor.run {
-      if allowDuplicates { return Set<RecordKey>() }
-      var index = Set<RecordKey>()
-      index.reserveCapacity(existingRecords.count)
-      for record in existingRecords {
-        let components = baseCalendar.dateComponents([.year, .month, .day], from: record.logDate)
-        let identity: RecordIdentity =
-          record.physicalDeviceID.map { .physical($0) } ?? .legacy(record.deviceName)
-        index.insert(
-          RecordKey(
-            identity: identity,
-            year: components.year ?? 0,
-            month: components.month ?? 0,
-            day: components.day ?? 0))
-      }
-      return index
-    }
 
-    // 進捗: 30%（インデックス作成完了）
-    await MainActor.run { progressHandler?(0.30) }
-
-    // フェーズ4: ExportRecord → ConvertedRecord（値型・Sendable）へのバックグラウンド並列変換
-    typealias BatchResult = (index: Int, records: [ConvertedRecord], skips: Int, errors: [String])
+    // Convert and validate before using the incoming records to resolve device identities.
+    typealias BatchResult = (index: Int, records: [ConvertedRecord], errors: [String])
 
     let batchSize = max(32, (totalCount + 7) / 8)
     let ranges: [(Int, Range<Int>)] = stride(from: 0, to: totalCount, by: batchSize).enumerated()
@@ -177,7 +150,6 @@ struct DataImportService {
         group.addTask {
           var converted: [ConvertedRecord] = []
           converted.reserveCapacity(range.count)
-          var skipCount = 0
           var errors: [String] = []
 
           let formatter = ISO8601DateFormatter()
@@ -187,13 +159,17 @@ struct DataImportService {
           let parseISO8601: (String) -> Date? = { value in
             formatter.date(from: value) ?? fallbackFormatter.date(from: value)
           }
-          let taskCalendar = baseCalendar
 
           for idx in range {
             let exportRecord = exportRecords[idx]
             // ExportRecord → ConvertedRecord（値型のみ、@MainActor 不要）
             guard let logDate = parseISO8601(exportRecord.logDate) else {
               errors.append("Invalid date: \(exportRecord.logDate)")
+              continue
+            }
+
+            guard validMeasurements(exportRecord) else {
+              errors.append("Record \(idx + 1): \(ImportError.invalidData.localizedDescription)")
               continue
             }
 
@@ -242,26 +218,10 @@ struct DataImportService {
               }
             }
 
-            // 重複チェック（値型 Set インデックスを参照）
-            if !allowDuplicates {
-              let components = taskCalendar.dateComponents([.year, .month, .day], from: record.logDate)
-              let identity: RecordIdentity =
-                record.physicalDeviceID.map { .physical($0) } ?? .legacy(record.deviceName)
-              let key = RecordKey(
-                identity: identity,
-                year: components.year ?? 0,
-                month: components.month ?? 0,
-                day: components.day ?? 0)
-              if existingKeys.contains(key) {
-                skipCount += 1
-                continue
-              }
-            }
-
             converted.append(record)
           }
 
-          return (batchIndex, converted, skipCount, errors)
+          return (batchIndex, converted, errors)
         }
       }
 
@@ -281,25 +241,51 @@ struct DataImportService {
       var importedCount = 0
       var skippedCount = 0
       var errors: [String] = []
-      var seenKeys = existingKeys
+      var idsByName: [String: Set<UUID>] = [:]
+      var seenKeys = Set<RecordKey>()
+      var existingRecords: [BatteryRecord] = []
+      if !allowDuplicates {
+        dataStore.refreshRecords()
+        existingRecords = dataStore.recordsDescending
+        for record in existingRecords {
+          if let id = record.physicalDeviceID {
+            idsByName[record.deviceName, default: []].insert(id)
+          }
+        }
+        for batch in convertedBatches {
+          for record in batch.records {
+            if let id = record.physicalDeviceID {
+              idsByName[record.deviceName, default: []].insert(id)
+            }
+          }
+        }
+      }
+
+      func key(name: String, id: UUID?, date: Date) -> RecordKey {
+        let ids = idsByName[name]
+        let inferredID = ids?.count == 1 ? ids?.first : nil
+        let identity = (id ?? inferredID).map(RecordIdentity.physical) ?? .legacy(name)
+        let day = baseCalendar.dateComponents([.year, .month, .day], from: date)
+        return RecordKey(
+          identity: identity, year: day.year ?? 0, month: day.month ?? 0, day: day.day ?? 0)
+      }
+
+      if !allowDuplicates {
+        seenKeys.reserveCapacity(existingRecords.count)
+        for record in existingRecords {
+          seenKeys.insert(key(name: record.deviceName, id: record.physicalDeviceID, date: record.logDate))
+        }
+      }
 
       for batch in convertedBatches {
-        skippedCount += batch.skips
         errors.append(contentsOf: batch.errors)
 
         for converted in batch.records {
           // 同一YAMLファイル内の重複レコードも確実に除外する
           if !allowDuplicates {
-            let components = baseCalendar.dateComponents(
-              [.year, .month, .day], from: converted.logDate)
-            let identity: RecordIdentity =
-              converted.physicalDeviceID.map { .physical($0) } ?? .legacy(converted.deviceName)
-            let key = RecordKey(
-              identity: identity,
-              year: components.year ?? 0,
-              month: components.month ?? 0,
-              day: components.day ?? 0)
-            if !seenKeys.insert(key).inserted {
+            let recordKey = key(
+              name: converted.deviceName, id: converted.physicalDeviceID, date: converted.logDate)
+            if !seenKeys.insert(recordKey).inserted {
               skippedCount += 1
               continue
             }
@@ -359,6 +345,33 @@ struct DataImportService {
   }
 
   // MARK: - ヘルパー
+
+  private nonisolated static func readYAML(from url: URL) throws -> String {
+    let limit = 50 * 1024 * 1024
+    do {
+      let reader = try FileHandle(forReadingFrom: url)
+      defer { try? reader.close() }
+      guard try reader.seekToEnd() <= limit else { throw CocoaError(.fileReadTooLarge) }
+      try reader.seek(toOffset: 0)
+      let data = try reader.read(upToCount: limit + 1) ?? Data()
+      guard data.count <= limit else { throw CocoaError(.fileReadTooLarge) }
+      guard let text = String(data: data, encoding: .utf8) else { throw ImportError.fileReadError }
+      return text
+    } catch let error as CocoaError where error.code == .fileReadTooLarge {
+      throw error
+    } catch {
+      throw ImportError.fileReadError
+    }
+  }
+
+  private nonisolated static func validMeasurements(_ record: DataExportService.ExportRecord) -> Bool {
+    let capacities = [
+      record.designCapacity, record.nominalCapacity, record.rawCapacity, record.lowRateCapacity ?? 0,
+    ]
+    return (0...100_000).contains(record.cycleCount)
+      && capacities.allSatisfy { (0...200_000).contains($0) }
+      && [record.minSoC, record.maxSoC].compactMap { $0 }.allSatisfy { (0...100).contains($0) }
+  }
 
   /// YAMLをデコードして ExportData の各フィールドを返す
   private nonisolated static func decodeYAML(

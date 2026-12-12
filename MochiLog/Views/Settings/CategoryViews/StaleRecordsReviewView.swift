@@ -203,11 +203,13 @@ struct StaleRecordsReviewView: View {
         return
       }
       let yaml = try DataExportService.exportToYAML(records: dataStore.recordsDescending)
-      let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+      let fileManager = FileManager.default
+      let directory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
       let url = directory.appendingPathComponent(
         "MochiLog-before-stale-cleanup-\(UUID().uuidString).yaml")
       try yaml.write(to: url, atomically: true, encoding: .utf8)
       backupURL = url
+      pruneCleanupBackups(in: directory, keeping: url)
 
       let removed = try StaleCarryoverRecords.removeSelected(selected, from: dataStore)
       selected.removeAll()
@@ -217,6 +219,27 @@ struct StaleRecordsReviewView: View {
     } catch {
       resultMessage = error.localizedDescription
       showingResult = true
+    }
+  }
+
+  private func pruneCleanupBackups(in directory: URL, keeping current: URL) {
+    let manager = FileManager.default
+    let keys: Set<URLResourceKey> = [.isRegularFileKey, .contentModificationDateKey]
+    guard let files = try? manager.contentsOfDirectory(
+      at: directory, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]
+    ) else { return }
+    let previous = files.compactMap { file -> (URL, Date)? in
+      guard file != current, file.pathExtension == "yaml",
+        file.lastPathComponent.hasPrefix("MochiLog-before-stale-cleanup-"),
+        UUID(uuidString: String(file.deletingPathExtension().lastPathComponent.dropFirst(
+          "MochiLog-before-stale-cleanup-".count))) != nil,
+        let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
+        let modified = values.contentModificationDate
+      else { return nil }
+      return (file, modified)
+    }
+    for (file, _) in previous.sorted(by: { $0.1 > $1.1 }).dropFirst(4) {
+      try? manager.removeItem(at: file)
     }
   }
 }

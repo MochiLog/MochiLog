@@ -20,13 +20,13 @@ final class DonationManager: ObservableObject {
   ]
 
   @Published private(set) var purchasesAvailable = false
-  private var distributionTask: Task<Bool, Never>?
+  private var distributionTask: Task<Bool?, Never>?
   private var updates: Task<Void, Never>? = nil
 
   /// Resolve once per process, never persist across installation sources.
   func checkDistribution() async -> Bool {
-    if let distributionTask { return await distributionTask.value }
-    let task = Task<Bool, Never> {
+    if let distributionTask { return await distributionTask.value ?? false }
+    let task = Task<Bool?, Never> {
       #if DEBUG && targetEnvironment(simulator)
         if let source = ProcessInfo.processInfo.environment["MOCHI_TEST_DISTRIBUTOR"] {
           return source == "appStore" || source == "testFlight"
@@ -45,15 +45,17 @@ final class DonationManager: ObservableObject {
             @unknown default: return false
             }
           } catch {
-            // Never start a payment when the installation source is unknown.
-            return false
+            // Recheck transient failures without enabling purchases.
+            return nil
           }
         }
       #endif
       return true
     }
     distributionTask = task
-    let available = await task.value
+    let result = await task.value
+    if result == nil { distributionTask = nil }
+    let available = result ?? false
     purchasesAvailable = available
     if !available { products = [] }
     return available
@@ -133,7 +135,6 @@ final class DonationManager: ObservableObject {
 struct DonationView: View {
   @StateObject private var donationManager = DonationManager.shared
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @State private var isPurchasing = false
   @State private var showingError = false
   @State private var showingThankYouFullScreen = false
@@ -227,19 +228,18 @@ struct DonationView: View {
       } message: {
         Text(L10n.string("purchase_error_message", table: "Settings"))
       }
-      .fullScreenCover(isPresented: compactThankYouBinding) {
-        ThankYouFullScreenView {
-          showingThankYouFullScreen = false
-          dismiss()
-        }
-      }
-      .sheet(isPresented: regularThankYouBinding) {
-        ThankYouFullScreenView {
-          showingThankYouFullScreen = false
-          dismiss()
-        }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+      .sheet(isPresented: $showingThankYouFullScreen, onDismiss: { dismiss() }) {
+        ThankYouFullScreenView { showingThankYouFullScreen = false }
+          .presentationDetents([.large])
+          .presentationDragIndicator(.visible)
+          .task {
+            do {
+              try await Task.sleep(for: .seconds(5))
+              showingThankYouFullScreen = false
+            } catch is CancellationError {
+              return
+            } catch {}
+          }
       }
       .overlay {
         if isPurchasing {
@@ -299,35 +299,13 @@ struct DonationView: View {
       let success = try await donationManager.purchase(product)
       if success {
         showingThankYouFullScreen = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
-          if showingThankYouFullScreen {
-            showingThankYouFullScreen = false
-            dismiss()
-          }
-        }
+
       }
     } catch {
       showingError = true
     }
   }
 
-  private var compactThankYouBinding: Binding<Bool> {
-    Binding(
-      get: { showingThankYouFullScreen && horizontalSizeClass != .regular },
-      set: { newValue in
-        showingThankYouFullScreen = newValue
-      }
-    )
-  }
-
-  private var regularThankYouBinding: Binding<Bool> {
-    Binding(
-      get: { showingThankYouFullScreen && horizontalSizeClass == .regular },
-      set: { newValue in
-        showingThankYouFullScreen = newValue
-      }
-    )
-  }
 }
 
 private struct ThankYouFullScreenView: View {

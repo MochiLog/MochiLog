@@ -1,0 +1,8 @@
+"done" = "完成";
+"cancel" = "取消";
+"storage_unavailable" = "共享存储不可用";
+"receiving" = "正在接收日志（%1$ld/%2$ld）";
+"received" = "已接收 %2$ld 个文件中的 %1$ld 个";
+"next" = "轻点“完成”，然后打开 MochiLog 以批量导入日志。";
+"none" = "未能接收任何日志。";
+"save_failed" = "无法保存共享文件";

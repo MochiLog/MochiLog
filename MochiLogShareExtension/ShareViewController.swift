@@ -7,7 +7,20 @@ final class ShareViewController: UIViewController {
   private let done = UIButton(type: .system)
   private let cancel = UIButton(type: .system)
   private var task: Task<Void, Never>?
-  private var japanese: Bool { Locale.preferredLanguages.first?.hasPrefix("ja") == true }
+  private let cancellation = ImportCancellation()
+
+  private lazy var stringsBundle: Bundle = {
+    let selection = UserDefaults(suiteName: SharedLogInbox.groupIdentifier)?.string(forKey: "appLanguage")
+    guard let selection, selection != "system",
+      let url = Bundle.main.url(forResource: selection, withExtension: "lproj"),
+      let bundle = Bundle(url: url)
+    else { return .main }
+    return bundle
+  }()
+
+  private func text(_ key: String) -> String {
+    stringsBundle.localizedString(forKey: key, value: nil, table: "Share")
+  }
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -20,10 +33,10 @@ final class ShareViewController: UIViewController {
     details.adjustsFontForContentSizeCategory = true
     details.numberOfLines = 0
     details.textColor = .secondaryLabel
-    done.setTitle(japanese ? "完了" : "Done", for: .normal)
+    done.setTitle(text("done"), for: .normal)
     done.addTarget(self, action: #selector(finish), for: .touchUpInside)
     done.isEnabled = false
-    cancel.setTitle(japanese ? "キャンセル" : "Cancel", for: .normal)
+    cancel.setTitle(text("cancel"), for: .normal)
     cancel.addTarget(self, action: #selector(cancelImport), for: .touchUpInside)
     let stack = UIStackView(arrangedSubviews: [status, details, done, cancel])
     stack.axis = .vertical
@@ -55,7 +68,7 @@ final class ShareViewController: UIViewController {
       $0.attachments ?? []
     }
     guard let root = SharedLogInbox.root else {
-      status.text = japanese ? "共有データを保存できませんでした" : "Shared storage is unavailable"
+      status.text = text("storage_unavailable")
       done.isEnabled = true
       return
     }
@@ -65,15 +78,15 @@ final class ShareViewController: UIViewController {
       batch = pending
       activePendingBatch = pending
       var received = 0
+      var remainingBytes = SharedLogInbox.maximumBatchBytes
       var errors: [String] = []
       for (index, provider) in providers.enumerated() {
         try Task.checkCancellation()
-        status.text =
-          japanese
-          ? "ログを受け取り中 \(index + 1)/\(providers.count)"
-          : "Receiving logs \(index + 1)/\(providers.count)"
+        status.text = String(format: text("receiving"), index + 1, providers.count)
         do {
-          try await copyAttachment(provider, index: index, into: pending)
+          let bytes = try await copyAttachment(
+            provider, index: index, into: pending, remainingBytes: remainingBytes)
+          remainingBytes -= bytes
           received += 1
         } catch {
           errors.append(
@@ -88,21 +101,13 @@ final class ShareViewController: UIViewController {
       }
       batch = nil
       activePendingBatch = nil
-      status.text =
-        japanese
-        ? "\(providers.count)件中\(received)件を受け取りました"
-        : "Received \(received) of \(providers.count) files"
-      let next =
-        japanese
-        ? "完了を押してMochiLogを開くと、ログをまとめて取り込みます。元のファイルは変更しません。"
-        : "Tap Done, then open MochiLog to import these logs together. Original files are unchanged."
-      details.text =
-        (received > 0 ? next : (japanese ? "受け取れるログがありませんでした。" : "No logs could be received."))
+      status.text = String(format: text("received"), received, providers.count)
+      details.text = text(received > 0 ? "next" : "none")
         + (errors.isEmpty ? "" : "\n\n" + errors.joined(separator: "\n"))
     } catch {
       if let batch { try? FileManager.default.removeItem(at: batch) }
       activePendingBatch = nil
-      status.text = japanese ? "共有データを保存できませんでした" : "Could not save shared files"
+      status.text = text("save_failed")
       details.text = error.localizedDescription
     }
     done.isEnabled = true
@@ -110,15 +115,18 @@ final class ShareViewController: UIViewController {
     isModalInPresentation = false
   }
 
-  private func copyAttachment(_ provider: NSItemProvider, index: Int, into batch: URL) async throws
-  {
+  private func copyAttachment(
+    _ provider: NSItemProvider, index: Int, into batch: URL, remainingBytes: Int
+  ) async throws -> Int {
+    let cancellation = cancellation
     // Copy in the provider callback: its temporary URL expires when the callback returns.
     if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-      try await withCheckedThrowingContinuation {
-        (continuation: CheckedContinuation<Void, Error>) in
+      return try await withCheckedThrowingContinuation {
+        (continuation: CheckedContinuation<Int, Error>) in
         provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) {
           item, error in
           do {
+            try cancellation.check()
             if let error { throw error }
             let url =
               (item as? URL)
@@ -126,8 +134,10 @@ final class ShareViewController: UIViewController {
             guard let url, url.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            try SharedLogInbox.copy(url, index: index, into: batch)
-            continuation.resume()
+            let copied = try SharedLogInbox.copy(
+              url, index: index, into: batch, remainingBytes: remainingBytes,
+              checkCancellation: cancellation.check)
+            continuation.resume(returning: copied)
           } catch { continuation.resume(throwing: error) }
         }
       }
@@ -137,14 +147,17 @@ final class ShareViewController: UIViewController {
           UTType($0)?.conforms(to: .data) == true
         })
       else { throw CocoaError(.fileReadUnsupportedScheme) }
-      try await withCheckedThrowingContinuation {
-        (continuation: CheckedContinuation<Void, Error>) in
+      return try await withCheckedThrowingContinuation {
+        (continuation: CheckedContinuation<Int, Error>) in
         provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
           do {
+            try cancellation.check()
             if let error { throw error }
             guard let url else { throw CocoaError(.fileReadUnknown) }
-            try SharedLogInbox.copy(url, index: index, into: batch)
-            continuation.resume()
+            let copied = try SharedLogInbox.copy(
+              url, index: index, into: batch, remainingBytes: remainingBytes,
+              checkCancellation: cancellation.check)
+            continuation.resume(returning: copied)
           } catch { continuation.resume(throwing: error) }
         }
       }
@@ -154,6 +167,7 @@ final class ShareViewController: UIViewController {
   private var activePendingBatch: URL?
 
   @objc private func cancelImport() {
+    cancellation.cancel()
     task?.cancel()
     if let pending = activePendingBatch {
       try? FileManager.default.removeItem(at: pending)
@@ -163,4 +177,19 @@ final class ShareViewController: UIViewController {
   }
 
   @objc private func finish() { extensionContext?.completeRequest(returningItems: nil) }
+}
+
+private final class ImportCancellation: @unchecked Sendable {
+  private let lock = NSLock()
+  private var cancelled = false
+
+  func cancel() {
+    lock.withLock { cancelled = true }
+  }
+
+  func check() throws {
+    try lock.withLock {
+      if cancelled { throw CancellationError() }
+    }
+  }
 }

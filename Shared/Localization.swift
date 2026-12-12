@@ -28,12 +28,21 @@ final class LanguageSettings: ObservableObject {
     didSet {
       guard oldValue != selection else { return }
       UserDefaults.standard.set(selection.rawValue, forKey: L10n.preferenceKey)
+      mirrorShareLanguage()
     }
   }
   init() {
     selection =
       AppLanguage(rawValue: UserDefaults.standard.string(forKey: L10n.preferenceKey) ?? "system")
       ?? .system
+    mirrorShareLanguage()
+  }
+
+  private func mirrorShareLanguage() {
+    #if os(iOS)
+      UserDefaults(suiteName: "group.net.ryuya-dev.MochiLog")?.set(
+        selection.rawValue, forKey: L10n.preferenceKey)
+    #endif
   }
 }
 

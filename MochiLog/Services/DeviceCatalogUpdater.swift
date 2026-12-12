@@ -61,7 +61,10 @@ final class DeviceCatalogUpdater: ObservableObject {
   func checkIfDue() async {
     guard automaticUpdates else { return }
     let lastAttempt = defaults.object(forKey: "deviceCatalog.lastAttempt") as? Date
-    let interval: TimeInterval = lastChecked == lastAttempt ? 86400 : 3600
+    let succeeded = lastAttempt.flatMap { attempt in
+      lastChecked.map { abs($0.timeIntervalSince(attempt)) < 1 }
+    } ?? false
+    let interval: TimeInterval = succeeded ? 86400 : 3600
     guard lastAttempt.map({ Date().timeIntervalSince($0) >= interval }) ?? true else { return }
     _ = await check()
   }
@@ -137,8 +140,8 @@ final class DeviceCatalogUpdater: ObservableObject {
   }
 }
 
-enum DeviceCatalogDownload {
-  struct Result {
+nonisolated enum DeviceCatalogDownload {
+  struct Result: Sendable {
     let bytes: Data?
     let etag: String?
   }
@@ -152,28 +155,95 @@ enum DeviceCatalogDownload {
     if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
     let configuration = URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForResource = 30
-    let session = URLSession(configuration: configuration)
-    defer { session.invalidateAndCancel() }
-    let (bytes, response) = try await session.bytes(for: request)
-    guard let response = response as? HTTPURLResponse,
-      response.url?.scheme == "https", response.url?.host == DeviceCatalogUpdater.endpoint.host
-    else { throw URLError(.badServerResponse) }
-    if response.statusCode == 304, etag != nil {
-      return Result(bytes: nil, etag: etag)
-    }
-    guard response.statusCode == 200,
-      response.expectedContentLength <= DeviceCatalog.maximumBytes
-    else { throw URLError(.badServerResponse) }
-    var data = Data()
-    if response.expectedContentLength > 0 {
-      data.reserveCapacity(Int(response.expectedContentLength))
-    }
-    for try await byte in bytes {
-      guard data.count < DeviceCatalog.maximumBytes else {
-        throw URLError(.dataLengthExceedsMaximum)
+    let receiver = Receiver(etag: etag)
+    let session = URLSession(configuration: configuration, delegate: receiver, delegateQueue: nil)
+    defer { session.finishTasksAndInvalidate() }
+    let task = session.dataTask(with: request)
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { continuation in
+        receiver.start(task, completion: continuation)
       }
-      data.append(byte)
+    } onCancel: {
+      receiver.cancel(task)
     }
-    return Result(bytes: data, etag: response.value(forHTTPHeaderField: "ETag"))
+  }
+
+  // A serial URLSession delegate queue owns the receive state after resume().
+  private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    let etag: String?
+    private let startLock = NSLock()
+    private var cancelled = false
+    private var completion: CheckedContinuation<Result, Error>?
+    private var response: HTTPURLResponse?
+    private var failure: Error?
+    private var data = Data()
+
+    init(etag: String?) {
+      self.etag = etag
+    }
+
+    func start(_ task: URLSessionDataTask, completion: CheckedContinuation<Result, Error>) {
+      startLock.withLock {
+        if cancelled {
+          completion.resume(throwing: CancellationError())
+        } else {
+          self.completion = completion
+          task.resume()
+        }
+      }
+    }
+
+    func cancel(_ task: URLSessionDataTask) {
+      startLock.withLock {
+        cancelled = true
+        task.cancel()
+      }
+    }
+
+    func urlSession(
+      _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+      completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+      guard let http = response as? HTTPURLResponse,
+        http.url?.scheme == "https", http.url?.host == DeviceCatalogUpdater.endpoint.host,
+        http.statusCode == 200 || (http.statusCode == 304 && etag != nil)
+      else {
+        failure = URLError(.badServerResponse)
+        completionHandler(.cancel)
+        return
+      }
+      guard http.expectedContentLength <= DeviceCatalog.maximumBytes else {
+        failure = URLError(.dataLengthExceedsMaximum)
+        completionHandler(.cancel)
+        return
+      }
+      self.response = http
+      if http.expectedContentLength > 0 {
+        data.reserveCapacity(Int(http.expectedContentLength))
+      }
+      completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
+      guard chunk.count <= DeviceCatalog.maximumBytes - data.count else {
+        failure = URLError(.dataLengthExceedsMaximum)
+        dataTask.cancel()
+        return
+      }
+      data.append(chunk)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+      defer { completion = nil }
+      if let error = failure ?? error {
+        completion?.resume(throwing: error)
+      } else if let response {
+        completion?.resume(returning: response.statusCode == 304
+          ? Result(bytes: nil, etag: etag)
+          : Result(bytes: data, etag: response.value(forHTTPHeaderField: "ETag")))
+      } else {
+        completion?.resume(throwing: URLError(.badServerResponse))
+      }
+    }
   }
 }

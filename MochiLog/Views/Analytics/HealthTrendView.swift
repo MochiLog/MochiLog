@@ -161,13 +161,16 @@ struct HealthTrendView: View {
     let deviceNameLabel = L10n.string("device_name", table: "Common")
     let useNominal = analysisDataSource == .nominal
     let domain = healthDomain
+    let finiteRecords = chartRecords.filter {
+      (useNominal ? $0.nominalHealthPercent : $0.healthPercent).isFinite
+    }
     let singleDeviceColor =
-      (visibleDeviceNames.count == 1 && chartRecords.count >= 2)
+      (visibleDeviceNames.count == 1 && finiteRecords.count >= 2)
       ? visibleDeviceColors.first : nil
 
     Chart {
       if let areaColor = singleDeviceColor {
-        ForEach(chartRecords) { record in
+        ForEach(finiteRecords) { record in
           AreaMark(
             x: .value(dateLabel, record.logDate),
             yStart: .value(capacityLabel, domain.lowerBound),
@@ -186,7 +189,7 @@ struct HealthTrendView: View {
         }
       }
 
-      ForEach(chartRecords) { record in
+      ForEach(finiteRecords) { record in
         LineMark(
           x: .value(dateLabel, record.logDate),
           y: .value(
@@ -200,15 +203,18 @@ struct HealthTrendView: View {
         .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
       }
 
-      if !chartRecords.isEmpty {
-        let deviceGroups = Dictionary(grouping: chartRecords) { $0.deviceName }
+      if !finiteRecords.isEmpty {
+        let deviceGroups = Dictionary(grouping: finiteRecords) { $0.deviceName }
 
         ForEach(visibleDeviceNames, id: \.self) { deviceName in
           let deviceRecords = deviceGroups[deviceName] ?? []
           let thinningFactor = max(1, deviceRecords.count / 10)
 
           ForEach(
-            Array(deviceRecords.enumerated().filter { $0.offset % thinningFactor == 0 }),
+            Array(
+              deviceRecords.enumerated().filter {
+                $0.offset % thinningFactor == 0 || $0.offset == deviceRecords.count - 1
+              }),
             id: \.element.id
           ) { _, pointRecord in
             PointMark(

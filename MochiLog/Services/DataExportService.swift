@@ -188,8 +188,8 @@ struct DataExportService {
       #   avgTemp: Double? (任意) - 平均温度 (℃)
       #   maxTemp: Double? (任意) - 最高温度 (℃)
       #   minTemp: Double? (任意) - 最低温度 (℃)
-      #   maxVoltage: Double? (任意) - 最高電圧 (V)
-      #   minVoltage: Double? (任意) - 最低電圧 (V)
+      #   maxVoltage: Double? (任意) - 最高電圧 (mV)
+      #   minVoltage: Double? (任意) - 最低電圧 (mV)
       #   minSoC: Int? (任意) - 最低充電率 (%)
       #   maxSoC: Int? (任意) - 最高充電率 (%)
       #
@@ -197,7 +197,7 @@ struct DataExportService {
       #   - 日付はすべてISO8601形式 (例: 2026-02-15T00:00:00.000Z)
       #   - "?" が付いているフィールドは任意 (null可)
       #   - 容量の単位はすべて mAh
-      #   - 温度の単位は℃、電圧の単位はV
+      #   - 温度の単位は℃、電圧の単位はmV
       #
       # ================================================================
 

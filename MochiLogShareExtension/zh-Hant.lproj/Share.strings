@@ -1,0 +1,8 @@
+"done" = "完成";
+"cancel" = "取消";
+"storage_unavailable" = "共享儲存空間無法使用";
+"receiving" = "正在接收記錄（%1$ld/%2$ld）";
+"received" = "已接收 %2$ld 個檔案中的 %1$ld 個";
+"next" = "點一下「完成」，再開啟 MochiLog 批次匯入記錄。";
+"none" = "未能接收任何記錄。";
+"save_failed" = "無法儲存共享檔案";
