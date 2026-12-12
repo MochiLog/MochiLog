@@ -1,12 +1,5 @@
-4.2.0
+4.3.0
 
-What's new
-- Log sharing between devices using iCloud resumes more reliably after a connection drops.
-- When you pair multiple computers, a slow response from one no longer holds up live battery updates from the others.
-- Fixed an issue that could link restored records to the wrong device when you own several of the same model.
-- Fixed an issue that could leave files behind after you canceled an import from the share sheet.
-- Made chart labels and the latest measurements easier to read in Analytics and shared images.
+This first 4.3.0 beta has the same features as 4.2.0 (1086).
 
-Please also try
-- Syncing records with Apple Watch and reviewing records that show older measurements under a newer date.
-- Switching battery temperature units in Settings → General (Automatic, Celsius, or Fahrenheit).
+After updating, please check that your existing records are visible and that importing logs and viewing charts work as usual. If you use Apple Watch or iCloud sync, please also check that your records appear across devices.
