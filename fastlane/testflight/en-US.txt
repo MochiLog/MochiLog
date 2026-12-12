@@ -1,4 +1,4 @@
-4.2.0 (1086)
+4.2.0
 
 What's new
 - Log sharing between devices using iCloud resumes more reliably after a connection drops.
