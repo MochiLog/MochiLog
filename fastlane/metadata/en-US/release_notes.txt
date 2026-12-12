@@ -7,3 +7,4 @@
 • Added a review screen with automatic YAML backup to inspect and clean up existing stale or anomalous records (with automatic repair when original logs remain in the Mac/Windows archive).
 • Fixed an issue on iOS 27 and later where the battery first-use date could be omitted from daily records.
 • Improved iCloud sync reliability so changes reflect more consistently across devices.
+• Other bug fixes.
