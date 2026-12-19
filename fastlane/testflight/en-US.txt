@@ -1,5 +1,7 @@
 4.4.0
 
-This 4.4.0 beta has the same features as 4.3.0 (1090), including iPhone Duo dual-cell battery support and lossless compressed raw analytics log archiving with reanalysis, selective deletion, and ZIP export.
+• Automatic device list updates now try the mirror on the official website first and switch to GitHub if the mirror is unreachable.
+• Added links to the official guide and support in Settings.
+• Improved support for Simplified and Traditional Chinese.
 
-After updating, please check that your existing records are visible and that importing logs, compressed archiving, charts, Apple Watch sync, iCloud sync, and PC Transfer work as usual.
+Please also try the features introduced in 4.3.0. MochiLog supports both battery cells in iPhone Duo and archives original analytics logs using high-ratio lossless compression. You can reanalyze logs, delete individual logs, or export them as a ZIP file.

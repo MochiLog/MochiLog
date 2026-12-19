@@ -6,6 +6,10 @@ on:
         type: choice
         default: duo
         options: [duo, iphone, ipad, watch, all]
+      locales:
+        type: choice
+        default: all
+        options: [all, zh, ja-en]
       duo_screen:
         type: choice
         default: outer
@@ -18,32 +22,53 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Restore cached local diagnostics XCFramework
+        id: local-diagnostics-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            Build/LocalDiagnostics/idevice.xcframework
+            MochiLog/Resources/LICENSE-LocalDiagnostics.txt
+          key: local-diagnostics-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-local-diagnostics.sh', 'scripts/patch-local-diagnostics.py', 'scripts/local-diagnostics-licenses.py', 'third_party/local-diagnostics-licenses/**') }}
+
       - name: Build local diagnostics dependency
         env:
           CARGO_BUILD_JOBS: '1'
         run: |
+          if [[ -f "Build/LocalDiagnostics/idevice.xcframework/Info.plist" && -f "MochiLog/Resources/LICENSE-LocalDiagnostics.txt" ]]; then
+            echo "Using cached LocalDiagnostics XCFramework and bundled licenses."
+            exit 0
+          fi
           export PATH="$HOME/.cargo/bin:$PATH"
           if ! command -v rustup >/dev/null; then curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y; fi
           bash scripts/build-local-diagnostics.sh
       - name: Capture actual release UI sequentially
+        shell: bash
         env:
           CAPTURE_DEVICE: ${{ inputs.devices }}
+          CAPTURE_LOCALES: ${{ inputs.locales }}
           DUO_SCREEN: ${{ inputs.duo_screen }}
         run: |
           set -euo pipefail
           xcodebuild -version
-          if [ "$CAPTURE_DEVICE" = all ]; then
-            python3 scripts/capture-store-screenshots.py --duo-screen "$DUO_SCREEN"
-          else
-            python3 scripts/capture-store-screenshots.py --devices "$CAPTURE_DEVICE" --duo-screen "$DUO_SCREEN"
+          args=(--duo-screen "$DUO_SCREEN")
+          if [[ "$CAPTURE_DEVICE" != all ]]; then
+            args+=(--devices "$CAPTURE_DEVICE")
           fi
+          case "$CAPTURE_LOCALES" in
+            zh) args+=(--locales zh-Hans zh-Hant) ;;
+            ja-en) args+=(--locales ja en-US) ;;
+            all) ;;
+            *) echo "Invalid locale selection: $CAPTURE_LOCALES" >&2; exit 1 ;;
+          esac
+          python3 scripts/capture-store-screenshots.py "${args[@]}"
           for capture in build/store-screenshots/*; do
             swift scripts/compose-store-screenshots.swift "$capture/screenshots" "$capture/artwork"
           done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: store-screenshots-${{ inputs.devices }}
+          name: store-screenshots-${{ inputs.devices }}-${{ inputs.locales }}
           path: |
             build/store-screenshots/*/screenshots/
             build/store-screenshots/*/artwork/
