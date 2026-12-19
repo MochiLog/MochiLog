@@ -180,6 +180,12 @@ struct SupportSettingsView: View {
         .buttonStyle(.plain)
       }
 
+      GroupBox {
+        OfficialSupportLink()
+          .font(.headline)
+          .padding(.vertical, 8)
+      }
+
       if donationManager.purchasesAvailable {
         // 支援
         GroupBox {
@@ -227,6 +233,20 @@ struct SupportSettingsView: View {
     }
     .sheet(isPresented: $showingDonation) {
       DonationView()
+    }
+  }
+}
+
+struct OfficialSupportLink: View {
+  var body: some View {
+    Link(destination: URL(string: "https://mochilog.ryuya-dev.net/support")!) {
+      HStack {
+        Label(L10n.string("official_support_link", table: "Settings"), systemImage: "globe")
+        Spacer()
+        Image(systemName: "arrow.up.right.square")
+          .foregroundStyle(.secondary)
+      }
+      .contentShape(Rectangle())
     }
   }
 }

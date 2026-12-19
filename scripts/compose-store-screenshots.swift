@@ -68,6 +68,46 @@ let copy: [String: [String: [Message]]] = [
       .init(headline: "Key numbers,\nclose at hand.", detail: "", category: "METRICS"),
     ],
   ],
+  "zh-Hans": [
+    "iphone": [
+      .init(headline: "电池状态，\n一目了然", detail: "随时查看 iPhone 和 Apple Watch 的每日记录。", category: "首页"),
+      .init(headline: "读懂每一项\n电池数据", detail: "容量、循环次数和诊断结果，尽在一页。", category: "记录详情"),
+      .init(headline: "电池变化，\n有迹可循", detail: "通过图表追踪容量和循环次数的变化。", category: "分析"),
+      .init(headline: "按你的习惯\n设置应用", detail: "自由调整显示和同步选项。", category: "设置"),
+    ],
+    "ipad": [
+      .init(headline: "多台设备，\n一屏看清", detail: "一览 iPhone、iPad 和 Apple Watch 的电池状态。", category: "首页"),
+      .init(headline: "用大屏\n看清细节", detail: "逐项查看每条记录里的电池数据。", category: "记录详情"),
+      .init(headline: "并排对比，\n看清趋势", detail: "在大屏幕上对比不同时期的电池数据。", category: "分析"),
+      .init(headline: "常用设置，\n轻松找到", detail: "集中管理显示、同步和数据选项。", category: "设置"),
+    ],
+    "watch": [
+      .init(headline: "抬腕查看\n电池状态", detail: "选择要查看的设备。", category: "设备"),
+      .init(headline: "快速浏览\n历史记录", detail: "按日期查看记录。", category: "日志"),
+      .init(headline: "电池健康，\n一看便知", detail: "查看电池健康状况。", category: "电池健康"),
+      .init(headline: "关键数据，\n抬腕可见", detail: "查看容量和循环次数。", category: "指标"),
+    ],
+  ],
+  "zh-Hant": [
+    "iphone": [
+      .init(headline: "電池狀態，\n一目瞭然", detail: "隨時查看 iPhone 和 Apple Watch 的每日記錄。", category: "首頁"),
+      .init(headline: "讀懂每一項\n電池數據", detail: "容量、循環次數和診斷結果都在同一頁。", category: "記錄詳情"),
+      .init(headline: "電池變化，\n有跡可循", detail: "透過圖表追蹤容量和循環次數的變化。", category: "分析"),
+      .init(headline: "依照你的習慣\n設定 App", detail: "自由調整顯示與同步選項。", category: "設定"),
+    ],
+    "ipad": [
+      .init(headline: "多部裝置，\n一覽無遺", detail: "一覽 iPhone、iPad 和 Apple Watch 的電池狀態。", category: "首頁"),
+      .init(headline: "用大螢幕\n看清細節", detail: "逐一查看每筆記錄裡的電池數據。", category: "記錄詳情"),
+      .init(headline: "並排比較，\n看清趨勢", detail: "在大螢幕上比較不同時期的電池數據。", category: "分析"),
+      .init(headline: "常用設定，\n輕鬆找到", detail: "集中管理顯示、同步和資料選項。", category: "設定"),
+    ],
+    "watch": [
+      .init(headline: "抬起手腕\n查看電池狀態", detail: "選擇要查看的裝置。", category: "裝置"),
+      .init(headline: "快速瀏覽\n歷史記錄", detail: "依日期查看記錄。", category: "記錄"),
+      .init(headline: "電池健康度，\n一看就懂", detail: "查看電池健康狀況。", category: "電池健康度"),
+      .init(headline: "關鍵數據，\n抬腕就能看", detail: "查看容量和循環次數。", category: "指標"),
+    ],
+  ],
 ]
 
 func usage() -> Never {
@@ -294,7 +334,7 @@ func drawArtwork(source: NSImage, kind: String, message: Message, index: Int, de
 }
 
 var count = 0
-for locale in ["ja", "en-US"] {
+for locale in copy.keys.sorted() {
   for kind in ["iphone", "ipad", "duo_outer", "duo_inner", "watch"] {
     let names = expectedNames[kind]!
     let messages = copy[locale]![kind.hasPrefix("duo_") ? "iphone" : kind]!

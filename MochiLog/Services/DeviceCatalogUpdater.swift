@@ -2,13 +2,17 @@ import Combine
 import Foundation
 import OSLog
 
-/// All callers share one request and one retry clock, including multi-file imports.
+/// 複数ファイルの読み込みを含め、すべての呼び出し元で更新処理と再試行間隔を共有する。
 @MainActor
 final class DeviceCatalogUpdater: ObservableObject {
   static let shared = DeviceCatalogUpdater()
-  nonisolated static let endpoint = URL(
-    string:
-      "https://raw.githubusercontent.com/MochiLog/MochiLog/main/device-catalog/catalog.signed.json")!
+  nonisolated static let endpoints: [URL] = [
+    URL(string: "https://mochilog.ryuya-dev.net/device-catalog/catalog.signed.json")!,
+    URL(
+      string:
+        "https://raw.githubusercontent.com/MochiLog/MochiLog/main/device-catalog/catalog.signed.json")!,
+  ]
+  nonisolated static var endpoint: URL { endpoints[0] }
   private static let logger = Logger(subsystem: "net.ryuya-dev.MochiLog", category: "DeviceCatalog")
   private static let modelIdentifierRegex = try! NSRegularExpression(
     pattern: "^(iPhone|iPad|Watch|iPod)[0-9]+,[0-9]+$")
@@ -25,7 +29,8 @@ final class DeviceCatalogUpdater: ObservableObject {
   private let store: DeviceProfileStore
   private let cache: DeviceCatalogCache
   private let publicKey: Data?
-  private let download: (String?) async throws -> DeviceCatalogDownload.Result
+  private let sources: [URL]
+  private let download: (URL, String?) async throws -> DeviceCatalogDownload.Result
   private var current: DeviceCatalog?
   private var requestTask: Task<Bool, Never>?
   private var lastUnknownAttempt: Date?
@@ -33,14 +38,16 @@ final class DeviceCatalogUpdater: ObservableObject {
   init(
     defaults: UserDefaults = .standard, store: DeviceProfileStore? = nil,
     cache: DeviceCatalogCache? = nil, publicKey: Data? = nil,
-    download: @escaping (String?) async throws -> DeviceCatalogDownload.Result =
-      DeviceCatalogDownload.fetch
+    sources: [URL] = DeviceCatalogUpdater.endpoints,
+    download: @escaping (URL, String?) async throws -> DeviceCatalogDownload.Result =
+      DeviceCatalogDownload.fetch(url:etag:)
   ) {
     self.defaults = defaults
     let isDefaultShared = (store == nil && cache == nil && publicKey == nil)
     self.store = store ?? .shared
     self.cache = cache ?? .standard
     self.publicKey = publicKey
+    self.sources = sources
     self.download = download
     if isDefaultShared {
       // DeviceProfileStore.shared が既にロード・検証済みのカタログを再利用し、起動時の重複検証を回避する
@@ -56,6 +63,17 @@ final class DeviceCatalogUpdater: ObservableObject {
     automaticUpdates =
       defaults.object(forKey: "deviceCatalog.automaticUpdates") == nil
       ? true : defaults.bool(forKey: "deviceCatalog.automaticUpdates")
+  }
+
+  /// 従来のダウンロード処理を注入した場合は、単一の配信元として扱う。
+  convenience init(
+    defaults: UserDefaults = .standard, store: DeviceProfileStore? = nil,
+    cache: DeviceCatalogCache? = nil, publicKey: Data? = nil,
+    download: @escaping (String?) async throws -> DeviceCatalogDownload.Result
+  ) {
+    self.init(
+      defaults: defaults, store: store, cache: cache, publicKey: publicKey,
+      sources: [Self.endpoint], download: { _, etag in try await download(etag) })
   }
 
   func checkIfDue() async {
@@ -109,34 +127,48 @@ final class DeviceCatalogUpdater: ObservableObject {
     let attempt = Date()
     defaults.set(attempt, forKey: "deviceCatalog.lastAttempt")
     Self.logger.info("Check started, revision=\(self.dataRevision)")
-    do {
-      let previous = current
-      let data = try await download(
-        current == nil ? nil : defaults.string(forKey: "deviceCatalog.etag"))
-      if let bytes = data.bytes {
-        let verified = try DeviceCatalog.verified(bytes, publicKey: publicKey)
-        // 最後の正常ファイルを置き換える前に、合成後カタログ全体を検証する
-        let resolvedStandards = try verified.standards(over: DeviceProfileStore.bundled)
-        let accepted = try cache.save(
-          bytes, verified: verified, current: current, publicKey: publicKey)
-        current = accepted
-        try store.apply(catalog: accepted, precomputedStandards: resolvedStandards)
-        dataRevision = accepted.revision
+    let previous = current
+    for url in sources {
+      if Task.isCancelled { break }
+      do {
+        try await update(from: url)
+        lastChecked = attempt
+        defaults.set(attempt, forKey: "deviceCatalog.lastChecked")
+        let updated = current != previous && dataRevision > DeviceCatalog.bundledRevision
+        messageKey = updated ? "catalog_updated" : "catalog_current"
+        Self.logger.info("Check succeeded, revision=\(self.dataRevision), changed=\(updated)")
+        return updated
+      } catch {
+        Self.logger.error(
+          "Catalog unavailable at \(url.host ?? "", privacy: .public): \(String(describing: error), privacy: .public)"
+        )
       }
-      if let etag = data.etag { defaults.set(etag, forKey: "deviceCatalog.etag") }
-      lastChecked = attempt
-      defaults.set(attempt, forKey: "deviceCatalog.lastChecked")
-      let updated = current != previous && dataRevision > DeviceCatalog.bundledRevision
-      messageKey = updated ? "catalog_updated" : "catalog_current"
-      Self.logger.info("Check succeeded, revision=\(self.dataRevision), changed=\(updated)")
-      return updated
-    } catch {
-      messageKey = "catalog_failed"
-      Self.logger.error(
-        "Check rejected or unavailable: \(String(describing: error), privacy: .public); retained revision=\(self.dataRevision)"
-      )
-      return false
     }
+    Self.logger.error("Catalog check failed, retained revision=\(self.dataRevision)")
+    messageKey = "catalog_failed"
+    return false
+  }
+
+  private func update(from url: URL) async throws {
+    // 現在の検証済みキャッシュを返した配信元にだけ ETag を送る。配信元不明の旧値は使わない。
+    let matchesCache =
+      current != nil
+      && defaults.string(forKey: "deviceCatalog.etagEndpoint") == url.absoluteString
+    let etag = matchesCache ? defaults.string(forKey: "deviceCatalog.etag") : nil
+    let result = try await download(url, etag)
+    guard let bytes = result.bytes else {
+      guard etag != nil else { throw URLError(.badServerResponse) }
+      return
+    }
+
+    let verified = try DeviceCatalog.verified(bytes, publicKey: publicKey)
+    let resolvedStandards = try verified.standards(over: DeviceProfileStore.bundled)
+    let accepted = try cache.save(bytes, verified: verified, current: current, publicKey: publicKey)
+    try store.apply(catalog: accepted, precomputedStandards: resolvedStandards)
+    current = accepted
+    dataRevision = accepted.revision
+    defaults.set(result.etag, forKey: "deviceCatalog.etag")
+    defaults.set(url.absoluteString, forKey: "deviceCatalog.etagEndpoint")
   }
 }
 
@@ -146,16 +178,21 @@ nonisolated enum DeviceCatalogDownload {
     let etag: String?
   }
 
-  /// Stream with a strict bound so an oversized response cannot exhaust memory.
   static func fetch(etag: String?) async throws -> Result {
-    var request = URLRequest(url: DeviceCatalogUpdater.endpoint)
+    try await fetch(url: DeviceCatalogUpdater.endpoint, etag: etag)
+  }
+
+  /// 受信中もサイズ上限を適用し、巨大な応答によるメモリ消費を防ぐ。
+  static func fetch(url: URL, etag: String?) async throws -> Result {
+    guard url.scheme == "https", url.host != nil else { throw URLError(.badURL) }
+    var request = URLRequest(url: url)
     request.timeoutInterval = 15
     request.cachePolicy = .reloadIgnoringLocalCacheData
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
     let configuration = URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForResource = 30
-    let receiver = Receiver(etag: etag)
+    let receiver = Receiver(targetURL: url, etag: etag)
     let session = URLSession(configuration: configuration, delegate: receiver, delegateQueue: nil)
     defer { session.finishTasksAndInvalidate() }
     let task = session.dataTask(with: request)
@@ -168,9 +205,10 @@ nonisolated enum DeviceCatalogDownload {
     }
   }
 
-  // A serial URLSession delegate queue owns the receive state after resume().
+  // resume() 後の受信状態は URLSession の直列デリゲートキューで管理する。
   private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
-    let etag: String?
+    private let targetURL: URL
+    private let etag: String?
     private let startLock = NSLock()
     private var cancelled = false
     private var completion: CheckedContinuation<Result, Error>?
@@ -178,7 +216,8 @@ nonisolated enum DeviceCatalogDownload {
     private var failure: Error?
     private var data = Data()
 
-    init(etag: String?) {
+    init(targetURL: URL, etag: String?) {
+      self.targetURL = targetURL
       self.etag = etag
     }
 
@@ -200,12 +239,26 @@ nonisolated enum DeviceCatalogDownload {
       }
     }
 
+    // 別ホストや平文 HTTP に条件付きリクエストを転送しない。
+    func urlSession(
+      _ session: URLSession, task: URLSessionTask,
+      willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+      completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+      guard request.url?.scheme == "https", request.url?.host == targetURL.host else {
+        failure = URLError(.badServerResponse)
+        completionHandler(nil)
+        return
+      }
+      completionHandler(request)
+    }
+
     func urlSession(
       _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
       completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
       guard let http = response as? HTTPURLResponse,
-        http.url?.scheme == "https", http.url?.host == DeviceCatalogUpdater.endpoint.host,
+        http.url?.scheme == "https", http.url?.host == targetURL.host,
         http.statusCode == 200 || (http.statusCode == 304 && etag != nil)
       else {
         failure = URLError(.badServerResponse)

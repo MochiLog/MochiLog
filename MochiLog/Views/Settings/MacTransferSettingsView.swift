@@ -132,6 +132,11 @@ struct MacTransferSettingsView: View {
               L10n.text("mt_windows_alpha", table: "MacTransfer"),
               systemImage: "desktopcomputer")
           }
+          Link(destination: URL(string: "https://mochilog.ryuya-dev.net/guide")!) {
+            Label(
+              L10n.text("mt_official_guide", table: "MacTransfer"),
+              systemImage: "book")
+          }
         }
         Section(L10n.text("mt_052", table: "MacTransfer")) {
           Label(

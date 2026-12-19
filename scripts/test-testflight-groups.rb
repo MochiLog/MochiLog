@@ -2,6 +2,8 @@
 # frozen_string_literal: true
 require "minitest/autorun"
 require "stringio"
+require "tmpdir"
+require_relative "release-locales"
 require_relative "testflight-groups"
 require_relative "testflight-beta-review"
 
@@ -211,5 +213,24 @@ class TestFlightBetaReviewTest < Minitest::Test
     assert_same failure, assert_raises(AppStoreConnect::Error) { submit }
     assert_equal 1, @api.calls.count([:sleep, 15])
     assert_equal 2, @api.calls.count(@post)
+  end
+end
+
+class TestFlightNotesTest < Minitest::Test
+  def test_only_matching_optional_notes_are_published
+    Dir.mktmpdir do |directory|
+      %w[ja en-US].each { |locale| File.write(File.join(directory, "#{locale}.txt"), "4.4.0\n#{locale}") }
+      notes = -> { ReleaseLocales.testflight_notes("4.4.0", directory: directory) }
+      assert_equal %w[ja en-US], notes.call.keys
+      File.write(File.join(directory, "zh-Hans.txt"), "4.3.0\n旧版")
+      File.write(File.join(directory, "zh-Hant.txt"), "4.4.0\n測試版")
+      assert_equal %w[ja en-US zh-Hant], notes.call.keys
+      File.write(File.join(directory, "zh-Hans.txt"), "4.4.0\n测试版")
+      assert_equal %w[ja en-US zh-Hans zh-Hant], notes.call.keys
+      File.write(File.join(directory, "ja.txt"), "4.3.0")
+      assert_raises(RuntimeError) { notes.call }
+      File.delete(File.join(directory, "ja.txt"))
+      assert_raises(Errno::ENOENT) { notes.call }
+    end
   end
 end

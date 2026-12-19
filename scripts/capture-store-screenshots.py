@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture real UI in dedicated simulators and remove idle capture devices afterwards."""
+"""専用シミュレータで実画面を撮影し、使用後に不要になった端末を削除する。"""
 
 import argparse
 import atexit
@@ -13,7 +13,16 @@ import subprocess
 import struct
 import zipfile
 
+# 添付ファイルのロケール、ストアのフォルダ名、撮影テスト名の末尾を対応付ける。
+STORE_LOCALES = {
+    "en_US": ("en-US", "English"),
+    "ja_JP": ("ja", "Japanese"),
+    "zh_Hans": ("zh-Hans", "SimplifiedChinese"),
+    "zh_Hant": ("zh-Hant", "TraditionalChinese"),
+}
+store_languages = [folder for folder, _ in STORE_LOCALES.values()]
 parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--locales", nargs="+", choices=store_languages, default=store_languages)
 parser.add_argument(
     "--devices",
     nargs="+",
@@ -33,6 +42,9 @@ parser.add_argument(
 )
 args = parser.parse_args()
 selected = set(args.devices)
+selected_locales = {
+    locale: values for locale, values in STORE_LOCALES.items() if values[0] in args.locales
+}
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 OUTPUT = ROOT / "build" / "store-screenshots" / datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -171,6 +183,10 @@ def xcode(scheme, device, platform, action, label, tests=()):
         run(*command, stdout=log, stderr=subprocess.STDOUT)
 
 
+def capture_tests(suite):
+    return [f"{suite}/testStoreScreenshots{suffix}" for _, suffix in selected_locales.values()]
+
+
 def export(label):
     attachments = OUTPUT / (label + "-attachments")
     run(
@@ -183,16 +199,25 @@ def export(label):
         "--output-path",
         str(attachments),
     )
-    count = 0
+    screens = (
+        ("01_devices", "02_logs", "03_health", "04_metrics")
+        if label == "watch"
+        else ("01_home", "02_details", "03_analytics", "04_settings")
+    )
+    expected_images = {(locale, screen) for locale in selected_locales for screen in screens}
+    exported = set()
     for test in json.loads((attachments / "manifest.json").read_text()):
         for attachment in test["attachments"]:
             match = re.search(
-                r"store_(en_US|ja_JP)_(\d{2}_[a-z]+)", attachment["suggestedHumanReadableName"]
+                r"store_(en_US|ja_JP|zh_Hans|zh_Hant)_(\d{2}_[a-z]+)",
+                attachment["suggestedHumanReadableName"],
             )
             if not match:
                 continue
             locale, screen = match.groups()
-            destination = OUTPUT / "screenshots" / ("ja" if locale == "ja_JP" else "en-US")
+            if (locale, screen) not in expected_images or (locale, screen) in exported:
+                raise RuntimeError(f"{label}: unexpected or duplicate screenshot {locale}/{screen}")
+            destination = OUTPUT / "screenshots" / selected_locales[locale][0]
             destination.mkdir(parents=True, exist_ok=True)
             source = attachments / attachment["exportedFileName"]
             with source.open("rb") as image:
@@ -216,9 +241,12 @@ def export(label):
                     f"{label}: unexpected screenshot dimensions {dimensions}, expected {expected}"
                 )
             shutil.copy2(source, destination / f"{label}_{screen}.png")
-            count += 1
-    if count != 8:
-        raise RuntimeError(f"{label}: expected 8 screenshots, got {count}")
+            exported.add((locale, screen))
+    if exported != expected_images:
+        raise RuntimeError(
+            f"{label}: expected {len(expected_images)} screenshots, got {len(exported)}; "
+            f"missing {sorted(expected_images - exported)}"
+        )
 
 
 version = subprocess.check_output(["xcodebuild", "-version"], text=True)
@@ -295,10 +323,7 @@ for label, device in [("iphone", phone), ("ipad", pad)]:
         "iOS",
         "test",
         label,
-        [
-            "MochiLogUITests/LanguageAndLayoutTests/testStoreScreenshotsEnglish",
-            "MochiLogUITests/LanguageAndLayoutTests/testStoreScreenshotsJapanese",
-        ],
+        capture_tests("MochiLogUITests/LanguageAndLayoutTests"),
     )
     export(label)
     # Watch capture still needs the phone's fixture, but other devices can be
@@ -321,10 +346,7 @@ if duo:
         "iOS",
         "test",
         label,
-        [
-            "MochiLogUITests/LanguageAndLayoutTests/testStoreScreenshotsEnglish",
-            "MochiLogUITests/LanguageAndLayoutTests/testStoreScreenshotsJapanese",
-        ],
+        capture_tests("MochiLogUITests/LanguageAndLayoutTests"),
     )
     export(label)
     release_simulator(duo)
@@ -356,10 +378,7 @@ if "watch" in selected:
         "watchOS",
         "test-without-building",
         "watch",
-        [
-            "MochiLogWatchUITests/WatchLayoutTests/testStoreScreenshotsEnglish",
-            "MochiLogWatchUITests/WatchLayoutTests/testStoreScreenshotsJapanese",
-        ],
+        capture_tests("MochiLogWatchUITests/WatchLayoutTests"),
     )
     export("watch")
     release_simulator(watch)
@@ -371,6 +390,7 @@ if "watch" in selected:
             "xcode": version.strip(),
             "devices": {"iphone": phone, "ipad": pad, "watch": watch, "duo": duo},
             "appearance": "dark",
+            "locales": args.locales,
         },
         indent=2,
     )

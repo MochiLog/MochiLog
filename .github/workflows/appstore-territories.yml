@@ -1,0 +1,35 @@
+name: Manage App Store territories
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        default: inspect
+        options: [inspect, enable]
+        description: 'inspect は確認のみ、enable は指定地域を有効化'
+      territories:
+        type: string
+        default: 'HKG,TWN,MAC'
+        description: '英大文字3文字の地域コードをカンマ区切りで指定（CHN は有効化不可）'
+permissions:
+  contents: read
+jobs:
+  appstore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - run: gem install jwt --no-document
+      - name: Verify territory safeguards
+        run: ruby scripts/test-appstore-territories.rb
+      - name: Manage the selected App Store territories
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+          TERRITORY_MODE: ${{ inputs.mode }}
+          TERRITORIES: ${{ inputs.territories }}
+        run: ruby scripts/appstore-territories.rb

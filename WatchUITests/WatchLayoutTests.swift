@@ -62,6 +62,14 @@ final class WatchLayoutTests: XCTestCase {
   func testStoreScreenshotsEnglish() { captureStoreScreens(language: "en", locale: "en_US") }
   func testStoreScreenshotsJapanese() { captureStoreScreens(language: "ja", locale: "ja_JP") }
 
+  func testStoreScreenshotsSimplifiedChinese() {
+    captureStoreScreens(language: "zh-Hans", locale: "zh_Hans")
+  }
+
+  func testStoreScreenshotsTraditionalChinese() {
+    captureStoreScreens(language: "zh-Hant", locale: "zh_Hant")
+  }
+
   private func captureStoreScreens(language: String, locale: String) {
     continueAfterFailure = false
     let app = XCUIApplication()
@@ -94,7 +102,10 @@ final class WatchLayoutTests: XCTestCase {
     record.tap()
     Thread.sleep(forTimeInterval: 2)
     attach(app, "store_\(locale)_03_health")
-    scrollTo(app.staticTexts[language == "ja" ? "サイクル数" : "Cycle Count"], in: app)
+    let cycleLabels = [
+      "en": "Cycle Count", "ja": "サイクル数", "zh-Hans": "循环次数", "zh-Hant": "循環次數",
+    ]
+    scrollTo(app.staticTexts[cycleLabels[language]!], in: app)
     attach(app, "store_\(locale)_04_metrics")
     app.terminate()
   }

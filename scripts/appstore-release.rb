@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # Authentication stays in CI secrets. Inspection never changes a store version.
 require_relative "app-store-connect-client"
+require_relative "release-locales"
 require "fileutils"
 require "digest"
 require_relative "cancel-appstore-review"
@@ -34,6 +35,10 @@ if selected
   end
   locales = api.get("/appStoreVersions/#{id}/appStoreVersionLocalizations", "limit" => "200").fetch("data")
   locales.each do |locale|
+    # 画像未登録の追加言語は、明示的な調査時以外は配置一覧の取得も省く。
+    language = locale.dig("attributes", "locale")
+    next if mode != "inspect" && ReleaseLocales::OPTIONAL.include?(language) &&
+      %w[duo iphone ipad watch creative].none? { |device| ReleaseLocales.assets?(device, language) }
     placements = api.get("/appStoreVersionLocalizations/#{locale.fetch('id')}/placements", "limit" => "200", "sort" => "placementGroupPosition", "include" => "image")
     File.write(File.join(output, "placements-#{locale.dig('attributes', 'locale')}.json"), JSON.pretty_generate(placements))
   end
@@ -55,9 +60,9 @@ if mode == "prepare"
   state = selected.dig("attributes", "appVersionState") || selected.dig("attributes", "appStoreState")
   raise "Version is not editable: #{state}" unless %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED].include?(state)
   localizations = api.get("/appStoreVersions/#{id}/appStoreVersionLocalizations", "limit" => "200").fetch("data")
-  %w[ja en-US].each do |locale|
-    item = localizations.find { |x| x.dig("attributes", "locale") == locale }
-    raise "Missing existing #{locale} localization" unless item
+  by_locale = localizations.to_h { |item| [item.dig("attributes", "locale"), item] }
+  ReleaseLocales.store(by_locale.keys).each do |locale|
+    item = by_locale.fetch(locale)
     notes = File.read(File.expand_path("../fastlane/metadata/#{locale}/release_notes.txt", __dir__), encoding: "UTF-8").strip
     raise "Invalid note size" unless notes.length.between?(10, 4000)
     localization_id = item.fetch("id")
@@ -100,19 +105,23 @@ if %w[verify submit].include?(mode)
   }
   locales = api.get("/appStoreVersions/#{selected.fetch('id')}/appStoreVersionLocalizations", "limit" => "200").fetch("data")
   report = {version: version, build: build, state: state, locales: {}}
-  %w[ja en-US].each do |locale|
-    localization = locales.find { |item| item.dig("attributes", "locale") == locale }
-    raise "Missing #{locale} localization" unless localization
+  by_locale = locales.to_h { |item| [item.dig("attributes", "locale"), item] }
+  ReleaseLocales.store(by_locale.keys).each do |locale|
+    localization = by_locale.fetch(locale)
     {"whatsNew" => "release_notes.txt", "description" => "description.txt"}.each do |attribute, filename|
       expected = File.read(File.expand_path("../fastlane/metadata/#{locale}/#{filename}", __dir__), encoding: "UTF-8").strip
       raise "#{locale} #{attribute} differs from the committed metadata" unless localization.dig("attributes", attribute).to_s.strip == expected
     end
+    report[:locales][locale] = {}
+    device_groups = groups.select { |device, _| ReleaseLocales.assets?(device, locale) }
+    verify_creative = ReleaseLocales.assets?("creative", locale)
+    next if device_groups.empty? && !verify_creative
+
     placements = api.get("/appStoreVersionLocalizations/#{localization.fetch('id')}/placements",
       "limit" => "200", "sort" => "placementGroupPosition", "include" => "image,appStoreVersionLocalization")
     raise "Unexpected screenshot pagination" if placements.dig("links", "next")
     images = placements.fetch("included", []).select { |item| item["type"] == "appAssetLibraryImages" }.to_h { |item| [item.fetch("id"), item] }
-    report[:locales][locale] = {}
-    groups.each do |device, group|
+    device_groups.each do |device, group|
       rows = placements.fetch("data").select do |item|
         item.dig("attributes", "placementType") == "APP_SCREENSHOT" && item.dig("attributes", "placementGroup") == group
       end
@@ -136,6 +145,7 @@ if %w[verify submit].include?(mode)
       report[:locales][locale][device] = filenames
       puts "Verified #{version} #{locale}: #{device}, #{rows.size} ordered screenshots"
     end
+    next unless verify_creative
     {"header.png" => "PRODUCT_PAGE_HEADER_ASSET", "search.png" => "APP_STORE_SEARCH_RESULTS_ASSET"}.each do |filename, placement_type|
       rows = placements.fetch("data").select do |item|
         item.dig("attributes", "placementType") == placement_type && item.dig("attributes", "placementGroup") == "DEFAULT_PROFILE"
@@ -154,7 +164,7 @@ if %w[verify submit].include?(mode)
     end
   end
   File.write(File.join(output, "verified-release.json"), JSON.pretty_generate(report))
-  puts "Verified build, localized metadata, all device groups, header and search assets. NO review submitted."
+  puts "Verified build, localized metadata and applicable store assets. NO review submitted."
 end
 
 if mode == "submit"

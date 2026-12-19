@@ -4,13 +4,15 @@
 
 - iPhone 17 Pro Max / iPad Pro 13インチ (M5) / iPhone Duoの内側・外側: ホーム、ログ詳細、分析、設定
 - Apple Watch Series 11 (46mm): 端末一覧、ログ一覧、ヘルス表示、詳細指標
-- 日本語・英語、ダークモード、標準文字サイズ、iPhone/iPadは縦向き
+- 日本語・英語・簡体字中国語・繁体字中国語、ダークモード、標準文字サイズ、iPhone/iPadは縦向き
 - アプリ内のサンプルデータを使用。Watchには撮影用iPhoneから書き出した同じデータを渡す（Debugシミュレーター限定）
 - 個人用シミュレーターや実機のデータを消去しません
 
-結果は `build/store-screenshots/日時/` に保存されます。`screenshots/{ja,en-US}/` は加工していない実画面、`app-store-artwork/{ja,en-US}/` はストア掲載用の見出し・余白を加えた画像です。iPhone・iPad・Watch各4枚とDuoの内側・外側各4枚を両言語で揃えた完全なセットは、実画面・掲載用それぞれ40枚です。対応端末の原寸を使います。終了時には掲載用フォルダーを開き、各セットのZIPも作成します。実画面のUI自体は編集しません。
+撮影した実画面は `build/store-screenshots/日時/screenshots/{ja,en-US,zh-Hans,zh-Hant}/` に保存されます。1言語につき各端末・各画面構成で4枚ずつ撮影します。Duoの内側と外側を含めた全5構成で、4言語合計80枚です。撮影後に実画面のZIPを作成し、掲載用画像は下記の合成コマンドで別途作成します。実画面のUI自体は編集しません。
 
-掲載用の4枚は「状態を把握 → 詳細を確認 → 変化を分析 → 設定」の順です。日本語と英語で同じ構成にしてあり、iPhone、iPad、Apple Watchでは各端末に合った見出しを表示します。ダークモードの実画面と緑のアクセントで統一しています。1〜3枚目に主な価値を置くのは、App Storeの検索結果に最初の1〜3枚が表示されることがあるためです。
+日英だけを撮影する場合は `--locales ja en-US`、中国語だけなら `--locales zh-Hans zh-Hant` を指定します。日英はストア配信時に必須です。中国語はApp Store Connectの対象バージョンに登録済みの言語に限り、`fastlane/store-assets/<端末>/<言語>/` にPNGをコミットした端末から順にアップロード・検証の対象になります。ヘッダーと検索用画像は `creative` で別に判定します。
+
+掲載用の4枚は「状態を把握 → 詳細を確認 → 変化を分析 → 設定」の順です。4言語で同じ構成にしてあり、iPhone、iPad、Apple Watchでは各端末に合った見出しを表示します。ダークモードの実画面と緑のアクセントで統一しています。1〜3枚目に主な価値を置くのは、App Storeの検索結果に最初の1〜3枚が表示されることがあるためです。
 
 CLI: `python3 scripts/capture-store-screenshots.py`。撮影済みの実画面から掲載用画像だけ作り直す場合は `swift scripts/compose-store-screenshots.swift build/store-screenshots/日時/screenshots build/store-screenshots/日時/app-store-artwork` を実行します。見出しは `scripts/compose-store-screenshots.swift` で編集できます。異常時は日時フォルダーの `.log` と `.xcresult` を確認してください。テストに失敗すると停止します。
 

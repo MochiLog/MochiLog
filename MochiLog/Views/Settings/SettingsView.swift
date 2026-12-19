@@ -691,6 +691,8 @@ struct SettingsView: View {
       }
       .buttonStyle(.plain)
 
+      OfficialSupportLink()
+
       if donationManager.purchasesAvailable {
         Button(action: { showingDonation = true }) {
           Label {

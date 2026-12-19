@@ -43,7 +43,8 @@ class AppStoreConnect
   def delete(path) = request("DELETE", path)
 
   def request(method, path, params = {}, body = nil)
-    uri = URI("https://api.appstoreconnect.apple.com/v1#{path}")
+    prefix = path.start_with?("/v2/") ? "" : "/v1"
+    uri = URI("https://api.appstoreconnect.apple.com#{prefix}#{path}")
     uri.query = URI.encode_www_form(params) unless params.empty?
     attempts = 0
     loop do

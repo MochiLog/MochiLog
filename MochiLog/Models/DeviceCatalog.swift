@@ -5,7 +5,7 @@ import Foundation
 struct DeviceCatalog: Codable, Equatable {
   static let schemaVersion = 1
   static let bundledRevision = 2026110101
-  static let maximumBytes = 2 * 1024 * 1024
+  nonisolated static let maximumBytes = 2 * 1024 * 1024
   // Public verification key. Signing material is held outside the repository.
   static let publicKeyBase64 = "iO6IFzTNuCOwGYj4boiQeKF3G7z1U6pxGXq23HVWUxI="
 

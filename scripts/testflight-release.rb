@@ -1,5 +1,5 @@
 #!/usr/bin/env ruby
-# TestFlight の日英のリリースノートを公開し、既存のテスターグループにビルドを追加する。
+# TestFlight の各言語のリリースノートを公開し、既存のテスターグループにビルドを追加する。
 # API の認証情報は GitHub Actions から受け取る。
 require "base64"
 require "json"
@@ -14,6 +14,7 @@ BASE_URL = "https://api.appstoreconnect.apple.com/v1"
 SUPPORT_EMAIL = "support@mochilog.ryuya-dev.net"
 
 require_relative "app-store-connect-client"
+require_relative "release-locales"
 require_relative "testflight-groups"
 require_relative "testflight-beta-review"
 
@@ -41,13 +42,7 @@ def build_for(api, marketing_version, build_number, wait:)
 end
 
 def publish_localizations(api, build_id, marketing_version)
-  notes = {}
-  { "ja" => "ja.txt", "en-US" => "en-US.txt" }.each do |locale, filename|
-    text = File.read(File.expand_path("../fastlane/testflight/#{filename}", __dir__), encoding: "UTF-8").strip
-    raise "#{locale} note exceeds 4,000 characters" if text.length > 4_000
-    raise "#{locale} note targets a different marketing version" unless text.lines.first&.strip == marketing_version
-    notes[locale] = text
-  end
+  notes = ReleaseLocales.testflight_notes(marketing_version)
   existing = api.get("/builds/#{build_id}/betaBuildLocalizations", "limit" => "200")
     .fetch("data", []).to_h { |item| [item.dig("attributes", "locale"), item] }
   notes.each do |locale, text|
@@ -63,7 +58,7 @@ def publish_localizations(api, build_id, marketing_version)
   end
   saved = api.get("/builds/#{build_id}/betaBuildLocalizations", "limit" => "200")
     .fetch("data", []).map { |item| item.dig("attributes", "locale") }
-  raise "Missing localized TestFlight notes: #{saved.inspect}" unless %w[ja en-US].all? { |locale| saved.include?(locale) }
+  raise "Missing localized TestFlight notes: #{saved.inspect}" unless (notes.keys - saved).empty?
 end
 
 def publish_beta_test_information(api)

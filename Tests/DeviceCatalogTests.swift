@@ -41,6 +41,87 @@ struct DeviceCatalogTests {
   }
 
   @MainActor
+  static func testFallback(root: URL, tampered: Data) async throws {
+    let suite = "MochiLog.FallbackTests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let cache = DeviceCatalogCache(url: root.appendingPathComponent("fallback.json"))
+    let store = DeviceProfileStore(defaults: defaults)
+    let primary = DeviceCatalogUpdater.endpoint
+    let fallback = DeviceCatalogUpdater.endpoints[1]
+    precondition(primary.host == "mochilog.ryuya-dev.net")
+    precondition(fallback.host == "raw.githubusercontent.com")
+    let original = catalog()
+    let newer = catalog(revision: original.revision + 1)
+    let valid = try signed(original)
+    let latest = try signed(newer)
+    typealias Response = DeviceCatalogDownload.Result
+    var requests: [URL] = []
+    var tags: [String?] = []
+    var primaryResponse: () throws -> Response = { throw URLError(.timedOut) }
+    var fallbackResponse: () throws -> Response = { Response(bytes: valid, etag: "github") }
+    let updater = DeviceCatalogUpdater(
+      defaults: defaults, store: store, cache: cache, publicKey: publicKey
+    ) { url, etag in
+      requests.append(url)
+      tags.append(etag)
+      return try url == primary ? primaryResponse() : fallbackResponse()
+    }
+
+    @MainActor
+    func check(_ expectedTags: [String?], message: String) async {
+      requests.removeAll()
+      tags.removeAll()
+      let updated = await updater.check()
+      precondition(updated == (message == "catalog_updated"))
+      precondition(updater.messageKey == message)
+      precondition(requests == Array(DeviceCatalogUpdater.endpoints.prefix(expectedTags.count)))
+      precondition(tags == expectedTags)
+    }
+
+    await check([nil, nil], message: "catalog_updated")
+    precondition((try? cache.load(publicKey: publicKey)) == original)
+    precondition(store.names["iPad99,1"] == future.name)
+
+    primaryResponse = { Response(bytes: tampered, etag: "invalid") }
+    fallbackResponse = { Response(bytes: latest, etag: "github-new") }
+    await check([nil, "github"], message: "catalog_updated")
+    precondition((try? cache.load(publicKey: publicKey)) == newer)
+    precondition(updater.dataRevision == newer.revision)
+
+    // 単体で署名・形式ともに正しく、同梱データとの合成時にだけボード名が衝突する。
+    var conflicting = future
+    let board = DeviceProfileStore.bundled.first { !$0.boards.isEmpty }!.boards.keys.first!
+    conflicting.boards = [board: future.identifiers[0]]
+    let conflict = try signed(catalog(revision: newer.revision + 1, profiles: [conflicting]))
+    let verified = try DeviceCatalog.verified(conflict, publicKey: publicKey)
+    reject { _ = try verified.standards(over: DeviceProfileStore.bundled) }
+    primaryResponse = { Response(bytes: conflict, etag: "conflict") }
+    fallbackResponse = { Response(bytes: nil, etag: "github-new") }
+    await check([nil, "github-new"], message: "catalog_current")
+
+    primaryResponse = { Response(bytes: latest, etag: "mirror") }
+    await check([nil], message: "catalog_current")
+    let lastChecked = updater.lastChecked
+    primaryResponse = { throw URLError(.badServerResponse) }
+    fallbackResponse = { Response(bytes: tampered, etag: "invalid") }
+    await check(["mirror", nil], message: "catalog_failed")
+    precondition(updater.lastChecked == lastChecked && updater.dataRevision == newer.revision)
+    precondition((try? Data(contentsOf: cache.url)) == latest)
+    precondition(store.loadedCatalog == newer)
+
+    primaryResponse = { Response(bytes: nil, etag: "mirror") }
+    await check(["mirror"], message: "catalog_current")
+    primaryResponse = { Response(bytes: latest, etag: nil) }
+    await check(["mirror"], message: "catalog_current")
+    await check([nil], message: "catalog_current")
+    defaults.set("legacy", forKey: "deviceCatalog.etag")
+    defaults.removeObject(forKey: "deviceCatalog.etagEndpoint")
+    await check([nil], message: "catalog_current")
+    print("PASS: 配信元の切り替え、署名・合成エラー、ETag の分離、全失敗時のキャッシュ保持")
+  }
+
+  @MainActor
   static func main() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let suite = "MochiLog.CatalogTests." + UUID().uuidString
@@ -62,6 +143,7 @@ struct DeviceCatalogTests {
       payload: Data("{}".utf8).base64EncodedString(), signature: envelope.signature)
     let tampered = try JSONEncoder().encode(envelope)
     reject { _ = try DeviceCatalog.verified(tampered, publicKey: publicKey) }
+    try await testFallback(root: root, tampered: tampered)
     reject {
       _ = try DeviceCatalog.verified(
         Data(repeating: 0, count: DeviceCatalog.maximumBytes + 1), publicKey: publicKey)

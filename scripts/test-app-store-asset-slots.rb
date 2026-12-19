@@ -1,5 +1,6 @@
 require "minitest/autorun"
 require_relative "app-store-asset-slots"
+require_relative "release-locales"
 
 class AppStoreAssetSlotsTest < Minitest::Test
   def placement(id, locale: "draft-ja", group: "duo", type: "APP_SCREENSHOT")
@@ -41,5 +42,29 @@ class AppStoreAssetSlotsTest < Minitest::Test
     rows = 10.times.map { |i| placement(i.to_s) }
     rows.each { |row| row["relationships"].delete("appStoreVersionLocalization") }
     assert_raises(RuntimeError) { select(rows) }
+  end
+end
+
+class AppStoreLocalesTest < Minitest::Test
+  def test_only_existing_store_localizations_are_selected
+    assert_equal %w[ja en-US], ReleaseLocales.store(%w[en-US ja fr])
+    assert_equal %w[ja en-US zh-Hans], ReleaseLocales.store(%w[ja en-US zh-Hans])
+    assert_equal %w[ja en-US zh-Hant], ReleaseLocales.store(%w[ja en-US zh-Hant])
+    assert_raises(RuntimeError) { ReleaseLocales.store(%w[ja zh-Hans zh-Hant]) }
+    assert_raises(RuntimeError) { ReleaseLocales.store(%w[en-US zh-Hans zh-Hant]) }
+  end
+
+  def test_screenshots_and_creatives_are_selected_independently
+    locales = ReleaseLocales.dup
+    def locales.committed_folders
+      %w[fastlane/store-assets/iphone/zh-Hans fastlane/store-assets/creative/zh-Hant]
+    end
+    assert locales.assets?("watch", "ja")
+    assert locales.assets?("creative", "en-US")
+    assert locales.assets?("iphone", "zh-Hans")
+    refute locales.assets?("ipad", "zh-Hans")
+    refute locales.assets?("creative", "zh-Hans")
+    refute locales.assets?("iphone", "zh-Hant")
+    assert locales.assets?("creative", "zh-Hant")
   end
 end

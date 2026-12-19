@@ -889,6 +889,14 @@ final class LanguageAndLayoutTests: XCTestCase {
   func testStoreScreenshotsEnglish() { captureStoreScreens(language: "en", locale: "en_US") }
   func testStoreScreenshotsJapanese() { captureStoreScreens(language: "ja", locale: "ja_JP") }
 
+  func testStoreScreenshotsSimplifiedChinese() {
+    captureStoreScreens(language: "zh-Hans", locale: "zh_Hans")
+  }
+
+  func testStoreScreenshotsTraditionalChinese() {
+    captureStoreScreens(language: "zh-Hant", locale: "zh_Hant")
+  }
+
   private func captureStoreScreens(language: String, locale: String) {
     XCUIDevice.shared.appearance = .dark
     app.launchEnvironment["MOCHI_STORE_SCREENSHOTS"] = "1"
@@ -900,8 +908,14 @@ final class LanguageAndLayoutTests: XCTestCase {
       "-selectedTabIndex", "0", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
     ]
     app.launch()
-    let japanese = language == "ja"
-    let sample = app.buttons[japanese ? "サンプルデータを見る" : "View Sample Data"]
+    let labels: [String: (sample: String, details: String, analytics: String, settings: String)] = [
+      "en": ("View Sample Data", "Details", "Analytics", "Settings"),
+      "ja": ("サンプルデータを見る", "詳細", "分析", "設定"),
+      "zh-Hans": ("查看示例数据", "详情", "分析", "设置"),
+      "zh-Hant": ("檢視範例資料", "詳細資訊", "分析", "設定"),
+    ]
+    let titles = labels[language]!
+    let sample = app.buttons[titles.sample]
     if sample.waitForExistence(timeout: 5) { sample.tap() }
     let record = app.buttons.matching(
       NSPredicate(format: "identifier BEGINSWITH %@", "home.record.")
@@ -944,7 +958,7 @@ final class LanguageAndLayoutTests: XCTestCase {
     screenshot("store_\(locale)_01_home")
     phoneRecord.tap()
     XCTAssertTrue(
-      app.navigationBars[japanese ? "詳細" : "Details"].waitForExistence(timeout: 10),
+      app.navigationBars[titles.details].waitForExistence(timeout: 10),
       app.debugDescription)
     Thread.sleep(forTimeInterval: 1)
     let detailScroll = app!
@@ -962,8 +976,8 @@ final class LanguageAndLayoutTests: XCTestCase {
     app.launch()
     if sample.waitForExistence(timeout: 3) { sample.tap() }
     for (index, title) in [
-      ("03_analytics", japanese ? "分析" : "Analytics"),
-      ("04_settings", japanese ? "設定" : "Settings"),
+      ("03_analytics", titles.analytics),
+      ("04_settings", titles.settings),
     ] {
       let tab = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title))
         .firstMatch

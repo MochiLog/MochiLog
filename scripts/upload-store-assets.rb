@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 # Register verified screenshots or creative assets on a draft. Never submits review.
 require_relative "app-store-connect-client"
+require_relative "release-locales"
 require "digest"
 require "fileutils"
 require_relative "app-store-asset-slots"
@@ -41,8 +42,9 @@ begin
   raise "Store version #{version} is not editable; create an editable version before registering screenshots" unless editable
   locales = all(api, "/appStoreVersions/#{selected.fetch('id')}/appStoreVersionLocalizations", "limit" => "200").to_h { |x| [x.dig("attributes", "locale"), x.fetch("id")] }
   existing = all(api, "/appAssetLibraries/#{library}/images", "limit" => "200")
+  target_locales = ReleaseLocales.store(locales.keys).select { |locale| ReleaseLocales.assets?(device, locale) }
   uploads = []
-  %w[ja en-US].each do |locale|
+  target_locales.each do |locale|
     localization = locales.fetch(locale)
     pattern = creative ? "*.png" : "#{device}_*.png"
     files = Dir[File.expand_path("../fastlane/store-assets/#{device}/#{locale}/#{pattern}", __dir__)].sort
@@ -190,7 +192,7 @@ ensure
   File.write(result_path, JSON.pretty_generate(results))
 end
 if editable && creative
-  %w[ja en-US].each do |locale|
+  target_locales.each do |locale|
     localization = locales.fetch(locale)
     current = all(api, "/appStoreVersionLocalizations/#{localization}/placements", "limit" => "200")
     creative_types.each_value do |placement_type|
@@ -206,7 +208,7 @@ if editable && creative
     end
   end
 elsif editable
-    %w[ja en-US].each do |locale|
+    target_locales.each do |locale|
       localization = locales.fetch(locale)
       selected_ids = results.select { |x| x[:locale] == locale }.map { |x| x.fetch(:placementID) }
       current = all(api, "/appStoreVersionLocalizations/#{localization}/placements", "limit" => "200", "sort" => "placementGroupPosition")
