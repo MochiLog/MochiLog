@@ -1,0 +1,8 @@
+4.3.0
+
+• Giờ đây bạn có thể lưu trữ nhật ký phân tích gốc ngay trên thiết bị với tỷ lệ nén cao mà không mất dữ liệu. Trong Cài đặt → Quản lý dữ liệu, bạn có thể bật hoặc tắt lưu trữ, đặt thời gian lưu và giới hạn dung lượng, xóa theo ngày, phân tích lại để sửa bản ghi và xuất tệp ZIP.
+• Hỗ trợ thiết bị dùng pin hai cell như iPhone Duo. Dữ liệu của cả hai cell được tổng hợp để tính chính xác dung lượng danh định, dung lượng thô, số chu kỳ và các chỉ số liên quan.
+• Màn hình chi tiết bản ghi hiển thị riêng từng cell trong mục “Pin 1” và “Pin 2”.
+• Thêm thông báo cho các bản ghi cũ chỉ lưu một cell. Khi ghép đôi với MochiLog Mac 1.0.10 trở lên hoặc MochiLog Windows 1.0.10 trở lên, máy tính sẽ tự động gửi lại nhật ký đã lưu trữ một lần để sửa các bản ghi bị ảnh hưởng.
+• Cải thiện cách hiển thị RAM trong thông tin thiết bị. Ví dụ: 11,5 GB được hiển thị là 12 GB.
+• Sửa một số lỗi khác.

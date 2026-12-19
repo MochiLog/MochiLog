@@ -468,6 +468,10 @@
 				es,
 				fr,
 				de,
+				"pt-BR",
+				vi,
+				th,
+				tr,
 				ja,
 			);
 			mainGroup = 4E0CF1362EF9542800307800;

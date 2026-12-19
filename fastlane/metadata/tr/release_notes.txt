@@ -1,0 +1,8 @@
+4.3.0
+
+• Özgün analiz günlüklerini yüksek oranda ve kayıpsız sıkıştırarak aygıtta arşivleyebilirsiniz. Ayarlar → Veri Yönetimi bölümünden arşivlemeyi açıp kapatabilir, saklama süresini ve alan sınırını belirleyebilir, belirli bir günün dosyalarını silebilir, yeniden analizle kayıtları onarabilir ve ZIP olarak dışa aktarabilirsiniz.
+• iPhone Duo gibi iki hücreli pile sahip aygıtlar destekleniyor. İki hücrenin verileri birleştirilerek nominal kapasite, ham kapasite, devir sayısı ve ilgili diğer değerler doğru hesaplanıyor.
+• Kayıt ayrıntılarına “Pil 1” ve “Pil 2” başlıkları altında hücre bazında bilgiler eklendi.
+• Önceki sürümlerde yalnızca bir hücrenin kaydedildiği eski kayıtlara uyarı eklendi. MochiLog Mac 1.0.10 veya sonrası ya da MochiLog Windows 1.0.10 veya sonrasıyla eşlendiğinde bilgisayar arşivdeki günlükleri bir kez otomatik olarak yeniden göndererek etkilenen kayıtları onarır.
+• Aygıt bilgilerindeki RAM gösterimi iyileştirildi. Örneğin 11,5 GB artık 12 GB olarak gösteriliyor.
+• Diğer hatalar giderildi.

@@ -51,6 +51,30 @@
             "state": "translated",
             "value": "用於與Mac和Windows安全傳輸日誌，以及本裝置的系統配對。"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite transferir logs com segurança entre este dispositivo e um Mac ou PC com Windows e fazer o emparelhamento do sistema neste dispositivo."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng để chuyển nhật ký an toàn với máy Mac và máy tính Windows cũng như ghép đôi hệ điều hành trên thiết bị này."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้เพื่อถ่ายโอนไฟล์บันทึกกับ Mac และ Windows อย่างปลอดภัย และจับคู่ระบบปฏิบัติการบนอุปกรณ์นี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ve Windows ile güvenli günlük aktarımı ve bu aygıtta işletim sistemi eşlemesi için kullanılır."
+          }
         }
       }
     },
@@ -103,6 +127,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "用於掃描MochiLog Mac和Windows的配對QR碼。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite escanear os códigos QR de emparelhamento do MochiLog para Mac e Windows."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng để quét mã QR ghép đôi từ MochiLog trên máy Mac và Windows."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้เพื่อสแกนรหัส QR สำหรับจับคู่จาก MochiLog บน Mac และ Windows"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ve Windows için MochiLog’un eşleme QR kodlarını taramak için kullanılır."
           }
         }
       }

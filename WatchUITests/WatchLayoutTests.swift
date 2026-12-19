@@ -70,6 +70,38 @@ final class WatchLayoutTests: XCTestCase {
     captureStoreScreens(language: "zh-Hant", locale: "zh_Hant")
   }
 
+  func testStoreScreenshotsKorean() {
+    captureStoreScreens(language: "ko", locale: "ko_KR")
+  }
+
+  func testStoreScreenshotsSpanish() {
+    captureStoreScreens(language: "es", locale: "es_MX")
+  }
+
+  func testStoreScreenshotsFrench() {
+    captureStoreScreens(language: "fr", locale: "fr_FR")
+  }
+
+  func testStoreScreenshotsGerman() {
+    captureStoreScreens(language: "de", locale: "de_DE")
+  }
+
+  func testStoreScreenshotsPortugueseBrazil() {
+    captureStoreScreens(language: "pt-BR", locale: "pt_BR")
+  }
+
+  func testStoreScreenshotsVietnamese() {
+    captureStoreScreens(language: "vi", locale: "vi_VN")
+  }
+
+  func testStoreScreenshotsThai() {
+    captureStoreScreens(language: "th", locale: "th_TH")
+  }
+
+  func testStoreScreenshotsTurkish() {
+    captureStoreScreens(language: "tr", locale: "tr_TR")
+  }
+
   private func captureStoreScreens(language: String, locale: String) {
     continueAfterFailure = false
     let app = XCUIApplication()
@@ -102,8 +134,11 @@ final class WatchLayoutTests: XCTestCase {
     record.tap()
     Thread.sleep(forTimeInterval: 2)
     attach(app, "store_\(locale)_03_health")
+    // iOS と訳が異なるため、Watch 用の Localizable.xcstrings の cycle_count に合わせる。
     let cycleLabels = [
       "en": "Cycle Count", "ja": "サイクル数", "zh-Hans": "循环次数", "zh-Hant": "循環次數",
+      "ko": "사이클 수", "es": "Ciclos", "fr": "Nombre de cycles", "de": "Ladezyklen",
+      "pt-BR": "Número de Ciclos", "vi": "Số lượng Chu kỳ", "th": "จำนวนรอบ", "tr": "Devir Sayısı",
     ]
     scrollTo(app.staticTexts[cycleLabels[language]!], in: app)
     attach(app, "store_\(locale)_04_metrics")

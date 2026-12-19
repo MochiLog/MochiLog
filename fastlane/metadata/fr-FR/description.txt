@@ -1,0 +1,19 @@
+MochiLog vous permet de suivre l’évolution de la batterie de votre iPhone, iPad et Apple Watch à partir de leurs fichiers d’analyse.
+
+Consultez la capacité, le nombre de cycles, la température et les autres données disponibles dans l’historique et les graphiques de chaque appareil. Importez plusieurs fichiers, sélectionnez et supprimez des relevés en lot, ou exportez et importez vos données. Si vous activez la synchronisation iCloud, vos relevés sont partagés entre les appareils utilisant le même compte Apple.
+
+Collecte automatique des journaux depuis la version 4.0.0
+Jumelez votre appareil avec l’app compagnon pour Mac ou Windows afin de recevoir, sous forme chiffrée, les fichiers d’analyse collectés chaque jour par votre ordinateur. L’analyse et la création des relevés ont lieu sur l’appareil mobile. Les journaux Apple Watch stockés sur l’iPhone sont également pris en charge. L’importation manuelle reste possible sans ordinateur.
+
+L’onglet facultatif Batterie actuelle affiche la capacité, le nombre de cycles et les autres mesures disponibles, ainsi que l’heure du dernier relevé. Ces valeurs ne sont enregistrées ni dans l’historique ni dans iCloud.
+
+La collecte sur l’appareil est une fonction expérimentale facultative qui nécessite une connexion compatible via un VPN local ou un réflecteur et un jumelage au niveau du système. Elle peut être activée indépendamment du transfert avec l’ordinateur. L’app tente de recueillir les données en arrière-plan lorsque le système le permet, sans garantie d’horaire ni de fréquence.
+
+Configuration requise
+• Gestion des relevés : iOS ou iPadOS 16 ou version ultérieure
+• Synchronisation iCloud : version 17 ou ultérieure
+• Transfert avec l’ordinateur : version 27 ou ultérieure et macOS 27 ou version ultérieure, ou Windows 11
+• Collecte sur l’appareil : version 17 ou ultérieure. Le jumelage initial sans ordinateur nécessite la version 27 ou ultérieure et le mode développeur
+• La collecte quotidienne nécessite un appareil déverrouillé et des données d’analyse déjà générées
+
+Disponible en français, japonais, anglais, chinois simplifié et traditionnel, coréen, espagnol et allemand. Les pourboires sont facultatifs. Les mesures sont fournies à titre indicatif et ne remplacent ni le diagnostic d’Apple ni ses recommandations en matière de réparation et de garantie.

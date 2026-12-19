@@ -1,0 +1,19 @@
+MochiLog te permite registrar los cambios en la batería a partir de los archivos de análisis de tu iPhone, iPad y Apple Watch.
+
+Consulta la capacidad, el número de ciclos, la temperatura y otros datos disponibles en el historial y las gráficas de cada dispositivo. Puedes importar varios archivos, seleccionar y eliminar registros en grupo, y exportar o importar tus datos. Si activas la sincronización con iCloud, tus registros se comparten entre dispositivos que usan la misma cuenta de Apple.
+
+Recopilación automática de archivos desde la versión 4.0.0
+Enlaza tu dispositivo con la app complementaria para Mac o Windows y recibe de forma cifrada los archivos de análisis que recopila tu computadora cada día. El análisis y la creación de registros se realizan en tu dispositivo móvil. También puedes usar los archivos del Apple Watch guardados en tu iPhone. La importación manual sigue disponible sin computadora.
+
+En la pestaña opcional Batería actual puedes ver la capacidad, el número de ciclos y otras lecturas disponibles, así como la hora de la última consulta. Estos valores no se guardan en el historial ni en iCloud.
+
+La recopilación en el dispositivo es una función experimental opcional. Requiere una ruta compatible mediante VPN local o reflector y un enlace con el sistema operativo. Puedes activarla independientemente de la transferencia con la computadora. La app intenta obtener los datos en segundo plano cuando el sistema lo permite, sin garantía de horario ni frecuencia.
+
+Requisitos
+• Administración básica de registros: iOS o iPadOS 16 o posterior
+• Sincronización con iCloud: versión 17 o posterior
+• Transferencia con la computadora: versión 27 o posterior y una Mac con macOS 27 o posterior, o una PC con Windows 11
+• Recopilación en el dispositivo: versión 17 o posterior. Para realizar el enlace inicial sin computadora se requiere la versión 27 o posterior y el modo de desarrollador
+• Para la recopilación diaria, el dispositivo debe estar desbloqueado y tener datos de análisis generados
+
+Disponible en español, japonés, inglés, chino simplificado y tradicional, coreano, francés y alemán. Las propinas son opcionales. Las lecturas son informativas y no sustituyen el diagnóstico de Apple ni sus indicaciones sobre reparaciones y garantías.

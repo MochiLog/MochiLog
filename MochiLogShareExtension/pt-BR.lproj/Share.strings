@@ -1,0 +1,8 @@
+"done" = "OK";
+"cancel" = "Cancelar";
+"storage_unavailable" = "Armazenamento compartilhado indisponível";
+"receiving" = "Recebendo logs %1$ld/%2$ld";
+"received" = "Recebidos %1$ld de %2$ld arquivos";
+"next" = "Toque em OK e abra o MochiLog para importar todos os logs de uma vez.";
+"none" = "Não foi possível receber nenhum log.";
+"save_failed" = "Não foi possível salvar os arquivos compartilhados";

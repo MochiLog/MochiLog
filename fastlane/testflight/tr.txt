@@ -1,0 +1,7 @@
+4.4.0
+
+• Aygıt listesi otomatik olarak güncellenirken önce resmî web sitesindeki kopya deneniyor. Bu kopyaya erişilemezse GitHub’a geçiliyor.
+• Ayarlar’a resmî kılavuz ve destek bağlantıları eklendi.
+• Basitleştirilmiş ve Geleneksel Çince desteği iyileştirildi.
+
+4.3.0 sürümünde eklenen özellikleri de deneyin. MochiLog, iPhone Duo’nun her iki pil hücresini de destekler ve özgün analiz günlüklerini yüksek oranda kayıpsız sıkıştırarak arşivler. Günlükleri yeniden analiz edebilir, tek tek silebilir veya ZIP dosyası olarak dışa aktarabilirsiniz.

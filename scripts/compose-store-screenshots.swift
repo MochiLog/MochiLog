@@ -108,6 +108,166 @@ let copy: [String: [String: [Message]]] = [
       .init(headline: "關鍵數據，\n抬腕就能看", detail: "查看容量和循環次數。", category: "指標"),
     ],
   ],
+  "ko": [
+    "iphone": [
+      .init(headline: "배터리 상태를\n한눈에", detail: "iPhone과 Apple Watch의 일일 기록을 확인하세요.", category: "홈"),
+      .init(headline: "숫자로 보는\n배터리 상태", detail: "용량, 사이클 수, 진단 결과를 한 화면에서 보세요.", category: "로그 상세"),
+      .init(headline: "배터리 변화를\n그래프로", detail: "용량과 사이클 수의 변화를 따라가 보세요.", category: "분석"),
+      .init(headline: "내게 맞는\n사용 환경", detail: "화면 표시와 동기화 방식을 조정하세요.", category: "설정"),
+    ],
+    "ipad": [
+      .init(headline: "여러 기기를\n한 화면에", detail: "iPhone, iPad, Apple Watch를 함께 확인하세요.", category: "홈"),
+      .init(headline: "큰 화면으로\n더 자세히", detail: "기록에 담긴 측정값을 하나씩 살펴보세요.", category: "로그 상세"),
+      .init(headline: "나란히 보는\n변화 추이", detail: "넓은 화면에서 기간별 변화를 비교하세요.", category: "분석"),
+      .init(headline: "필요한 설정을\n더 빠르게", detail: "화면 표시, 동기화, 데이터를 한곳에서 관리하세요.", category: "설정"),
+    ],
+    "watch": [
+      .init(headline: "손목에서 보는\n배터리", detail: "기기를 선택하세요.", category: "기기"),
+      .init(headline: "지난 기록을\n빠르게", detail: "날짜별로 기록을 확인하세요.", category: "로그"),
+      .init(headline: "배터리 상태를\n바로 확인", detail: "배터리 성능을 확인하세요.", category: "배터리 성능"),
+      .init(headline: "꼭 필요한\n수치만", detail: "용량과 사이클 수를 보세요.", category: "측정값"),
+    ],
+  ],
+  "es-MX": [
+    "iphone": [
+      .init(headline: "Tu batería\nde un vistazo", detail: "Revisa a diario tu iPhone y Apple Watch.", category: "INICIO"),
+      .init(headline: "Entiende\ncada cifra", detail: "Capacidad, ciclos y diagnóstico en una vista.", category: "DETALLES"),
+      .init(headline: "Así cambia\ntu batería", detail: "Sigue la evolución de la capacidad y los ciclos.", category: "ANÁLISIS"),
+      .init(headline: "Todo\na tu gusto", detail: "Ajusta la vista y la sincronización.", category: "AJUSTES"),
+    ],
+    "ipad": [
+      .init(headline: "Tus dispositivos\njuntos", detail: "Ve tu iPhone, iPad y Apple Watch en una pantalla.", category: "INICIO"),
+      .init(headline: "Cada dato\ncon claridad", detail: "Explora los valores de cada registro en detalle.", category: "DETALLES"),
+      .init(headline: "Compara\nlas tendencias", detail: "Observa los cambios en una pantalla amplia.", category: "ANÁLISIS"),
+      .init(headline: "Ajustes\na la mano", detail: "Encuentra fácilmente las opciones que necesitas.", category: "AJUSTES"),
+    ],
+    "watch": [
+      .init(headline: "Tu batería\nen la muñeca", detail: "Elige un dispositivo.", category: "DISPOSITIVOS"),
+      .init(headline: "Tu historial\nal instante", detail: "Busca registros por fecha.", category: "REGISTROS"),
+      .init(headline: "¿Cómo está\ntu batería?", detail: "Revisa la salud de la batería.", category: "SALUD"),
+      .init(headline: "Las cifras\nclave", detail: "Consulta la capacidad y los ciclos.", category: "MÉTRICAS"),
+    ],
+  ],
+  "fr-FR": [
+    "iphone": [
+      .init(headline: "La batterie\nen un regard", detail: "Suivez votre iPhone et votre Apple Watch au quotidien.", category: "ACCUEIL"),
+      .init(headline: "Comprendre\nles chiffres", detail: "Capacité, cycles et diagnostic sur un seul écran.", category: "DÉTAILS"),
+      .init(headline: "Suivez\nles tendances", detail: "Observez la capacité et les cycles au fil du temps.", category: "ANALYSE"),
+      .init(headline: "À votre\nfaçon", detail: "Adaptez l’affichage et la synchronisation.", category: "RÉGLAGES"),
+    ],
+    "ipad": [
+      .init(headline: "Tous vos\nappareils réunis", detail: "Retrouvez votre iPhone, iPad et Apple Watch côte à côte.", category: "ACCUEIL"),
+      .init(headline: "Chaque valeur\nen détail", detail: "Examinez vos relevés sur grand écran.", category: "DÉTAILS"),
+      .init(headline: "Comparez\nles courbes", detail: "Repérez les évolutions d’une période à l’autre.", category: "ANALYSE"),
+      .init(headline: "Les réglages\nà portée de main", detail: "Accédez rapidement à vos options préférées.", category: "RÉGLAGES"),
+    ],
+    "watch": [
+      .init(headline: "La batterie\nau poignet", detail: "Choisissez un appareil.", category: "APPAREILS"),
+      .init(headline: "Vos relevés\nen un regard", detail: "Parcourez vos relevés par date.", category: "RELEVÉS"),
+      .init(headline: "Et votre\nbatterie ?", detail: "Vérifiez l’état de la batterie.", category: "ÉTAT"),
+      .init(headline: "Les chiffres\nessentiels", detail: "Consultez la capacité et les cycles.", category: "MESURES"),
+    ],
+  ],
+  "de-DE": [
+    "iphone": [
+      .init(headline: "Dein Akku\nim Blick", detail: "Tägliche Werte für iPhone und Apple Watch.", category: "ÜBERSICHT"),
+      .init(headline: "Was die Werte\nverraten", detail: "Kapazität, Ladezyklen und Diagnose auf einen Blick.", category: "DETAILS"),
+      .init(headline: "So verändert\nsich dein Akku", detail: "Verfolge Kapazität und Ladezyklen im Zeitverlauf.", category: "ANALYSE"),
+      .init(headline: "So, wie es\ndir passt", detail: "Passe Anzeige und Synchronisierung an.", category: "EINSTELLUNGEN"),
+    ],
+    "ipad": [
+      .init(headline: "Alle Geräte\nim Blick", detail: "Sieh iPhone, iPad und Apple Watch nebeneinander.", category: "ÜBERSICHT"),
+      .init(headline: "Jeder Wert\nim Detail", detail: "Prüfe deine Einträge auf dem großen Display.", category: "DETAILS"),
+      .init(headline: "Mehr Platz\nfür Trends", detail: "Vergleiche Veränderungen in den Diagrammen.", category: "ANALYSE"),
+      .init(headline: "Schnell\nzum Ziel", detail: "Finde die passenden Einstellungen direkt.", category: "EINSTELLUNGEN"),
+    ],
+    "watch": [
+      .init(headline: "Dein Akku\nam Handgelenk", detail: "Wähle ein Gerät aus.", category: "GERÄTE"),
+      .init(headline: "Ein Blick\nin den Verlauf", detail: "Sieh deine Einträge nach Datum.", category: "EINTRÄGE"),
+      .init(headline: "Wie fit ist\ndein Akku?", detail: "Prüfe den Batteriezustand.", category: "ZUSTAND"),
+      .init(headline: "Das Wichtigste\nauf einen Blick", detail: "Sieh Kapazität und Ladezyklen.", category: "MESSWERTE"),
+    ],
+  ],
+  "pt-BR": [
+    "iphone": [
+      .init(headline: "Sua bateria\nde relance", detail: "Veja os registros diários do iPhone e do Apple Watch.", category: "INÍCIO"),
+      .init(headline: "Entenda\ncada número", detail: "Capacidade, ciclos e diagnóstico na mesma tela.", category: "DETALHES"),
+      .init(headline: "Acompanhe\nas mudanças", detail: "Veja como a capacidade e os ciclos evoluem.", category: "ANÁLISE"),
+      .init(headline: "Do seu\njeito", detail: "Ajuste a exibição e a sincronização.", category: "AJUSTES"),
+    ],
+    "ipad": [
+      .init(headline: "Tudo em\numa só tela", detail: "Veja seu iPhone, iPad e Apple Watch lado a lado.", category: "INÍCIO"),
+      .init(headline: "Cada dado\nem detalhe", detail: "Confira cada valor registrado na tela maior.", category: "DETALHES"),
+      .init(headline: "Compare\nas tendências", detail: "Veja as mudanças ao longo do tempo nos gráficos.", category: "ANÁLISE"),
+      .init(headline: "Ajustes\nsempre à mão", detail: "Encontre facilmente as opções que procura.", category: "AJUSTES"),
+    ],
+    "watch": [
+      .init(headline: "A bateria\nno seu pulso", detail: "Escolha um dispositivo.", category: "DISPOSITIVOS"),
+      .init(headline: "Seu histórico\nnum instante", detail: "Veja os registros por data.", category: "REGISTROS"),
+      .init(headline: "Como está\nsua bateria?", detail: "Confira a saúde da bateria.", category: "SAÚDE"),
+      .init(headline: "Os números\nque importam", detail: "Veja a capacidade e os ciclos.", category: "MÉTRICAS"),
+    ],
+  ],
+  "vi": [
+    "iphone": [
+      .init(headline: "Tình trạng pin\ntrong tầm mắt", detail: "Xem bản ghi hằng ngày của iPhone và Apple Watch.", category: "TRANG CHỦ"),
+      .init(headline: "Hiểu rõ\ntừng con số", detail: "Xem dung lượng, chu kỳ và chẩn đoán cùng lúc.", category: "CHI TIẾT"),
+      .init(headline: "Pin thay đổi\nra sao?", detail: "Theo dõi dung lượng và số chu kỳ theo thời gian.", category: "PHÂN TÍCH"),
+      .init(headline: "Theo cách\ncủa bạn", detail: "Tùy chỉnh hiển thị và đồng bộ hóa.", category: "CÀI ĐẶT"),
+    ],
+    "ipad": [
+      .init(headline: "Mọi thiết bị\ncùng một nơi", detail: "Xem iPhone, iPad và Apple Watch trên cùng màn hình.", category: "TRANG CHỦ"),
+      .init(headline: "Xem rõ\ntừng chi tiết", detail: "Kiểm tra từng số đo trên màn hình lớn.", category: "CHI TIẾT"),
+      .init(headline: "Dễ so sánh\ncác xu hướng", detail: "Đặt các biểu đồ cạnh nhau để thấy thay đổi.", category: "PHÂN TÍCH"),
+      .init(headline: "Cài đặt\ntrong tầm tay", detail: "Tìm nhanh các tùy chọn bạn cần.", category: "CÀI ĐẶT"),
+    ],
+    "watch": [
+      .init(headline: "Xem pin\ntrên cổ tay", detail: "Chọn thiết bị cần xem.", category: "THIẾT BỊ"),
+      .init(headline: "Xem nhanh\nlịch sử", detail: "Xem bản ghi theo ngày.", category: "NHẬT KÝ"),
+      .init(headline: "Kiểm tra\ntình trạng pin", detail: "Xem tình trạng pin hiện tại.", category: "TÌNH TRẠNG"),
+      .init(headline: "Các chỉ số\nquan trọng", detail: "Xem dung lượng và số chu kỳ.", category: "CHỈ SỐ"),
+    ],
+  ],
+  "th": [
+    "iphone": [
+      .init(headline: "ดูสุขภาพแบตเตอรี่\nได้ในพริบตา", detail: "ดูบันทึกรายวันของ iPhone และ Apple Watch", category: "หน้าหลัก"),
+      .init(headline: "เข้าใจความหมาย\nของทุกตัวเลข", detail: "ดูความจุ จำนวนรอบ และผลวินิจฉัยในหน้าเดียว", category: "รายละเอียด"),
+      .init(headline: "ติดตามแบตเตอรี่\nที่เปลี่ยนไป", detail: "ดูแนวโน้มความจุและจำนวนรอบจากแผนภูมิ", category: "การวิเคราะห์"),
+      .init(headline: "ปรับให้เหมาะ\nกับคุณ", detail: "เลือกการแสดงผลและการเชื่อมข้อมูลได้ตามต้องการ", category: "การตั้งค่า"),
+    ],
+    "ipad": [
+      .init(headline: "หลายอุปกรณ์\nในหน้าจอเดียว", detail: "ดู iPhone, iPad และ Apple Watch พร้อมกัน", category: "หน้าหลัก"),
+      .init(headline: "ดูทุกรายละเอียด\nได้ชัดเจน", detail: "ตรวจสอบค่าที่บันทึกไว้ทีละค่าบนจอใหญ่", category: "รายละเอียด"),
+      .init(headline: "เทียบแนวโน้ม\nบนจอใหญ่", detail: "วางแผนภูมิข้างกันเพื่อดูความแตกต่าง", category: "การวิเคราะห์"),
+      .init(headline: "หาการตั้งค่า\nได้ง่ายขึ้น", detail: "เข้าถึงตัวเลือกที่ต้องการได้อย่างรวดเร็ว", category: "การตั้งค่า"),
+    ],
+    "watch": [
+      .init(headline: "ดูแบตเตอรี่\nบนข้อมือ", detail: "เลือกอุปกรณ์ที่ต้องการดู", category: "อุปกรณ์"),
+      .init(headline: "ดูประวัติ\nได้ทันที", detail: "ดูบันทึกตามวันที่", category: "บันทึก"),
+      .init(headline: "เช็กสุขภาพ\nแบตเตอรี่", detail: "ดูสุขภาพแบตเตอรี่ปัจจุบัน", category: "สุขภาพแบตเตอรี่"),
+      .init(headline: "ค่าที่สำคัญ\nใกล้มือคุณ", detail: "ดูความจุและจำนวนรอบ", category: "ค่าที่วัดได้"),
+    ],
+  ],
+  "tr": [
+    "iphone": [
+      .init(headline: "Bir bakışta\npil sağlığı", detail: "iPhone ve Apple Watch kayıtlarını her gün görün.", category: "ANA SAYFA"),
+      .init(headline: "Sayılar ne\nanlatıyor?", detail: "Kapasite, devir sayısı ve tanı tek ekranda.", category: "AYRINTILAR"),
+      .init(headline: "Piliniz nasıl\ndeğişiyor?", detail: "Kapasite ve devir sayısının seyrini izleyin.", category: "ANALİZ"),
+      .init(headline: "Size özel\nayarlar", detail: "Görünümü ve eşzamanlamayı özelleştirin.", category: "AYARLAR"),
+    ],
+    "ipad": [
+      .init(headline: "Tüm aygıtlar\ntek ekranda", detail: "iPhone, iPad ve Apple Watch’u yan yana görün.", category: "ANA SAYFA"),
+      .init(headline: "Her ölçüm\nçok net", detail: "Her kaydı büyük ekranda ayrıntılı inceleyin.", category: "AYRINTILAR"),
+      .init(headline: "Değişimleri\nkarşılaştırın", detail: "Grafikleri yan yana koyup farkları görün.", category: "ANALİZ"),
+      .init(headline: "Ayarlara\nkolay erişim", detail: "İhtiyacınız olan seçenekleri hızla bulun.", category: "AYARLAR"),
+    ],
+    "watch": [
+      .init(headline: "Pil bilgileri\nbileğinizde", detail: "Bir aygıt seçin.", category: "AYGITLAR"),
+      .init(headline: "Kayıtlar\nbir bakışta", detail: "Kayıtları tarihe göre inceleyin.", category: "GÜNLÜKLER"),
+      .init(headline: "Piliniz\nne durumda?", detail: "Pil sağlığını kontrol edin.", category: "PİL SAĞLIĞI"),
+      .init(headline: "Önemli\ndeğerler", detail: "Kapasiteyi ve devir sayısını görün.", category: "ÖLÇÜMLER"),
+    ],
+  ],
 ]
 
 func usage() -> Never {
@@ -255,7 +415,7 @@ func drawArtwork(source: NSImage, kind: String, message: Message, index: Int, de
     drawText(
       message.headline, x: margin, y: headlineY,
       width: canvas.width - margin * 2,
-      height: isDuo ? 170 * scale : (kind == "ipad" ? 280 : 260),
+      height: isDuo ? 175 * scale : (kind == "ipad" ? 280 : 260),
       size: headlineSize, weight: .bold, ink: color(0xF7FBF8), canvas: canvas,
       lineSpacing: 7)
     let detailY: CGFloat = isDuo ? 300 * scale : (kind == "ipad" ? 486 : 475)

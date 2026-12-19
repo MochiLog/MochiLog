@@ -19,6 +19,14 @@ STORE_LOCALES = {
     "ja_JP": ("ja", "Japanese"),
     "zh_Hans": ("zh-Hans", "SimplifiedChinese"),
     "zh_Hant": ("zh-Hant", "TraditionalChinese"),
+    "ko_KR": ("ko", "Korean"),
+    "es_MX": ("es-MX", "Spanish"),
+    "fr_FR": ("fr-FR", "French"),
+    "de_DE": ("de-DE", "German"),
+    "pt_BR": ("pt-BR", "PortugueseBrazil"),
+    "vi_VN": ("vi", "Vietnamese"),
+    "th_TH": ("th", "Thai"),
+    "tr_TR": ("tr", "Turkish"),
 }
 store_languages = [folder for folder, _ in STORE_LOCALES.values()]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -209,7 +217,7 @@ def export(label):
     for test in json.loads((attachments / "manifest.json").read_text()):
         for attachment in test["attachments"]:
             match = re.search(
-                r"store_(en_US|ja_JP|zh_Hans|zh_Hant)_(\d{2}_[a-z]+)",
+                r"store_(" + "|".join(map(re.escape, STORE_LOCALES)) + r")_(\d{2}_[a-z]+)",
                 attachment["suggestedHumanReadableName"],
             )
             if not match:

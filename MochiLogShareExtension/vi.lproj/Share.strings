@@ -1,0 +1,8 @@
+"done" = "Xong";
+"cancel" = "Hủy";
+"storage_unavailable" = "Bộ nhớ dùng chung không khả dụng";
+"receiving" = "Đang nhận nhật ký %1$ld/%2$ld";
+"received" = "Đã nhận %1$ld trong số %2$ld tệp";
+"next" = "Chạm vào Xong rồi mở MochiLog để nhập tất cả nhật ký cùng lúc.";
+"none" = "Không nhận được nhật ký nào.";
+"save_failed" = "Không thể lưu các tệp được chia sẻ";

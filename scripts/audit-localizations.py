@@ -1,5 +1,6 @@
-"""Check UI string catalogs for missing translations and incompatible placeholders."""
+"""翻訳の欠落、プレースホルダー、参照キー、UI テストの期待値を監査する。"""
 
+import ast
 import collections
 import json
 from pathlib import Path
@@ -7,18 +8,18 @@ import re
 import sys
 
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
-languages = {"en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de"}
+languages = {"en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de", "pt-BR", "vi", "th", "tr"}
 pattern = re.compile(
     r"%(?:(\d+)\$)?(?:[-+#0]*)(?:\d+)?(?:\.\d+)?(hh|ll|h|l|z|j|t|L)?([@diuoxXfFeEgGaAcCsSp%])"
 )
 
 
 def placeholders(value):
-    # Positional placeholders may reorder arguments, but must retain each argument's type.
+    # 位置指定で引数の順序が変わっても、各引数の型は維持する。
     result = collections.Counter()
     ordinal = 0
     for match in pattern.finditer(value):
-        # Plain prose such as "100% capacity" is not a format argument.
+        # 「100% capacity」などの本文中の百分率は除外する。
         if match.start() > 0 and value[match.start() - 1].isdigit():
             continue
         position, length, kind = match.groups()
@@ -39,9 +40,9 @@ paths = (
     + sorted(root.glob("MochiLog Watch App/*.xcstrings"))
     + sorted(root.glob("Shared/*.xcstrings"))
 )
-for path in paths:
-    catalog = json.loads(path.read_text(encoding="utf-8"))
-    for key, entry in catalog["strings"].items():
+catalogs = {path: json.loads(path.read_text(encoding="utf-8"))["strings"] for path in paths}
+for path, strings in catalogs.items():
+    for key, entry in strings.items():
         count += 1
         loc = entry.get("localizations", {})
         missing = languages - loc.keys()
@@ -60,11 +61,8 @@ for path in paths:
                 )
             if not value and loc["en"]["stringUnit"]["value"]:
                 errors.append(f"{path.name} / {key} / {language}: empty translation")
-# Verify that literal calls in production code actually point at catalog entries.
-# The language-coverage check alone cannot catch a misspelled lookup key.
-catalog_keys = {
-    path: set(json.loads(path.read_text(encoding="utf-8"))["strings"]) for path in paths
-}
+
+# 翻訳の有無だけでは見つからない、アプリ側の参照キーの誤記を検出する。
 checked_calls = 0
 for directory in ["MochiLog", "MochiLog Watch App", "Shared"]:
     for swift in (root / directory).rglob("*.swift"):
@@ -104,16 +102,85 @@ for directory in ["MochiLog", "MochiLog Watch App", "Shared"]:
                     for path in paths
                     if path.relative_to(root).parts[0] in [directory, "Shared"]
                 ]
-            available = set().union(
-                *(catalog_keys[path] for path in candidates if path.stem == table)
-            )
+            available = set().union(*(catalogs[path] for path in candidates if path.stem == table))
             checked_calls += 1
             if key not in available:
                 line = source.count("\n", 0, match.start()) + 1
                 errors.append(f"{swift.relative_to(root)}:{line}: missing lookup {table}/{key}")
+
+
+def check_ui_labels(test, directory, mappings):
+    # Swift の辞書のうち、文字列と文字列のタプルだけをリテラルとして読み取る。
+    source = (root / test).read_text(encoding="utf-8")
+    checked = 0
+    for name, keys in mappings.items():
+        match = re.search(rf"\blet {name}\b[^=]*=\s*\[(.*?)\n\s*\]", source, re.S)
+        if not match:
+            errors.append(f"{test}: missing label dictionary {name}")
+            continue
+        try:
+            literal = ast.parse("{" + match[1] + "}", mode="eval").body
+            labels = ast.literal_eval(literal)
+        except (SyntaxError, ValueError):
+            errors.append(f"{test}: invalid label dictionary {name}")
+            continue
+        if not isinstance(labels, dict) or len(literal.keys) != len(labels):
+            errors.append(f"{test} / {name}: invalid or duplicate language keys")
+            continue
+        if labels.keys() != languages:
+            errors.append(f"{test} / {name}: language mismatch {sorted(labels.keys() ^ languages)}")
+        for language in sorted(languages & labels.keys()):
+            values = labels[language]
+            if isinstance(values, str):
+                values = (values,)
+            if not isinstance(values, tuple) or len(values) != len(keys):
+                errors.append(f"{test} / {name} / {language}: expected {len(keys)} labels")
+                continue
+            for (table, key), actual in zip(keys, values):
+                path = root / directory / f"{table}.xcstrings"
+                entry = catalogs.get(path, {}).get(key, {})
+                unit = entry.get("localizations", {}).get(language, {}).get("stringUnit", {})
+                expected = unit.get("value")
+                if actual != expected:
+                    errors.append(
+                        f"{test} / {name} / {language} / {table}.{key}: {actual!r} != {expected!r}"
+                    )
+                checked += 1
+    return checked
+
+
+# 画面が実際に参照するテーブルを指定し、空白や大文字小文字も含めて完全一致を確認する。
+checked_labels = check_ui_labels(
+    "UITests/LanguageAndLayoutTests.swift",
+    "MochiLog/Resources/strings",
+    {
+        "screenTitles": [
+            ("Home", "view_sample_data"),
+            ("Records", "detail"),
+            ("Analytics", "tab_analytics"),
+            ("Settings", "tab_settings"),
+        ],
+        "cancelTitles": [("Common", "cancel")],
+        "deleteTitles": [("Common", "delete")],
+        "activityLogTitles": [("Settings", "diagnostic_logs_title")],
+        "lastPageTitles": [("MacTransfer", "mt_log_last")],
+        "collectionTitles": [("MacTransfer", "auto_collection_title")],
+        "setupTitles": [("MacTransfer", "auto_setup_title"), ("MacTransfer", "auto_setup_open")],
+        "batteryTitles": [("MacTransfer", "live_title")],
+        "checkNames": [("Settings", "catalog_check_now")],
+    },
+)
+# Watch のサイクル数には iOS と異なる訳文がある。
+checked_labels += check_ui_labels(
+    "WatchUITests/WatchLayoutTests.swift",
+    "MochiLog Watch App",
+    {"cycleLabels": [("Localizable", "cycle_count")]},
+)
 if errors:
     print("\n".join(errors))
     raise SystemExit(f"FAIL: {len(errors)} errors")
 print(
-    f"PASS: {count} strings across {len(paths)} catalogs, all 8 languages and placeholders checked; {checked_calls} literal lookups verified"
+    f"PASS: {count} strings across {len(paths)} catalogs, all {len(languages)} languages "
+    f"and placeholders checked; {checked_calls} literal lookups verified; "
+    f"{checked_labels} UI labels verified"
 )

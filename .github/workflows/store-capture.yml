@@ -9,7 +9,7 @@ on:
       locales:
         type: choice
         default: all
-        options: [all, zh, ja-en]
+        options: [all, zh, ja-en, ko-es-fr-de, pt-vi-th-tr]
       duo_screen:
         type: choice
         default: outer
@@ -58,6 +58,8 @@ jobs:
           case "$CAPTURE_LOCALES" in
             zh) args+=(--locales zh-Hans zh-Hant) ;;
             ja-en) args+=(--locales ja en-US) ;;
+            ko-es-fr-de) args+=(--locales ko es-MX fr-FR de-DE) ;;
+            pt-vi-th-tr) args+=(--locales pt-BR vi th tr) ;;
             all) ;;
             *) echo "Invalid locale selection: $CAPTURE_LOCALES" >&2; exit 1 ;;
           esac

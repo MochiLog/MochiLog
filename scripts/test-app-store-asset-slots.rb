@@ -47,6 +47,9 @@ end
 
 class AppStoreLocalesTest < Minitest::Test
   def test_only_existing_store_localizations_are_selected
+    all = %w[ja en-US zh-Hans zh-Hant ko es-MX fr-FR de-DE pt-BR vi th tr]
+    assert_equal all, ReleaseLocales.store(all.reverse)
+    assert_equal %w[ja en-US es-MX tr], ReleaseLocales.store(%w[tr en-US ja es-MX es])
     assert_equal %w[ja en-US], ReleaseLocales.store(%w[en-US ja fr])
     assert_equal %w[ja en-US zh-Hans], ReleaseLocales.store(%w[ja en-US zh-Hans])
     assert_equal %w[ja en-US zh-Hant], ReleaseLocales.store(%w[ja en-US zh-Hant])
@@ -57,7 +60,8 @@ class AppStoreLocalesTest < Minitest::Test
   def test_screenshots_and_creatives_are_selected_independently
     locales = ReleaseLocales.dup
     def locales.committed_folders
-      %w[fastlane/store-assets/iphone/zh-Hans fastlane/store-assets/creative/zh-Hant]
+      %w[fastlane/store-assets/iphone/zh-Hans fastlane/store-assets/creative/zh-Hant
+         fastlane/store-assets/watch/pt-BR]
     end
     assert locales.assets?("watch", "ja")
     assert locales.assets?("creative", "en-US")
@@ -66,5 +70,8 @@ class AppStoreLocalesTest < Minitest::Test
     refute locales.assets?("creative", "zh-Hans")
     refute locales.assets?("iphone", "zh-Hant")
     assert locales.assets?("creative", "zh-Hant")
+    assert locales.assets?("watch", "pt-BR")
+    refute locales.assets?("iphone", "pt-BR")
+    refute locales.assets?("watch", "vi")
   end
 end

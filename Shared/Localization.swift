@@ -4,6 +4,7 @@ import Foundation
 enum AppLanguage: String, CaseIterable, Identifiable {
   case system, japanese = "ja", english = "en", simplifiedChinese = "zh-Hans"
   case traditionalChinese = "zh-Hant", korean = "ko", spanish = "es", french = "fr", german = "de"
+  case portugueseBrazil = "pt-BR", vietnamese = "vi", thai = "th", turkish = "tr"
 
   nonisolated var id: String { rawValue }
   nonisolated var name: String {
@@ -17,6 +18,10 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     case .spanish: return "Español"
     case .french: return "Français"
     case .german: return "Deutsch"
+    case .portugueseBrazil: return "Português (Brasil)"
+    case .vietnamese: return "Tiếng Việt"
+    case .thai: return "ไทย"
+    case .turkish: return "Türkçe"
     }
   }
 }
@@ -49,11 +54,21 @@ final class LanguageSettings: ObservableObject {
 /// 解決済み言語ごとの Bundle と Locale をスレッドセーフにキャッシュする内部ストア
 nonisolated private final class LocalizationResourceCache: @unchecked Sendable {
   private let lock = NSLock()
-  private var cache: [String: (bundle: Bundle, locale: Locale)] = [:]
+  struct Resources {
+    let bundle: Bundle
+    let locale: Locale
+    let fallbackTables: [String: Bundle]
+
+    func bundle(for table: String?) -> Bundle {
+      fallbackTables[table ?? "Localizable"] ?? bundle
+    }
+  }
+
+  private var cache: [String: Resources] = [:]
 
   init() {}
 
-  func resources(for language: String) -> (bundle: Bundle, locale: Locale) {
+  func resources(for language: String) -> Resources {
     lock.lock()
     if let cached = cache[language] {
       lock.unlock()
@@ -69,7 +84,18 @@ nonisolated private final class LocalizationResourceCache: @unchecked Sendable {
     } else {
       localizedBundle = .main
     }
-    let result = (bundle: localizedBundle, locale: Locale(identifier: language))
+    // 個別の lproj を指定すると未翻訳のテーブルはキーを返すため、存在しない場合のみ英語を使う。
+    var fallbackTables: [String: Bundle] = [:]
+    if language != "en", let url = Bundle.main.url(forResource: "en", withExtension: "lproj"),
+      let english = Bundle(url: url)
+    {
+      for table in ["Localizable", "Settings", "MacTransfer"]
+      where localizedBundle.url(forResource: table, withExtension: "strings") == nil {
+        fallbackTables[table] = english
+      }
+    }
+    let result = Resources(
+      bundle: localizedBundle, locale: Locale(identifier: language), fallbackTables: fallbackTables)
 
     lock.lock()
     cache[language] = result
@@ -81,7 +107,7 @@ nonisolated private final class LocalizationResourceCache: @unchecked Sendable {
 enum L10n {
   nonisolated static let preferenceKey = "appLanguage"
   nonisolated static let supportedLanguages = [
-    "en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de",
+    "en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de", "pt-BR", "vi", "th", "tr",
   ]
   nonisolated private static let supportedLanguageSet = Set(supportedLanguages)
   nonisolated private static let resourceCache = LocalizationResourceCache()
@@ -96,8 +122,12 @@ enum L10n {
 
   nonisolated static func resolve(selection: String?, preferredLanguages: [String]) -> String {
     if let selection, supportedLanguageSet.contains(selection) { return selection }
+    // Foundation がポルトガルの地域指定をスキップする場合も、元の優先順を保つ。
+    let preferences = preferredLanguages.map { identifier in
+      Locale(identifier: identifier).language.languageCode?.identifier == "pt" ? "pt-BR" : identifier
+    }
     return Bundle.preferredLocalizations(
-      from: supportedLanguages, forPreferences: preferredLanguages
+      from: supportedLanguages, forPreferences: preferences
     ).first ?? "en"
   }
 
@@ -111,7 +141,7 @@ enum L10n {
   ) -> String {
     let resolved = resourceCache.resources(for: language)
     return String(
-      localized: key, table: table, bundle: resolved.bundle, locale: resolved.locale,
+      localized: key, table: table, bundle: resolved.bundle(for: table), locale: resolved.locale,
       comment: comment)
   }
 
@@ -121,12 +151,12 @@ enum L10n {
   ) -> String {
     let resolved = resourceCache.resources(for: language)
     return String(
-      localized: key, defaultValue: defaultValue, table: table, bundle: resolved.bundle,
+      localized: key, defaultValue: defaultValue, table: table, bundle: resolved.bundle(for: table),
       locale: resolved.locale, comment: comment)
   }
 
   nonisolated static func text(_ key: String, table: String? = nil) -> String {
-    resourceCache.resources(for: language).bundle.localizedString(
+    resourceCache.resources(for: language).bundle(for: table).localizedString(
       forKey: key, value: nil, table: table)
   }
 }
@@ -136,8 +166,9 @@ enum DeviceNameLocalizer {
   nonisolated private static let generationRegex = try! NSRegularExpression(
     pattern: #"第(\d+)世代"#, options: [])
 
-  nonisolated static func localizedName(for canonicalName: String) -> String {
-    let language = L10n.language
+  nonisolated static func localizedName(
+    for canonicalName: String, language: String = L10n.language
+  ) -> String {
     if language == "ja" {
       return canonicalName
     }
@@ -159,6 +190,10 @@ enum DeviceNameLocalizer {
     case "es": replacement = "\(number).ª generación"
     case "fr": replacement = "\(number)e génération"
     case "ko": replacement = "\(number)세대"
+    case "pt-BR": replacement = "\(number)ª geração"
+    case "vi": replacement = "thế hệ thứ \(number)"
+    case "th": replacement = "รุ่นที่ \(number)"
+    case "tr": replacement = "\(number). nesil"
     case "zh-Hans", "zh-Hant": replacement = "第\(number)代"
     default: replacement = "\(englishOrdinal(number)) generation"
     }

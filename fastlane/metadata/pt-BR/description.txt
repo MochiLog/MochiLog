@@ -1,0 +1,19 @@
+Com o MochiLog, você acompanha as mudanças na bateria usando arquivos de análise do iPhone, iPad e Apple Watch.
+
+Confira a capacidade, a contagem de ciclos, a temperatura e outros dados disponíveis nos logs em gráficos e no histórico de cada dispositivo. Importe vários arquivos, selecione e apague registros em conjunto ou exporte e importe seus dados. Se ativar a sincronização do iCloud, você poderá compartilhar registros entre dispositivos que usam a mesma Conta Apple.
+
+Coleta automática de logs desde a versão 4.0.0
+Emparelhe o dispositivo com o app complementar para Mac ou Windows para receber, de forma criptografada, os arquivos de análise coletados diariamente pelo computador. A análise e a criação dos registros acontecem no dispositivo móvel. O app também aceita logs do Apple Watch armazenados no iPhone. A importação manual continua disponível sem computador.
+
+A aba opcional Bateria em Tempo Real mostra a capacidade atual, a contagem de ciclos, outras leituras disponíveis e o horário da última consulta. Esses valores não são salvos no histórico nem no iCloud.
+
+A coleta no próprio dispositivo é um recurso experimental opcional que requer uma rota compatível de VPN local/refletor e emparelhamento do sistema operacional. Pode ser ativada independentemente da transferência com o computador. O app tenta coletar dados em segundo plano quando o sistema permite, sem garantia de horário ou frequência.
+
+Requisitos
+• Gerenciamento básico de registros: iOS ou iPadOS 16 ou posterior
+• Sincronização do iCloud: versão 17 ou posterior
+• Transferência com o computador: versão 27 ou posterior e macOS 27 ou posterior, ou Windows 11
+• Coleta no dispositivo: versão 17 ou posterior. O emparelhamento inicial sem computador exige a versão 27 ou posterior e o Modo de Desenvolvedor
+• Para a coleta diária, o dispositivo precisa estar desbloqueado e os dados de análise já devem ter sido gerados
+
+Disponível em japonês, inglês, chinês simplificado e tradicional, coreano, espanhol, francês e alemão. As contribuições são opcionais. As leituras são informativas e não substituem os diagnósticos da Apple nem as orientações sobre reparos e garantia.

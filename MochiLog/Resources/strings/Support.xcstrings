@@ -1,8 +1,160 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
-    "error_log_search": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"Search error messages"}},"ja":{"stringUnit":{"state":"translated","value":"エラーメッセージを検索"}},"de":{"stringUnit":{"state":"translated","value":"Fehlermeldungen suchen"}},"es":{"stringUnit":{"state":"translated","value":"Buscar mensajes de error"}},"fr":{"stringUnit":{"state":"translated","value":"Rechercher des messages d’erreur"}},"ko":{"stringUnit":{"state":"translated","value":"오류 메시지 검색"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"搜索错误信息"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"搜尋錯誤訊息"}}}},
-    "error_log_no_results": {"extractionState":"manual","localizations":{"en":{"stringUnit":{"state":"translated","value":"No matching errors"}},"ja":{"stringUnit":{"state":"translated","value":"該当するエラーはありません"}},"de":{"stringUnit":{"state":"translated","value":"Keine passenden Fehler"}},"es":{"stringUnit":{"state":"translated","value":"No hay errores coincidentes"}},"fr":{"stringUnit":{"state":"translated","value":"Aucune erreur correspondante"}},"ko":{"stringUnit":{"state":"translated","value":"일치하는 오류가 없습니다"}},"zh-Hans":{"stringUnit":{"state":"translated","value":"没有匹配的错误"}},"zh-Hant":{"stringUnit":{"state":"translated","value":"沒有相符的錯誤"}}}},
+    "error_log_search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search error messages"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エラーメッセージを検索"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlermeldungen suchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar mensajes de error"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher des messages d’erreur"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오류 메시지 검색"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索错误信息"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋錯誤訊息"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar mensagens de erro"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tìm thông báo lỗi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค้นหาข้อความแสดงข้อผิดพลาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata iletilerini ara"
+          }
+        }
+      }
+    },
+    "error_log_no_results" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching errors"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該当するエラーはありません"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passenden Fehler"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay errores coincidentes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune erreur correspondante"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일치하는 오류가 없습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有匹配的错误"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有相符的錯誤"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum erro encontrado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có lỗi phù hợp"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่พบข้อผิดพลาดที่ตรงกัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleşen hata yok"
+          }
+        }
+      }
+    },
     "attach_app_diagnostic" : {
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "App-Diagnose anhängen" } },
@@ -12,7 +164,31 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "アプリの診断情報を添付" } },
         "ko" : { "stringUnit" : { "state" : "translated", "value" : "앱 진단 정보 첨부" } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "附加 App 诊断信息" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "附加 App 診斷資訊" } }
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "附加 App 診斷資訊" } },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anexar diagnóstico do app"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đính kèm báo cáo chẩn đoán ứng dụng"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แนบข้อมูลวินิจฉัยแอป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama tanısını ekle"
+          }
+        }
       }
     },
     "attach_app_diagnostic_help" : {
@@ -24,7 +200,31 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "OSから届いた直近のクラッシュ・停止診断を、このメールを送る時だけ添付します。" } },
         "ko" : { "stringUnit" : { "state" : "translated", "value" : "시스템의 최근 충돌 또는 멈춤 보고서는 이 이메일을 보낼 때만 첨부됩니다." } },
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅在发送此邮件时附加系统最近的崩溃或卡顿报告。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "僅在傳送此郵件時附加系統最近的當機或卡住報告。" } }
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "僅在傳送此郵件時附加系統最近的當機或卡住報告。" } },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O relatório mais recente de falha ou travamento gerado pelo sistema só será anexado quando você enviar este e-mail."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo cáo hệ thống mới nhất về sự cố thoát đột ngột hoặc treo ứng dụng chỉ được đính kèm khi bạn gửi email này."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ระบบจะแนบรายงานล่าสุดเกี่ยวกับแอปที่ปิดโดยไม่คาดคิดหรือค้างเมื่อคุณส่งอีเมลนี้เท่านั้น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistemin son çökme veya donma raporu yalnızca bu e-postayı gönderdiğinizde eklenir."
+          }
+        }
       }
     },
     "battery_capacity_report_template" : {
@@ -76,6 +276,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "裝置名稱：\n型號識別碼（例如 iPhone19,2）：\nSIM 機型（iPhone 17 及以後，不含 Air/Duo）：\nMochiLog 目前顯示的容量：\n正確容量：\n資訊來源 URL（選填）：\n\n補充說明："
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nome do dispositivo:\nIdentificador do modelo (exemplo: iPhone19,2):\nTipo de SIM (iPhone 17 ou posterior, exceto Air/Duo):\nCapacidade exibida no MochiLog:\nCapacidade correta:\nURL da fonte (opcional):\n\nOutros detalhes:"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tên thiết bị:\nMã định danh kiểu máy (ví dụ: iPhone19,2):\nLoại SIM (iPhone 17 trở lên, trừ Air/Duo):\nDung lượng hiện hiển thị trong MochiLog:\nDung lượng chính xác:\nURL nguồn thông tin (không bắt buộc):\n\nChi tiết bổ sung:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ชื่ออุปกรณ์:\nรหัสรุ่น (ตัวอย่าง: iPhone19,2):\nประเภทซิม (iPhone 17 หรือใหม่กว่า ยกเว้น Air/Duo):\nความจุที่แสดงใน MochiLog ขณะนี้:\nความจุที่ถูกต้อง:\nURL แหล่งข้อมูล (ไม่บังคับ):\n\nรายละเอียดเพิ่มเติม:"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıt adı:\nModel tanıtıcısı (örnek: iPhone19,2):\nSIM türü (Air/Duo hariç iPhone 17 veya sonrası):\nMochiLog’da gösterilen kapasite:\nDoğru kapasite:\nBilgi kaynağının URL’si (isteğe bağlı):\n\nEk ayrıntılar:"
           }
         }
       }
@@ -130,6 +354,30 @@
             "state" : "translated",
             "value" : "聯絡表單"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formulário de contato"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biểu mẫu liên hệ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แบบฟอร์มติดต่อ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İletişim formu"
+          }
         }
       }
     },
@@ -182,6 +430,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "聯絡支援"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falar com o suporte"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liên hệ hỗ trợ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดต่อฝ่ายสนับสนุน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Destekle iletişime geç"
           }
         }
       }
@@ -236,6 +508,30 @@
             "state" : "translated",
             "value" : "偵錯"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuração"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ lỗi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แก้ไขจุดบกพร่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata ayıklama"
+          }
         }
       }
     },
@@ -288,6 +584,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "詳細資訊"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalhes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chi tiết"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายละเอียด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayrıntılar"
           }
         }
       }
@@ -342,6 +662,30 @@
             "state" : "translated",
             "value" : "電子郵件地址"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endereço de e-mail"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Địa chỉ email"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ที่อยู่อีเมล"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-posta adresi"
+          }
         }
       }
     },
@@ -394,6 +738,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錯誤日誌"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log de erros"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhật ký lỗi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บันทึกข้อผิดพลาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata günlüğü"
           }
         }
       }
@@ -448,6 +816,30 @@
             "state" : "translated",
             "value" : "電池容量或裝置資訊錯誤"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade da bateria incorreta"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng pin không chính xác"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุแบตเตอรี่ไม่ถูกต้อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hatalı pil kapasitesi"
+          }
         }
       }
     },
@@ -500,6 +892,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "回報問題"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relatar um erro"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Báo cáo lỗi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายงานข้อผิดพลาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata bildirimi"
           }
         }
       }
@@ -554,6 +970,30 @@
             "state" : "translated",
             "value" : "功能建議"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugerir um recurso"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đề xuất tính năng"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขอคุณสมบัติใหม่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özellik isteği"
+          }
         }
       }
     },
@@ -606,6 +1046,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outro"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khác"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อื่นๆ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer"
           }
         }
       }
@@ -660,6 +1124,30 @@
             "state" : "translated",
             "value" : "提問"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dúvida"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câu hỏi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คำถาม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soru"
+          }
         }
       }
     },
@@ -712,6 +1200,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "詢問類型"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo de solicitação"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loại yêu cầu"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ประเภทคำขอ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstek türü"
           }
         }
       }
@@ -766,6 +1278,30 @@
             "state" : "translated",
             "value" : "正在載入日誌…"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregando logs…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tải nhật ký…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังโหลดบันทึก…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlükler yükleniyor…"
+          }
         }
       }
     },
@@ -818,6 +1354,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "缺少解析所需欄位：%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campos ausentes na análise: %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các trường còn thiếu khi phân tích: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ช่องข้อมูลที่ขาดหายไปเมื่อแยกวิเคราะห์: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayrıştırmada eksik alanlar: %@"
           }
         }
       }
@@ -872,6 +1432,30 @@
             "state" : "translated",
             "value" : "找不到電池資料"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados da bateria não encontrados"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy dữ liệu pin"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่พบข้อมูลแบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pil verileri bulunamadı"
+          }
         }
       }
     },
@@ -924,6 +1508,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電子郵件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-mail"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อีเมล"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-posta"
           }
         }
       }
@@ -978,6 +1586,30 @@
             "state" : "translated",
             "value" : "內文"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tin nhắn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อความ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İleti"
+          }
         }
       }
     },
@@ -1030,6 +1662,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暱稱"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apelido"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biệt danh"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ชื่อเล่น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takma ad"
           }
         }
       }
@@ -1084,6 +1740,30 @@
             "state" : "translated",
             "value" : "類型"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loại"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ประเภท"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tür"
+          }
         }
       }
     },
@@ -1136,6 +1816,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未設定郵件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mail não está configurado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa thiết lập Mail"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้ตั้งค่าเมล"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail ayarlanmamış"
           }
         }
       }
@@ -1190,6 +1894,30 @@
             "state" : "translated",
             "value" : "請直接寄送郵件至 support@mochilog.ryuya-dev.net"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envie um e-mail diretamente para support@mochilog.ryuya-dev.net"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vui lòng gửi email trực tiếp đến support@mochilog.ryuya-dev.net"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โปรดส่งอีเมลโดยตรงไปที่ support@mochilog.ryuya-dev.net"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lütfen doğrudan support@mochilog.ryuya-dev.net adresine e-posta gönderin"
+          }
         }
       }
     },
@@ -1242,6 +1970,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訊息"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensagem"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tin nhắn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อความ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İleti"
           }
         }
       }
@@ -1296,6 +2048,30 @@
             "state" : "translated",
             "value" : "沒有錯誤日誌"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum log de erros"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có nhật ký lỗi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มีบันทึกข้อผิดพลาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata günlüğü yok"
+          }
         }
       }
     },
@@ -1348,6 +2124,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有錯誤日誌"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum log de erros"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có nhật ký lỗi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มีบันทึกข้อผิดพลาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata günlüğü yok"
           }
         }
       }
@@ -1402,6 +2202,30 @@
             "state" : "translated",
             "value" : "請填寫必填欄位"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preencha os campos obrigatórios"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vui lòng điền các trường bắt buộc"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โปรดกรอกข้อมูลในช่องที่จำเป็น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lütfen zorunlu alanları doldurun"
+          }
         }
       }
     },
@@ -1454,6 +2278,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從左側列表選擇日誌以檢視詳細資訊"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione um log na lista à esquerda para ver os detalhes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn nhật ký trong danh sách bên trái để xem chi tiết"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกบันทึกจากรายการด้านซ้ายเพื่อดูรายละเอียด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayrıntılar için soldaki listeden bir günlük seçin"
           }
         }
       }
@@ -1508,6 +2356,30 @@
             "state" : "translated",
             "value" : "選擇日誌"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionar log"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกบันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük seç"
+          }
         }
       }
     },
@@ -1560,6 +2432,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分享"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chia sẻ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชร์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaş"
           }
         }
       }
@@ -1614,6 +2510,30 @@
             "state" : "translated",
             "value" : "載入後顯示偵錯日誌"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar log de depuração após carregar"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiển thị nhật ký gỡ lỗi sau khi tải"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แสดงบันทึกการแก้ไขจุดบกพร่องหลังโหลด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yükledikten sonra hata ayıklama günlüğünü göster"
+          }
         }
       }
     },
@@ -1666,6 +2586,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢視錯誤日誌"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver logs de erros"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem nhật ký lỗi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูบันทึกข้อผิดพลาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata günlüklerini göster"
           }
         }
       }
@@ -1720,6 +2664,30 @@
             "state" : "translated",
             "value" : "在 GitHub 上檢視"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver no GitHub"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem trên GitHub"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูบน GitHub"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub’da görüntüle"
+          }
         }
       }
     },
@@ -1772,6 +2740,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暱稱"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apelido"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biệt danh"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ชื่อเล่น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Takma ad"
           }
         }
       }

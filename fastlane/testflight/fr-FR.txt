@@ -1,0 +1,7 @@
+4.4.0
+
+• Lors de la mise à jour automatique de la liste des appareils, l’app consulte d’abord le miroir du site officiel puis passe à GitHub si le miroir est inaccessible.
+• Les réglages proposent désormais des liens vers le guide officiel et l’assistance.
+• La prise en charge du chinois simplifié et traditionnel a été améliorée.
+
+Essayez aussi les nouveautés de la version 4.3.0. MochiLog prend en charge les deux cellules de la batterie de l’iPhone Duo et archive les journaux d’analyse originaux avec un taux de compression élevé, sans perte. Vous pouvez les analyser à nouveau, les supprimer individuellement ou les exporter au format ZIP.

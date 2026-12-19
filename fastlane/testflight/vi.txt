@@ -1,0 +1,7 @@
+4.4.0
+
+• Khi tự động cập nhật danh sách thiết bị, ứng dụng ưu tiên bản sao trên trang web chính thức và chuyển sang GitHub nếu không thể kết nối.
+• Thêm liên kết đến hướng dẫn chính thức và trang hỗ trợ trong Cài đặt.
+• Cải thiện hỗ trợ tiếng Trung giản thể và phồn thể.
+
+Hãy thử cả các tính năng ra mắt trong phiên bản 4.3.0. MochiLog hỗ trợ cả hai cell pin của iPhone Duo và lưu trữ nhật ký phân tích gốc với tỷ lệ nén cao mà không mất dữ liệu. Bạn có thể phân tích lại, xóa từng nhật ký hoặc xuất dưới dạng tệp ZIP.

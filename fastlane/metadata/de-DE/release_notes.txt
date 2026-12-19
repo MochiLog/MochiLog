@@ -1,0 +1,8 @@
+4.3.0
+
+• Originale Analyseprotokolle lassen sich jetzt platzsparend und verlustfrei auf dem Gerät archivieren. Unter „Einstellungen → Datenverwaltung“ kannst du die Archivierung ein- und ausschalten, Aufbewahrungsdauer und Speicherlimit festlegen, einzelne Tage löschen, Einträge durch erneute Analyse reparieren und Protokolle als ZIP-Datei exportieren.
+• MochiLog unterstützt jetzt Geräte mit zwei Batteriezellen wie das iPhone Duo. Anhand beider Zellen werden Nennkapazität, Rohkapazität, Ladezyklen und weitere Werte präzise berechnet.
+• In den Details eines Eintrags siehst du die Werte jeder Zelle unter „Batterie 1“ und „Batterie 2“.
+• Ein Hinweis kennzeichnet ältere Einträge, bei denen nur eine Zelle erfasst wurde. Ein mit MochiLog Mac ab 1.0.10 oder MochiLog Windows ab 1.0.10 gekoppelter Computer sendet archivierte Protokolle automatisch einmal erneut, um betroffene Einträge zu reparieren.
+• Die Anzeige des Arbeitsspeichers in den Geräteinformationen wurde verbessert. Beispielsweise erscheinen 11,5 GB jetzt als 12 GB.
+• Weitere Fehler wurden behoben.

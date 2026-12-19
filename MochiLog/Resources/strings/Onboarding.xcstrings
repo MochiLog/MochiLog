@@ -51,6 +51,30 @@
             "state" : "translated",
             "value" : "加入社群"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Participe da nossa comunidade"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tham gia cộng đồng của chúng tôi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เข้าร่วมชุมชนของเรา"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Topluluğumuza katılın"
+          }
         }
       }
     },
@@ -103,6 +127,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Discord伺服器"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor do Discord"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy chủ Discord"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เซิร์ฟเวอร์ Discord"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discord sunucusu"
           }
         }
       }
@@ -157,6 +205,30 @@
             "state" : "translated",
             "value" : "關閉"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fechar"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đóng"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปิด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapat"
+          }
         }
       }
     },
@@ -209,6 +281,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直接向我們分享建議與問題回報"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envie suas ideias e relatos de erros diretamente para nós"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chia sẻ ý tưởng và báo lỗi trực tiếp cho chúng tôi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ส่งไอเดียและรายงานข้อผิดพลาดถึงเราโดยตรง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fikirlerinizi ve hata bildirimlerinizi doğrudan bize iletin"
           }
         }
       }
@@ -263,6 +359,30 @@
             "state" : "translated",
             "value" : "與其他使用者交流"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Converse com outros usuários"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết nối với người dùng khác"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พูดคุยกับผู้ใช้อื่น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer kullanıcılarla iletişim kurun"
+          }
         }
       }
     },
@@ -315,6 +435,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更快處理問題回報"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receba respostas mais rápidas aos relatos de erros"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhận phản hồi nhanh hơn khi báo lỗi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รับคำตอบเรื่องข้อผิดพลาดได้เร็วขึ้น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata bildirimlerinize daha hızlı yanıt alın"
           }
         }
       }
@@ -369,6 +513,30 @@
             "state" : "translated",
             "value" : "分享功能建議與想法"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sugira recursos e compartilhe ideias"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đề xuất tính năng và chia sẻ ý tưởng"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เสนอคุณสมบัติและแลกเปลี่ยนไอเดีย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özellik isteklerinizi ve fikirlerinizi paylaşın"
+          }
         }
       }
     },
@@ -421,6 +589,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟Discord"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Discord"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở Discord"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิด Discord"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discord’u aç"
           }
         }
       }
@@ -475,6 +667,30 @@
             "state" : "translated",
             "value" : "通知"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualização"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản cập nhật"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัปเดต"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme"
+          }
         }
       }
     },
@@ -527,6 +743,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "是否加入由您決定。您隨時可以在設定中找到連結。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A participação é opcional. O link está sempre disponível nos Ajustes."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn có thể tùy ý tham gia. Liên kết luôn có trong Cài đặt."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณเลือกเข้าร่วมได้ตามต้องการ โดยดูลิงก์ได้เสมอในการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katılmak isteğe bağlıdır. Bağlantıyı istediğiniz zaman Ayarlar’da bulabilirsiniz."
           }
         }
       }
@@ -581,6 +821,30 @@
             "state" : "translated",
             "value" : "我們建立了Discord伺服器！"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criamos um servidor no Discord!"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chúng tôi đã tạo máy chủ Discord!"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เราเปิดเซิร์ฟเวอร์ Discord แล้ว!"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discord sunucumuz açıldı!"
+          }
         }
       }
     },
@@ -633,6 +897,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟「設定」"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir o app Ajustes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở ứng dụng Cài đặt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดแอปการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar uygulamasını aç"
           }
         }
       }
@@ -687,6 +975,30 @@
             "state" : "translated",
             "value" : "使用子母畫面繼續觀看"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue assistindo com o recurso PIP"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếp tục xem với Hình trong hình"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูต่อด้วยภาพซ้อนภาพ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resim İçinde Resim ile izlemeye devam edin"
+          }
         }
       }
     },
@@ -739,6 +1051,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片會繼續在浮動視窗播放。\n請在「設定」>「一般」>「子母畫面」中啟用此功能。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O vídeo continuará em uma janela flutuante.\n*Verifique se o recurso PIP está ativado em Ajustes > Geral > PIP."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video sẽ tiếp tục phát trong cửa sổ nổi.\n*Hãy đảm bảo bạn đã bật Hình trong hình trong Cài đặt > Cài đặt chung > Hình trong hình."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วิดีโอจะเล่นต่อในหน้าต่างลอย\n*ตรวจสอบว่าเปิดภาพซ้อนภาพไว้ในการตั้งค่า > ทั่วไป > ภาพซ้อนภาพ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video kayan bir pencerede oynatılmaya devam edecek.\n*Ayarlar > Genel > Resim İçinde Resim bölümünde özelliğin açık olduğundan emin olun."
           }
         }
       }
@@ -793,6 +1129,30 @@
             "state" : "translated",
             "value" : "由於iOS問題，子母畫面有時可能無法顯示。重新啟動App或裝置可能有幫助。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devido a limitações do iOS, às vezes a janela PIP não aparece. Reiniciar o app ou o dispositivo pode resolver o problema."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do giới hạn của iOS, đôi khi cửa sổ Hình trong hình có thể không xuất hiện. Hãy thử khởi động lại ứng dụng hoặc thiết bị."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เนื่องจากข้อจำกัดของ iOS บางครั้งภาพซ้อนภาพอาจไม่แสดง ลองเริ่มแอปหรืออุปกรณ์ใหม่เพื่อแก้ปัญหา"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS sınırlamaları nedeniyle Resim İçinde Resim bazen görünmeyebilir. Uygulamayı veya aygıtı yeniden başlatmak sorunu çözebilir."
+          }
         }
       }
     },
@@ -845,6 +1205,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分析資料"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados de Análise"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu phân tích"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อมูลการวิเคราะห์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analiz Verileri"
           }
         }
       }
@@ -899,6 +1283,30 @@
             "state" : "translated",
             "value" : "分析與改進"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Análise e Melhorias"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phân tích & Cải tiến"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การวิเคราะห์และการปรับปรุง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizler ve İyileştirmeler"
+          }
         }
       }
     },
@@ -951,6 +1359,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按鈕在頁面下方"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O botão fica na parte inferior"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nút nằm ở cuối màn hình"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปุ่มอยู่ที่ด้านล่าง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düğme en altta"
           }
         }
       }
@@ -1005,6 +1437,30 @@
             "state" : "translated",
             "value" : "較短的日誌不含電池資訊"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos curtos não têm dados da bateria"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp ngắn không có dữ liệu pin"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไฟล์สั้นๆ ไม่มีข้อมูลแบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kısa dosyalarda pil verisi yoktur"
+          }
         }
       }
     },
@@ -1057,6 +1513,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "返回「設定」首頁"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltar ao início dos Ajustes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Về màn hình chính của Cài đặt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กลับไปหน้าหลักของการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’ın ana ekranına dön"
           }
         }
       }
@@ -1111,6 +1591,30 @@
             "state" : "translated",
             "value" : "如果沒有顯示，請查看「更多」"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se não aparecer, toque em Mais"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nếu không thấy, hãy xem mục Thêm"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หากไม่พบ ให้ดูใน “เพิ่มเติม”"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listede yoksa Daha Fazla’ya bakın"
+          }
         }
       }
     },
@@ -1163,6 +1667,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇正確的檔案"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha o arquivo certo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn đúng tệp"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกไฟล์ให้ถูกต้อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doğru dosyayı seçin"
           }
         }
       }
@@ -1217,6 +1745,30 @@
             "state" : "translated",
             "value" : "日誌每天9:00產生"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os logs são gerados às 9h"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhật ký được tạo lúc 9 giờ sáng"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ระบบสร้างบันทึกเวลา 9:00 น."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlükler saat 09.00’da oluşturulur"
+          }
         }
       }
     },
@@ -1269,6 +1821,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從選單中選擇"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione no menu"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn trong menu"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกจากเมนู"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüden seçin"
           }
         }
       }
@@ -1323,6 +1899,30 @@
             "state" : "translated",
             "value" : "開啟設定"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở Cài đặt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’ı aç"
+          }
         }
       }
     },
@@ -1375,6 +1975,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隱私權與安全性"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidade e Segurança"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quyền riêng tư & Bảo mật"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความเป็นส่วนตัวและความปลอดภัย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik ve Güvenlik"
           }
         }
       }
@@ -1429,6 +2053,30 @@
             "state" : "translated",
             "value" : "選擇Analytics-202x…"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione Analytics-202x..."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn Analytics-202x..."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือก Analytics-202x..."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analytics-202x... dosyasını seçin"
+          }
         }
       }
     },
@@ -1481,6 +2129,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇MochiLog"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione MochiLog"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn MochiLog"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือก MochiLog"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MochiLog’u seçin"
           }
         }
       }
@@ -1535,6 +2207,30 @@
             "state" : "translated",
             "value" : "設定App"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Ajustes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng Cài đặt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แอปการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar uygulaması"
+          }
         }
       }
     },
@@ -1587,6 +2283,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分享iPhone/iPad分析"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar Análise do iPhone/iPad"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chia sẻ phân tích iPhone/iPad"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชร์การวิเคราะห์ iPhone/iPad"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone/iPad Analizini Paylaş"
           }
         }
       }
@@ -1641,6 +2361,30 @@
             "state" : "translated",
             "value" : "開啟分享分析"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar Análise: ativado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chia sẻ phân tích: Bật"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชร์การวิเคราะห์: เปิด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizi Paylaş: Açık"
+          }
         }
       }
     },
@@ -1693,6 +2437,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點選左上角的返回按鈕"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em Voltar no canto superior esquerdo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạm vào nút quay lại ở trên cùng bên trái"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แตะปุ่มย้อนกลับที่มุมซ้ายบน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sol üstteki geri düğmesine dokunun"
           }
         }
       }
@@ -1747,6 +2515,30 @@
             "state" : "translated",
             "value" : "請等到隔天"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguarde até o dia seguinte"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đợi đến ngày hôm sau"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รอจนถึงวันถัดไป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ertesi güne kadar bekleyin"
+          }
         }
       }
     },
@@ -1799,6 +2591,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "跟隨影片教學操作"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acompanhe o vídeo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Làm theo video hướng dẫn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ทำตามวิดีโอแนะนำ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videodaki adımları izleyin"
           }
         }
       }
@@ -1853,6 +2669,30 @@
             "state" : "translated",
             "value" : "教學"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutorial"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hướng dẫn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วิธีใช้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kılavuz"
+          }
         }
       }
     },
@@ -1905,6 +2745,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從選單中選擇「分析與改進」。按鈕位於頁面下方。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione “Análise e Melhorias” no menu.\nO botão fica na parte inferior da tela."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn “Phân tích & Cải tiến” trong menu.\nNút này nằm ở cuối màn hình."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือก “การวิเคราะห์และการปรับปรุง” จากเมนู\nปุ่มอยู่ที่ด้านล่างของหน้าจอ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüden “Analizler ve İyileştirmeler”i seçin.\nDüğme ekranın en altındadır."
           }
         }
       }
@@ -1959,6 +2823,30 @@
             "state" : "translated",
             "value" : "分析與改進"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Análise e Melhorias"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phân tích & Cải tiến"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การวิเคราะห์และการปรับปรุง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizler ve İyileştirmeler"
+          }
         }
       }
     },
@@ -2011,6 +2899,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "準備完成！\n使用MochiLog詳細了解電池狀態。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo pronto!\nAcompanhe a saúde da bateria com o MochiLog."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã thiết lập xong!\nTheo dõi tình trạng pin với MochiLog."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พร้อมแล้ว!\nติดตามสุขภาพแบตเตอรี่ด้วย MochiLog"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her şey hazır!\nPil sağlığınızı MochiLog ile takip edin."
           }
         }
       }
@@ -2065,6 +2977,30 @@
             "state" : "translated",
             "value" : "完成！"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pronto!"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xong!"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เสร็จแล้ว!"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitti!"
+          }
         }
       }
     },
@@ -2117,6 +3053,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟「設定」>「隱私權與安全性」>「分析與改進」"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Ajustes > Privacidade e Segurança > Análise e Melhorias"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở Cài đặt > Quyền riêng tư & Bảo mật > Phân tích & Cải tiến"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดการตั้งค่า > ความเป็นส่วนตัวและความปลอดภัย > การวิเคราะห์และการปรับปรุง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar > Gizlilik ve Güvenlik > Analizler ve İyileştirmeler bölümünü açın"
           }
         }
       }
@@ -2171,6 +3131,30 @@
             "state" : "translated",
             "value" : "開啟設定"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ajustes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở Cài đặt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’ı aç"
+          }
         }
       }
     },
@@ -2223,6 +3207,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在分析資料中尋找以「Analytics-yyyy-mm-dd」開頭的最新檔案。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em Dados de Análise, procure o arquivo mais recente que começa com\n“Analytics-yyyy-mm-dd”"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trong Dữ liệu phân tích, tìm tệp mới nhất có tên bắt đầu bằng\n“Analytics-yyyy-mm-dd”"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ในข้อมูลการวิเคราะห์ ให้หาไฟล์ล่าสุดที่ขึ้นต้นด้วย\n“Analytics-yyyy-mm-dd”"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analiz Verileri’nde adı\n“Analytics-yyyy-mm-dd” ile başlayan en yeni dosyayı bulun"
           }
         }
       }
@@ -2277,6 +3285,30 @@
             "state" : "translated",
             "value" : "尋找日誌檔案"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Localize o arquivo de log"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tìm tệp nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค้นหาไฟล์บันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük dosyasını bulun"
+          }
         }
       }
     },
@@ -2329,6 +3361,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "若目前頁面不正確，請點選左上角的返回按鈕，回到「設定」首頁。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se estiver na seção errada, volte à tela inicial dos Ajustes.\nToque no botão de voltar no canto superior esquerdo."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nếu vào nhầm mục, hãy quay về màn hình chính của Cài đặt.\nChạm vào nút quay lại ở góc trên bên trái."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หากอยู่ผิดส่วน ให้กลับไปที่หน้าหลักของการตั้งค่า\nแตะปุ่มย้อนกลับที่มุมซ้ายบน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanlış bölümdeyseniz Ayarlar’ın ana ekranına dönün.\nSol üstteki geri düğmesine dokunun."
           }
         }
       }
@@ -2383,6 +3439,30 @@
             "state" : "translated",
             "value" : "返回「設定」首頁"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volte ao início dos Ajustes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quay về màn hình chính của Cài đặt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กลับไปหน้าหลักของการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’ın ana ekranına dönün"
+          }
         }
       }
     },
@@ -2435,6 +3515,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只有數十行的較短日誌不含電池資訊。請選擇其他較大的檔案。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs curtos, com poucas dezenas de linhas, não contêm dados da bateria.\nEscolha outro arquivo maior."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp nhật ký ngắn chỉ có vài chục dòng không chứa thông tin pin.\nHãy chọn một tệp khác lớn hơn."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไฟล์บันทึกสั้นๆ ที่มีเพียงไม่กี่สิบบรรทัดจะไม่มีข้อมูลแบตเตอรี่\nโปรดเลือกไฟล์อื่นที่ใหญ่กว่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca birkaç düzine satır içeren kısa günlüklerde pil bilgisi yoktur.\nDaha büyük başka bir dosya seçin."
           }
         }
       }
@@ -2489,6 +3593,30 @@
             "state" : "translated",
             "value" : "重要：選擇正確的檔案"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importante: escolha o arquivo certo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu ý: Chọn đúng tệp"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สำคัญ: เลือกไฟล์ให้ถูกต้อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önemli: Doğru dosyayı seçin"
+          }
         }
       }
     },
@@ -2541,6 +3669,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟分享分析後，日誌每天9:00產生。請等到隔天再尋找日誌檔案。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois que você ativa o compartilhamento de análises, os logs são gerados diariamente às 9h.\nAguarde até o dia seguinte para procurar o arquivo."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau khi bạn bật chia sẻ phân tích, nhật ký sẽ được tạo hằng ngày lúc 9 giờ sáng.\nHãy đợi đến ngày hôm sau để tìm tệp nhật ký."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หลังจากเปิดการแชร์การวิเคราะห์ ระบบจะสร้างบันทึกทุกวันเวลา 9:00 น.\nโปรดรอจนถึงวันถัดไปจึงค่อยหาไฟล์บันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analiz paylaşımını açtıktan sonra günlükler her gün saat 09.00’da oluşturulur.\nGünlük dosyasını aramak için ertesi günü bekleyin."
           }
         }
       }
@@ -2595,6 +3747,30 @@
             "state" : "translated",
             "value" : "重要：日誌產生時間"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importante: horário de geração dos logs"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu ý: Thời điểm tạo nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สำคัญ: เวลาที่สร้างบันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önemli: Günlük oluşturma zamanı"
+          }
         }
       }
     },
@@ -2647,6 +3823,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟iPhone或iPad的「設定」App。點選下方按鈕即可開啟。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o app Ajustes no iPhone ou iPad.\nToque no botão abaixo para abrir os Ajustes."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở ứng dụng Cài đặt trên iPhone hoặc iPad.\nChạm vào nút bên dưới để mở Cài đặt."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดแอปการตั้งค่าบน iPhone หรือ iPad\nแตะปุ่มด้านล่างเพื่อเปิดการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone veya iPad’inizde Ayarlar uygulamasını açın.\nAyarlar’ı açmak için aşağıdaki düğmeye dokunun."
           }
         }
       }
@@ -2701,6 +3901,30 @@
             "state" : "translated",
             "value" : "開啟「設定」"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir o app Ajustes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở ứng dụng Cài đặt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดแอปการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar uygulamasını aç"
+          }
         }
       }
     },
@@ -2753,6 +3977,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從選單中選擇「隱私權與安全性」。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione “Privacidade e Segurança” no menu."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn “Quyền riêng tư & Bảo mật” trong menu."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือก “ความเป็นส่วนตัวและความปลอดภัย” จากเมนู"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüden “Gizlilik ve Güvenlik”i seçin."
           }
         }
       }
@@ -2807,6 +4055,30 @@
             "state" : "translated",
             "value" : "隱私權與安全性"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidade e Segurança"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quyền riêng tư & Bảo mật"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความเป็นส่วนตัวและความปลอดภัย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik ve Güvenlik"
+          }
         }
       }
     },
@@ -2859,6 +4131,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "單個日誌請選擇分享對象「MochiLog」。多個日誌請向下捲動分享選單，在動作列表中選擇「MochiLog (Multiple Files)」。點按Done後開啟MochiLog，即可一併匯入。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para um log, selecione MochiLog. Para vários, role até as ações do menu de compartilhamento e escolha “MochiLog (Multiple Files)”. Toque em OK e abra o MochiLog para importar todos de uma vez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Với một nhật ký, chọn MochiLog. Với nhiều nhật ký, cuộn xuống phần tác vụ trong bảng chia sẻ và chọn “MochiLog (Multiple Files)”. Chạm vào Xong rồi mở MochiLog để nhập tất cả cùng lúc."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สำหรับไฟล์เดียว ให้เลือก MochiLog หากมีหลายไฟล์ ให้เลื่อนลงไปที่การทำงานในแผ่นแชร์แล้วเลือก “MochiLog (Multiple Files)” แตะเสร็จสิ้น แล้วเปิด MochiLog เพื่อนำเข้าพร้อมกัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tek günlük için MochiLog’u seçin. Birden fazla günlük için paylaşım sayfasındaki eylemlere kaydırıp “MochiLog (Multiple Files)”ı seçin. Bitti’ye dokunup MochiLog’u açarak hepsini birlikte içe aktarın."
           }
         }
       }
@@ -2913,6 +4209,30 @@
             "state" : "translated",
             "value" : "開啟「分享iPhone/iPad分析」"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative\n“Compartilhar Análise do iPhone/iPad”"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bật\n“Chia sẻ phân tích iPhone/iPad”"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิด\n“แชร์การวิเคราะห์ iPhone/iPad”"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“iPhone/iPad Analizini Paylaş”\nseçeneğini açın"
+          }
         }
       }
     },
@@ -2965,6 +4285,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟分享分析"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar Análise: ativado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chia sẻ phân tích: Bật"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชร์การวิเคราะห์: เปิด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analizi Paylaş: Açık"
           }
         }
       }
@@ -3019,6 +4363,30 @@
             "state" : "translated",
             "value" : "分享到MochiLog"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhe com o MochiLog"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chia sẻ với MochiLog"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แชร์ไปยัง MochiLog"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MochiLog ile paylaşın"
+          }
         }
       }
     },
@@ -3071,6 +4439,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "歡迎使用MochiLog"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boas-vindas ao MochiLog"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chào mừng bạn đến với MochiLog"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยินดีต้อนรับสู่ MochiLog"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MochiLog’a hoş geldiniz"
           }
         }
       }
@@ -3125,6 +4517,30 @@
             "state" : "translated",
             "value" : "詳細記錄裝置的電池狀態。\n一起完成設定吧！"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acompanhe em detalhes a saúde da bateria do dispositivo.\nVamos configurar tudo juntos!"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo dõi chi tiết tình trạng pin của thiết bị.\nCùng thiết lập nhé!"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดตามสุขภาพแบตเตอรี่ของอุปกรณ์อย่างละเอียด\nมาตั้งค่ากันเลย!"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıtınızın pil sağlığını ayrıntılı olarak takip edin.\nBirlikte ayarlayalım!"
+          }
         }
       }
     },
@@ -3178,6 +4594,30 @@
             "state" : "translated",
             "value" : "影片教學"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutorial em vídeo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video hướng dẫn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วิดีโอแนะนำ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videolu kılavuz"
+          }
         }
       }
     },
@@ -3230,6 +4670,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觀看影片教學"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assistir ao tutorial em vídeo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem video hướng dẫn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูวิดีโอแนะนำ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videolu kılavuzu izle"
           }
         }
       }

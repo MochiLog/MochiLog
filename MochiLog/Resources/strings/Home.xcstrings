@@ -51,6 +51,30 @@
             "state" : "translated",
             "value" : "新增資料"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar dados"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm dữ liệu"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เพิ่มข้อมูล"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veri ekle"
+          }
         }
       }
     },
@@ -103,6 +127,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日誌中的設計容量與裝置規格差異過大"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A capacidade de projeto no log difere muito da especificação do dispositivo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng thiết kế trong nhật ký khác nhiều so với thông số thiết bị"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุตามการออกแบบในบันทึกต่างจากข้อมูลจำเพาะของอุปกรณ์มาก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlükteki tasarım kapasitesi aygıtın teknik özelliklerinden çok farklı"
           }
         }
       }
@@ -157,6 +205,30 @@
             "state" : "translated",
             "value" : "清除所有日誌"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar todos os logs"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa tất cả nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบบันทึกทั้งหมด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm günlükleri sil"
+          }
         }
       }
     },
@@ -209,6 +281,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要刪除所有日誌嗎？"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar todos os logs?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa tất cả nhật ký?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบบันทึกทั้งหมดหรือไม่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm günlükler silinsin mi?"
           }
         }
       }
@@ -263,6 +359,30 @@
             "state" : "translated",
             "value" : "相同日期與時間的日誌已存在"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Já existe um log com essa data"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã có nhật ký cùng ngày"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีบันทึกของวันนี้อยู่แล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aynı tarihte bir günlük zaten var"
+          }
         }
       }
     },
@@ -315,6 +435,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有檔案存取權限"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acesso ao arquivo negado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quyền truy cập tệp bị từ chối"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ได้รับอนุญาตให้เข้าถึงไฟล์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosyaya erişim reddedildi"
           }
         }
       }
@@ -369,6 +513,30 @@
             "state" : "translated",
             "value" : "無法讀取檔案"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao ler o arquivo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đọc tệp"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อ่านไฟล์ไม่สำเร็จ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosya okunamadı"
+          }
         }
       }
     },
@@ -421,6 +589,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案選擇錯誤"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erro ao selecionar o arquivo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lỗi chọn tệp"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เกิดข้อผิดพลาดในการเลือกไฟล์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosya seçimi hatası"
           }
         }
       }
@@ -475,6 +667,30 @@
             "state" : "translated",
             "value" : "Batteriedaten gefunden, ihr Format konnte jedoch nicht gelesen werden. Prüfen Sie die Datei unter Einstellungen > Debug-Logs."
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dados da bateria foram encontrados, mas não foi possível ler o formato. Confira o arquivo em Ajustes > Logs de depuração."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã tìm thấy thông tin pin nhưng không đọc được định dạng. Bạn có thể kiểm tra tệp trong Cài đặt > Nhật ký gỡ lỗi."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พบข้อมูลแบตเตอรี่แต่อ่านรูปแบบไม่ได้ ตรวจสอบไฟล์นี้ได้ที่การตั้งค่า > บันทึกการแก้ไขจุดบกพร่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pil bilgileri bulundu ancak biçimi okunamadı. Dosyayı Ayarlar > Hata ayıklama günlükleri bölümünde inceleyebilirsiniz."
+          }
         }
       }
     },
@@ -527,6 +743,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieses Analyse-Log enthält keine Batteriekapazität oder Zyklenzahl. Wählen Sie ein anderes Analyse-Log mit Batteriedaten."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este log de análise não contém a capacidade da bateria nem a contagem de ciclos. Escolha outro arquivo Analytics com dados da bateria."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhật ký phân tích này không có dung lượng pin hoặc số chu kỳ. Hãy chọn tệp Analytics khác có thông tin pin."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บันทึกการวิเคราะห์นี้ไม่มีข้อมูลความจุแบตเตอรี่หรือจำนวนรอบ ให้เลือกไฟล์ Analytics อื่นที่มีข้อมูลแบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu analiz günlüğünde pil kapasitesi veya devir sayısı yok. Pil bilgilerini içeren başka bir Analytics dosyası seçin."
           }
         }
       }
@@ -581,6 +821,30 @@
             "state" : "translated",
             "value" : "匯入失敗"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha na importação"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập không thành công"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "นำเข้าไม่สำเร็จ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İçe aktarılamadı"
+          }
         }
       }
     },
@@ -633,6 +897,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入成功"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importação concluída"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã nhập thành công"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "นำเข้าสำเร็จ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İçe aktarıldı"
           }
         }
       }
@@ -687,6 +975,30 @@
             "state" : "translated",
             "value" : "已匯入 %@（%@）"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importado: %@ (%@)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã nhập %@ (%@)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "นำเข้า %@ (%@) แล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (%@) içe aktarıldı"
+          }
         }
       }
     },
@@ -739,6 +1051,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "載入更多"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carregar mais"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tải thêm"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โหลดเพิ่มเติม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha fazla yükle"
           }
         }
       }
@@ -793,6 +1129,30 @@
             "state" : "translated",
             "value" : "日誌已儲存"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log salvo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã lưu nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จัดเก็บบันทึกแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük kaydedildi"
+          }
         }
       }
     },
@@ -845,6 +1205,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已儲存解析錯誤日誌。可在「支援」中的「錯誤日誌」查看。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O log do erro de análise foi salvo. Consulte-o em Suporte > Logs de erros."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã lưu nhật ký lỗi phân tích. Bạn có thể xem trong Hỗ trợ > Nhật ký lỗi."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เก็บบันทึกข้อผิดพลาดในการแยกวิเคราะห์แล้ว ดูได้ที่บริการช่วยเหลือ > บันทึกข้อผิดพลาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayrıştırma hatası kaydedildi. Destek > Hata günlükleri bölümünde görebilirsiniz."
           }
         }
       }
@@ -899,6 +1283,30 @@
             "state" : "translated",
             "value" : "日誌中的設計容量與裝置規格差異過大。要手動選擇正確機型嗎？"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A capacidade de projeto no log difere muito da especificação do dispositivo. Deseja selecionar o modelo correto manualmente?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng thiết kế trong nhật ký khác nhiều so với thông số thiết bị. Bạn có muốn tự chọn đúng kiểu máy không?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุตามการออกแบบในบันทึกต่างจากข้อมูลจำเพาะของอุปกรณ์มาก ต้องการเลือกรุ่นที่ถูกต้องด้วยตนเองหรือไม่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlükteki tasarım kapasitesi aygıtın teknik özelliklerinden çok farklı. Doğru modeli elle seçmek ister misiniz?"
+          }
         }
       }
     },
@@ -951,6 +1359,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "容量不符"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Divergência de capacidade"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng không khớp"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุไม่ตรงกัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapasite uyuşmazlığı"
           }
         }
       }
@@ -1005,6 +1437,30 @@
             "state" : "translated",
             "value" : "尚無資料"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem dados"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có dữ liệu"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มีข้อมูล"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veri yok"
+          }
         }
       }
     },
@@ -1057,6 +1513,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點選右上角的＋按鈕新增日誌"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque em + para adicionar logs"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chạm vào nút + để thêm nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แตะปุ่ม + เพื่อเพิ่มบันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük eklemek için + düğmesine dokunun"
           }
         }
       }
@@ -1111,6 +1591,30 @@
             "state" : "translated",
             "value" : "未選取支援的檔案"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum arquivo compatível selecionado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa chọn tệp được hỗ trợ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ได้เลือกไฟล์ที่รองรับ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desteklenen bir dosya seçilmedi"
+          }
         }
       }
     },
@@ -1163,6 +1667,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法從日誌解析日期或電池資訊"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível extrair a data ou os dados da bateria do log"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đọc ngày hoặc thông tin pin từ nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อ่านวันที่หรือข้อมูลแบตเตอรี่จากบันทึกไม่ได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlükten tarih veya pil bilgileri alınamadı"
           }
         }
       }
@@ -1217,6 +1745,30 @@
             "state" : "translated",
             "value" : "正在解析日誌…"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analisando log…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang phân tích nhật ký…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังวิเคราะห์บันทึก…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük ayrıştırılıyor…"
+          }
         }
       }
     },
@@ -1269,6 +1821,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在準備資料…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando dados…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuẩn bị dữ liệu…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังเตรียมข้อมูล…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veriler hazırlanıyor…"
           }
         }
       }
@@ -1323,6 +1899,30 @@
             "state" : "translated",
             "value" : "新增自己的資料以查看電池健康狀態"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicione seus dados para ver a saúde da bateria"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thêm dữ liệu của bạn để xem tình trạng pin"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เพิ่มข้อมูลของคุณเพื่อดูสุขภาพแบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pil sağlığını görmek için kendi verilerinizi ekleyin"
+          }
         }
       }
     },
@@ -1375,6 +1975,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢視範例資料"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exibindo dados de exemplo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang xem dữ liệu mẫu"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังดูข้อมูลตัวอย่าง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Örnek veriler gösteriliyor"
           }
         }
       }
@@ -1429,6 +2053,30 @@
             "state" : "translated",
             "value" : "手動選擇"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionar manualmente"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn thủ công"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกด้วยตนเอง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle seç"
+          }
         }
       }
     },
@@ -1481,6 +2129,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "裝置排序"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordenar dispositivos"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sắp xếp thiết bị"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จัดเรียงอุปกรณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıtları sırala"
           }
         }
       }
@@ -1535,6 +2207,30 @@
             "state" : "translated",
             "value" : "首頁"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Início"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trang chủ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หน้าหลัก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Sayfa"
+          }
         }
       }
     },
@@ -1587,6 +2283,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢視範例資料"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver dados de exemplo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem dữ liệu mẫu"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูข้อมูลตัวอย่าง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Örnek verileri görüntüle"
           }
         }
       }
@@ -1641,6 +2361,30 @@
             "state" : "translated",
             "value" : "查看教學"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver tutorial"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem hướng dẫn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูวิธีใช้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kılavuzu göster"
+          }
         }
       }
     },
@@ -1693,6 +2437,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ZIP解壓縮失敗"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao descompactar o ZIP"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể giải nén tệp ZIP"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แตกไฟล์ ZIP ไม่สำเร็จ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP dosyası açılamadı"
           }
         }
       }
@@ -1747,6 +2515,30 @@
             "state" : "translated",
             "value" : "無法確認產生此日誌的裝置型號。請選擇該裝置的型號。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível confirmar o modelo do dispositivo que gerou este log. Selecione o modelo."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xác minh kiểu thiết bị đã tạo nhật ký này. Hãy chọn kiểu máy."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยืนยันรุ่นของอุปกรณ์ที่สร้างบันทึกนี้ไม่ได้ โปรดเลือกรุ่น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlüğü oluşturan aygıtın modeli doğrulanamadı. Lütfen modeli seçin."
+          }
         }
       }
     },
@@ -1799,6 +2591,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已刪除%ld筆記錄。確認期間已變更或刪除的%ld筆記錄已略過。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros apagados: %ld. Outros %ld foram ignorados porque foram alterados ou apagados durante a confirmação."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xóa %ld bản ghi. Đã bỏ qua %ld bản ghi bị thay đổi hoặc xóa trong lúc chờ xác nhận."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบแล้ว %ld รายการ ข้าม %ld รายการที่มีการเปลี่ยนแปลงหรือถูกลบระหว่างรอการยืนยัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%ld kayıt silindi. Onay beklenirken değiştirilen veya silinen %ld kayıt atlandı."
           }
         }
       }
@@ -1853,6 +2669,30 @@
             "state" : "translated",
             "value" : "無法刪除記錄。所選記錄仍然保留。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível apagar os registros. Os registros selecionados continuam salvos."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể xóa bản ghi. Các bản ghi đã chọn vẫn được lưu."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบบันทึกไม่ได้ บันทึกที่เลือกยังคงอยู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlar silinemedi. Seçtiğiniz kayıtlar hâlâ saklanıyor."
+          }
         }
       }
     },
@@ -1905,6 +2745,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要刪除所選的%ld筆記錄嗎？此操作無法復原。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar os %ld registros selecionados? Esta ação não pode ser desfeita."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa %ld bản ghi đã chọn? Không thể hoàn tác tác vụ này."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบบันทึกที่เลือก %ld รายการหรือไม่ การกระทำนี้เลิกทำไม่ได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilen %ld kayıt silinsin mi? Bu işlem geri alınamaz."
           }
         }
       }
@@ -1959,6 +2823,30 @@
             "state" : "translated",
             "value" : "啟用iCloud同步時，這些記錄也會從同步的裝置中刪除。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se a sincronização do iCloud estiver ativada, os registros também serão apagados dos dispositivos sincronizados."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nếu bật đồng bộ hóa iCloud, các bản ghi này cũng sẽ bị xóa trên các thiết bị đã đồng bộ hóa."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หากเปิดการเชื่อมข้อมูล iCloud บันทึกเหล่านี้จะถูกลบออกจากอุปกรณ์ที่เชื่อมข้อมูลไว้ด้วย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud eşzamanlama açıksa bu kayıtlar eşzamanlanan aygıtlardan da silinir."
+          }
         }
       }
     },
@@ -2011,6 +2899,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除所選記錄"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar registros selecionados"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa bản ghi đã chọn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบบันทึกที่เลือก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilen kayıtları sil"
           }
         }
       }
@@ -2065,6 +2977,30 @@
             "state" : "translated",
             "value" : "取消全選"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desmarcar tudo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ chọn tất cả"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลิกเลือกทั้งหมด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm seçimleri kaldır"
+          }
         }
       }
     },
@@ -2117,6 +3053,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未選取"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não selecionado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa chọn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ได้เลือก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçili değil"
           }
         }
       }
@@ -2171,6 +3131,30 @@
             "state" : "translated",
             "value" : "選取"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionar"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seç"
+          }
         }
       }
     },
@@ -2223,6 +3207,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全選"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionar tudo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn tất cả"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกทั้งหมด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tümünü seç"
           }
         }
       }
@@ -2277,6 +3285,30 @@
             "state" : "translated",
             "value" : "已選取"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chọn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกอยู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçili"
+          }
         }
       }
     },
@@ -2330,6 +3362,30 @@
             "state" : "translated",
             "value" : "已選取%ld筆記錄"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros selecionados: %ld"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chọn %ld bản ghi"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกแล้ว %ld รายการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%ld kayıt seçildi"
+          }
         }
       }
     },
@@ -2381,6 +3437,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此分析日誌僅包含先前日期的快取電池資料，沒有新的測量記錄。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este log de análise contém apenas dados da bateria em cache de um dia anterior, sem novas medições."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhật ký phân tích này chỉ chứa dữ liệu pin lưu trong bộ nhớ đệm từ ngày trước đó, không có số đo mới."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บันทึกการวิเคราะห์นี้มีเฉพาะข้อมูลแบตเตอรี่ที่แคชไว้จากวันก่อน ไม่มีการวัดใหม่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu analiz günlüğünde yalnızca önceki bir günden önbelleğe alınmış pil verileri var. Yeni ölçüm yok."
           }
         }
       }

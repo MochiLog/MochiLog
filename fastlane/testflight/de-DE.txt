@@ -1,0 +1,7 @@
+4.4.0
+
+• Beim automatischen Aktualisieren der Geräteliste greift MochiLog zuerst auf den Spiegelserver der offiziellen Website zu. Ist dieser nicht erreichbar, wechselt die App zu GitHub.
+• In den Einstellungen findest du jetzt Links zur offiziellen Anleitung und zum Support.
+• Die Unterstützung für vereinfachtes und traditionelles Chinesisch wurde verbessert.
+
+Probiere auch die Neuerungen aus Version 4.3.0 aus. MochiLog unterstützt beide Batteriezellen des iPhone Duo und archiviert die ursprünglichen Analyseprotokolle mit hoher, verlustfreier Komprimierung. Du kannst die Protokolle erneut analysieren, einzeln löschen oder als ZIP-Datei exportieren.

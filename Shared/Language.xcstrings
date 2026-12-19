@@ -51,6 +51,30 @@
             "state" : "translated",
             "value" : "iCloud 帳號可用。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A conta do iCloud está disponível."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tài khoản iCloud khả dụng."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บัญชี iCloud พร้อมใช้งาน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud hesabı kullanılabilir."
+          }
         }
       }
     },
@@ -103,6 +127,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請登入 iCloud 並檢查帳號。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie sessão no iCloud e verifique sua conta."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đăng nhập vào iCloud và kiểm tra tài khoản của bạn."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลงชื่อเข้า iCloud แล้วตรวจสอบบัญชีของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud’a giriş yapıp hesabınızı kontrol edin."
           }
         }
       }
@@ -157,6 +205,30 @@
             "state" : "translated",
             "value" : "與其他裝置的資料發生衝突。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houve um conflito com outro dispositivo."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xảy ra xung đột với một thiết bị khác."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เกิดข้อขัดแย้งกับอุปกรณ์เครื่องอื่น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir aygıtla çakışma oldu."
+          }
         }
       }
     },
@@ -209,6 +281,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢查本機紀錄和 iCloud 帳號狀態，不建立或刪除雲端紀錄。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique os registros locais e o estado da conta do iCloud sem criar nem apagar registros na nuvem."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiểm tra các bản ghi trên thiết bị và trạng thái tài khoản iCloud mà không tạo hoặc xóa bản ghi trên đám mây."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตรวจสอบบันทึกในเครื่องและสถานะบัญชี iCloud โดยไม่สร้างหรือลบบันทึกบนคลาวด์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bulutta kayıt oluşturmadan veya silmeden yerel kayıtları ve iCloud hesabının durumunu kontrol edin."
           }
         }
       }
@@ -263,6 +359,30 @@
             "state" : "translated",
             "value" : "部分紀錄的日期或數值無效：%@"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Há registros com datas ou valores numéricos inválidos: %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Một số bản ghi có ngày hoặc giá trị số không hợp lệ: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บางบันทึกมีวันที่หรือตัวเลขไม่ถูกต้อง: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazı kayıtlarda geçersiz tarihler veya sayısal değerler var: %@"
+          }
         }
       }
     },
@@ -315,6 +435,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有可檢查的本機紀錄。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há registros locais para verificar."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có bản ghi nào trên thiết bị để kiểm tra."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มีบันทึกในเครื่องให้ตรวจสอบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrol edilecek yerel kayıt yok."
           }
         }
       }
@@ -369,6 +513,30 @@
             "state" : "translated",
             "value" : "無法存取資料儲存區。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O armazenamento de dados está indisponível."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kho dữ liệu không khả dụng."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ที่จัดเก็บข้อมูลไม่พร้อมใช้งาน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veri deposu kullanılamıyor."
+          }
         }
       }
     },
@@ -421,6 +589,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已檢查 %d 筆本機紀錄。這不代表已驗證上傳或跨裝置同步。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros locais verificados: %d. Esta verificação não confirma o envio nem a sincronização entre dispositivos."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã kiểm tra %d bản ghi trên thiết bị. Thao tác này không xác minh việc tải lên hoặc đồng bộ hóa giữa các thiết bị."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตรวจสอบบันทึกในเครื่องแล้ว %d รายการ การตรวจสอบนี้ไม่ยืนยันการอัปโหลดหรือการเชื่อมข้อมูลระหว่างอุปกรณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d yerel kayıt kontrol edildi. Bu işlem, yüklemeyi veya aygıtlar arası eşzamanlamayı doğrulamaz."
           }
         }
       }
@@ -475,6 +667,30 @@
             "state" : "translated",
             "value" : "iCloud 診斷"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnóstico do iCloud"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chẩn đoán iCloud"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การวินิจฉัย iCloud"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Tanıları"
+          }
         }
       }
     },
@@ -527,6 +743,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連接網路。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem conexão de rede."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có kết nối mạng."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มีการเชื่อมต่อเครือข่าย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ağ bağlantısı yok."
           }
         }
       }
@@ -581,6 +821,30 @@
             "state" : "translated",
             "value" : "部分紀錄同步失敗（%d 筆）。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível sincronizar alguns registros (%d)."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể đồng bộ hóa một số bản ghi (%d)."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมข้อมูลบางบันทึกไม่ได้ (%d รายการ)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazı kayıtlar eşzamanlanamadı (%d)."
+          }
         }
       }
     },
@@ -633,6 +897,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 儲存空間不足。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há espaço suficiente no iCloud."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không đủ dung lượng iCloud."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พื้นที่จัดเก็บข้อมูล iCloud ไม่เพียงพอ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud saklama alanı yetersiz."
           }
         }
       }
@@ -687,6 +975,30 @@
             "state" : "translated",
             "value" : "要求次數過多。請稍後再試。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muitas solicitações. Tente novamente mais tarde."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quá nhiều yêu cầu. Hãy thử lại sau."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีคำขอมากเกินไป โปรดลองอีกครั้งในภายหลัง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çok fazla istek gönderildi. Daha sonra tekrar deneyin."
+          }
         }
       }
     },
@@ -739,6 +1051,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 暫時無法使用。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O iCloud está temporariamente indisponível."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud tạm thời không khả dụng."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud ไม่พร้อมใช้งานชั่วคราว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud geçici olarak kullanılamıyor."
           }
         }
       }
@@ -793,6 +1129,30 @@
             "state" : "translated",
             "value" : "找不到 iCloud 資料區域。請稍後重新同步。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A zona de dados do iCloud não foi encontrada. Tente sincronizar novamente mais tarde."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy vùng dữ liệu iCloud. Hãy thử đồng bộ hóa lại sau."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่พบโซนข้อมูล iCloud โปรดลองเชื่อมข้อมูลอีกครั้งในภายหลัง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud veri bölgesi bulunamadı. Daha sonra tekrar eşzamanlamayı deneyin."
+          }
         }
       }
     },
@@ -845,6 +1205,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預設使用裝置語言。在此選擇語言可變更App的顯示語言。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por padrão, o app usa o idioma do dispositivo. Selecione outro idioma aqui para mudar o idioma do app."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo mặc định, ứng dụng dùng ngôn ngữ của thiết bị. Chọn một ngôn ngữ tại đây để thay đổi ngôn ngữ hiển thị của ứng dụng."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตามค่าเริ่มต้น แอปจะใช้ภาษาของอุปกรณ์ เลือกภาษาที่นี่เพื่อเปลี่ยนภาษาที่แสดงในแอป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama saptanmış olarak aygıtın dilini kullanır. Uygulama dilini değiştirmek için buradan bir dil seçin."
           }
         }
       }
@@ -899,6 +1283,30 @@
             "state" : "translated",
             "value" : "已選取"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionado"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chọn"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกอยู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçili"
+          }
         }
       }
     },
@@ -951,6 +1359,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "依照裝置設定"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar ajustes do dispositivo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theo cài đặt thiết bị"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้การตั้งค่าของอุปกรณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıt ayarlarını kullan"
           }
         }
       }
@@ -1005,6 +1437,30 @@
             "state" : "translated",
             "value" : "語言"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngôn ngữ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ภาษา"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dil"
+          }
         }
       }
     },
@@ -1057,6 +1513,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連接iPhone"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível conectar ao iPhone"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể kết nối với iPhone"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เชื่อมต่อกับ iPhone ไม่ได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone’a bağlanılamıyor"
           }
         }
       }
@@ -1111,6 +1591,30 @@
             "state" : "translated",
             "value" : "無法載入資料"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao carregar dados"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tải dữ liệu"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โหลดข้อมูลไม่สำเร็จ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veriler yüklenemedi"
+          }
         }
       }
     },
@@ -1163,6 +1667,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPhone上沒有可同步的資料"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há dados disponíveis no iPhone"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có dữ liệu trên iPhone"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มีข้อมูลใน iPhone"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone’da veri yok"
           }
         }
       }
@@ -1217,6 +1745,30 @@
             "state" : "translated",
             "value" : "尚未登錄 Apple Watch。請在設定中新增。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum Apple Watch registrado. Adicione um nos Ajustes."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa đăng ký Apple Watch nào. Hãy thêm Apple Watch trong Cài đặt."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่ได้ลงทะเบียน Apple Watch ให้เพิ่มในการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıtlı Apple Watch yok. Ayarlar’dan bir Apple Watch ekleyin."
+          }
         }
       }
     },
@@ -1269,6 +1821,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同步錯誤：%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erro de sincronização: %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lỗi đồng bộ hóa: %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เกิดข้อผิดพลาดในการเชื่อมข้อมูล: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşzamanlama hatası: %@"
           }
         }
       }

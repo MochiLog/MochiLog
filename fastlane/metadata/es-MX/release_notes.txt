@@ -1,0 +1,8 @@
+4.3.0
+
+• Ahora puedes archivar los archivos de análisis originales en el dispositivo con una alta compresión sin pérdida. En Ajustes → Administración de datos puedes activar o desactivar el archivo, ajustar el plazo de conservación y el límite de espacio, eliminar archivos por día, volver a analizarlos para reparar registros y exportarlos en formato ZIP.
+• Agregamos compatibilidad con baterías de dos celdas, como la del iPhone Duo. Se combinan los datos de ambas celdas para calcular con precisión la capacidad nominal, la capacidad sin procesar, el número de ciclos y otras métricas.
+• Los detalles de cada registro ahora muestran el desglose por celda en “Batería 1” y “Batería 2”.
+• Agregamos un aviso a los registros anteriores que solo incluyen una celda. Si usas MochiLog Mac 1.0.10 o posterior o MochiLog Windows 1.0.10 o posterior, la computadora enlazada reenvía automáticamente los archivos guardados una sola vez para reparar los registros afectados.
+• Mejoramos la forma de mostrar la RAM en la información del dispositivo. Por ejemplo, 11.5 GB se muestran como 12 GB.
+• Corregimos otros errores.

@@ -1,0 +1,8 @@
+"done" = "Bitti";
+"cancel" = "Vazgeç";
+"storage_unavailable" = "Paylaşılan saklama alanı kullanılamıyor";
+"receiving" = "Günlükler alınıyor %1$ld/%2$ld";
+"received" = "Alınan dosya sayısı: %1$ld/%2$ld";
+"next" = "Bu günlükleri birlikte içe aktarmak için Bitti’ye dokunup MochiLog’u açın.";
+"none" = "Hiçbir günlük alınamadı.";
+"save_failed" = "Paylaşılan dosyalar kaydedilemedi";

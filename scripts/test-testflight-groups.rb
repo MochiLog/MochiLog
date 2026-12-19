@@ -227,6 +227,10 @@ class TestFlightNotesTest < Minitest::Test
       assert_equal %w[ja en-US zh-Hant], notes.call.keys
       File.write(File.join(directory, "zh-Hans.txt"), "4.4.0\n测试版")
       assert_equal %w[ja en-US zh-Hans zh-Hant], notes.call.keys
+      %w[ko es-MX fr-FR de-DE pt-BR vi th tr].each do |locale|
+        File.write(File.join(directory, "#{locale}.txt"), "4.4.0\n#{locale}")
+      end
+      assert_equal %w[ja en-US zh-Hans zh-Hant ko es-MX fr-FR de-DE pt-BR vi th tr], notes.call.keys
       File.write(File.join(directory, "ja.txt"), "4.3.0")
       assert_raises(RuntimeError) { notes.call }
       File.delete(File.join(directory, "ja.txt"))

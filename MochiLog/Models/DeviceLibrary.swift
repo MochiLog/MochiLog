@@ -738,6 +738,10 @@ struct DeviceLibrary {
     case "es": replacement = "\(number).ª generación"
     case "fr": replacement = "\(number)e génération"
     case "ko": replacement = "\(number)세대"
+    case "pt-BR": replacement = "\(number)ª geração"
+    case "vi": replacement = "thế hệ thứ \(number)"
+    case "th": replacement = "รุ่นที่ \(number)"
+    case "tr": replacement = "\(number). nesil"
     case "zh-Hans", "zh-Hant": replacement = "第\(number)代"
     default: replacement = "\(englishOrdinal(number)) generation"
     }

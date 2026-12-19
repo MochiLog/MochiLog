@@ -51,6 +51,30 @@
             "state" : "translated",
             "value" : "電池 %d"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bateria %d"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pin %d"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แบตเตอรี่ %d"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pil %d"
+          }
         }
       }
     },
@@ -103,6 +127,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電池最大容量"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade Máxima"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng tối đa"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุสูงสุด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maksimum Kapasite"
           }
         }
       }
@@ -157,6 +205,30 @@
             "state" : "translated",
             "value" : "每日電量範圍"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faixa de carga diária"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khoảng mức sạc trong ngày"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ช่วงระดับประจุรายวัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük şarj aralığı"
+          }
         }
       }
     },
@@ -209,6 +281,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "修正係數"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fator de correção"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hệ số hiệu chỉnh"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตัวประกอบการปรับค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düzeltme katsayısı"
           }
         }
       }
@@ -263,6 +359,30 @@
             "state" : "translated",
             "value" : "詳細資訊"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalhes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chi tiết"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายละเอียด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayrıntılar"
+          }
         }
       }
     },
@@ -315,6 +435,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "裝置資訊"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informações do dispositivo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thông tin thiết bị"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อมูลอุปกรณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıt bilgileri"
           }
         }
       }
@@ -369,6 +513,30 @@
             "state" : "translated",
             "value" : "裝置資訊將自動附加"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As informações do dispositivo serão anexadas automaticamente"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thông tin thiết bị sẽ được tự động đính kèm"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ระบบจะแนบข้อมูลอุปกรณ์โดยอัตโนมัติ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıt bilgileri otomatik olarak eklenecek"
+          }
         }
       }
     },
@@ -421,6 +589,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "✅ 正常"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ Normal"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ Bình thường"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ ปกติ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✅ Normal"
           }
         }
       }
@@ -475,6 +667,30 @@
             "state" : "translated",
             "value" : "⚠️ 建議更換"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚠️ Recomenda-se a troca"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚠️ Nên thay pin"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚠️ แนะนำให้เปลี่ยนแบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⚠️ Değişim önerilir"
+          }
         }
       }
     },
@@ -527,6 +743,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ℹ️ 輕度耗損"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ℹ️ Leve desgaste"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ℹ️ Chai nhẹ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ℹ️ เสื่อมเล็กน้อย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ℹ️ Hafif yıpranmış"
           }
         }
       }
@@ -581,6 +821,30 @@
             "state" : "translated",
             "value" : "診斷結果"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultado do diagnóstico"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết quả chẩn đoán"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผลการวินิจฉัย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanı sonucu"
+          }
         }
       }
     },
@@ -633,6 +897,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無日誌預覽"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pré-visualização do log indisponível"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không có bản xem trước nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่มีตัวอย่างบันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük önizlemesi yok"
           }
         }
       }
@@ -687,6 +975,30 @@
             "state" : "translated",
             "value" : "首次使用日期"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primeiro Uso"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sử dụng đầu tiên"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้ครั้งแรก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İlk Kullanım"
+          }
         }
       }
     },
@@ -739,6 +1051,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "當天的電量範圍（SoC）。頻繁從0%充至100%可能加速電池耗損。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalo entre os níveis mínimo e máximo de carga no dia. Carregar de 0% a 100% com frequência acelera o desgaste da bateria."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khoảng từ mức sạc thấp nhất đến cao nhất trong ngày. Thường xuyên sạc từ 0% lên 100% khiến pin nhanh chai hơn."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ช่วงระดับประจุแบตเตอรี่ต่ำสุดถึงสูงสุดในแต่ละวัน การชาร์จจาก 0% ถึง 100% บ่อยๆ ทำให้แบตเตอรี่เสื่อมเร็วขึ้น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gün içindeki en düşük ve en yüksek şarj düzeyleri arasındaki aralık. Sık sık %0’dan %100’e şarj etmek pilin yıpranmasını hızlandırır."
           }
         }
       }
@@ -793,6 +1129,30 @@
             "state" : "translated",
             "value" : "電池完成完整充放電循環（0→100%）的次數。次數越多，通常耗損越大。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número de ciclos completos de carga da bateria (0→100%). Em geral, quanto maior o número de ciclos, maior o desgaste."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Số chu kỳ sạc đầy của pin (0→100%). Số chu kỳ càng cao thì pin thường càng chai."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จำนวนรอบที่แบตเตอรี่ผ่านการชาร์จครบหนึ่งรอบ (0→100%) โดยทั่วไปยิ่งจำนวนรอบสูง แบตเตอรี่ก็ยิ่งเสื่อมมากขึ้น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilin tamamladığı tam şarj devri sayısı (%0→%100). Devir sayısı arttıkça pil genellikle daha fazla yıpranır."
+          }
         }
       }
     },
@@ -845,6 +1205,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple從實測容量計算標稱容量時使用的修正係數。數值越大，調整幅度越大。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fator que a Apple aplica à capacidade bruta para calcular a nominal. Quanto maior o fator, maior o ajuste feito pela Apple."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hệ số Apple áp dụng cho dung lượng thô để tính dung lượng danh định. Hệ số càng cao, mức điều chỉnh của Apple càng lớn."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตัวประกอบที่ Apple ใช้ปรับความจุดิบเพื่อคำนวณความจุระบุ ยิ่งค่านี้สูง Apple ก็ยิ่งปรับค่ามากขึ้น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple’ın nominal kapasiteyi hesaplarken ham kapasiteye uyguladığı düzeltme katsayısı. Katsayı yükseldikçe Apple’ın yaptığı düzeltme artar."
           }
         }
       }
@@ -899,6 +1283,30 @@
             "state" : "translated",
             "value" : "裝置出廠時的電池容量（mAh），用作電池健康度100%的計算基準。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade original da bateria na fabricação do dispositivo (mAh). É a referência de 100% para o cálculo da saúde da bateria."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng pin ban đầu khi sản xuất thiết bị (mAh). Đây là mốc 100% để tính tình trạng pin."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุแบตเตอรี่เดิมตอนผลิตอุปกรณ์ (mAh) ใช้เป็นค่าอ้างอิง 100% ในการคำนวณสุขภาพแบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıt üretilirken pilin sahip olduğu ilk kapasite (mAh). Pil sağlığı hesaplarında %100 referans alınır."
+          }
         }
       }
     },
@@ -951,6 +1359,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "根據計算出的健康度進行估算。\n\n✅ 正常：90%以上\nℹ️ 輕度耗損：80–90%\n⚠️ 建議更換：低於80%\n\n這不是Apple官方評估。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimativa com base no percentual calculado de saúde da bateria.\n\n✅ Normal: 90% ou mais\nℹ️ Leve desgaste: 80–90%\n⚠️ Recomenda-se a troca: abaixo de 80%\n\nSão estimativas, sem caráter de avaliação oficial da Apple."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tình trạng ước tính dựa trên phần trăm tình trạng pin đã tính.\n\n✅ Bình thường: từ 90% trở lên\nℹ️ Chai nhẹ: 80–90%\n⚠️ Nên thay pin: dưới 80%\n\nĐây là số liệu ước tính, không phải đánh giá chính thức của Apple."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ประเมินจากเปอร์เซ็นต์สุขภาพแบตเตอรี่ที่คำนวณได้\n\n✅ ปกติ: 90% ขึ้นไป\nℹ️ เสื่อมเล็กน้อย: 80–90%\n⚠️ แนะนำให้เปลี่ยนแบตเตอรี่: ต่ำกว่า 80%\n\nค่าเหล่านี้เป็นค่าประมาณ ไม่ใช่ผลประเมินอย่างเป็นทางการของ Apple"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hesaplanan pil sağlığı yüzdesine göre tahmini durum.\n\n✅ Normal: %90 ve üzeri\nℹ️ Hafif yıpranmış: %80–90\n⚠️ Değişim önerilir: %80’in altında\n\nBunlar tahmindir, Apple’ın resmî değerlendirmesi değildir."
           }
         }
       }
@@ -1005,6 +1437,30 @@
             "state" : "translated",
             "value" : "裝置首次啟用的日期，用於計算電池使用時間。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data em que o dispositivo foi ativado pela primeira vez. Usada para calcular o tempo de uso da bateria."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngày kích hoạt thiết bị lần đầu. Dùng để tính thời gian đã sử dụng pin."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วันที่เปิดใช้งานอุปกรณ์ครั้งแรก ใช้คำนวณระยะเวลาที่ใช้แบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıtın ilk kez etkinleştirildiği tarih. Pilin ne kadar süredir kullanıldığını hesaplamak için kullanılır."
+          }
         }
       }
     },
@@ -1057,6 +1513,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "低放電速率條件下測得的容量，通常高於正常使用時的測量值。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade medida com uma baixa taxa de descarga. Costuma ser maior que a medida em condições normais de uso."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng đo ở tốc độ xả thấp. Giá trị này thường cao hơn số đo trong điều kiện sử dụng thông thường."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุที่วัดขณะคายประจุในอัตราต่ำ โดยทั่วไปจะสูงกว่าค่าที่วัดระหว่างการใช้งานปกติ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düşük deşarj hızında ölçülen kapasite. Genellikle normal kullanımda ölçülen değerden yüksektir."
           }
         }
       }
@@ -1111,6 +1591,30 @@
             "state" : "translated",
             "value" : "裝置的內部型號識別碼（如iPhone16,2），用於唯一識別硬體版本。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identificador interno do modelo (ex.: iPhone16,2). Identifica de forma única a variante de hardware."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mã định danh kiểu máy nội bộ (ví dụ: iPhone16,2). Mã này xác định duy nhất từng biến thể phần cứng."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รหัสรุ่นภายในของอุปกรณ์นี้ (เช่น iPhone16,2) ใช้ระบุรุ่นย่อยของฮาร์ดแวร์โดยเฉพาะ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıtın dahili model tanıtıcısı (ör. iPhone16,2). Donanım çeşidini benzersiz olarak tanımlar."
+          }
         }
       }
     },
@@ -1163,6 +1667,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple韌體回報的目前最大容量。此值經過系統平滑處理，可能與實測值略有差異。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade máxima atual informada pelo firmware da Apple. O sistema suaviza as oscilações, por isso o valor pode diferir um pouco da medição bruta."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng tối đa hiện tại do vi chương trình của Apple báo cáo. Hệ điều hành làm mượt giá trị này nên có thể có chênh lệch nhỏ so với số đo thô."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุสูงสุดปัจจุบันที่เฟิร์มแวร์ของ Apple รายงาน ระบบปฏิบัติการจะปรับลดความผันผวนของค่านี้ จึงอาจต่างจากค่าดิบเล็กน้อย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple’ın firmware’inin bildirdiği güncel maksimum kapasite. İşletim sistemi dalgalanmaları yumuşattığı için ham ölçümden biraz farklı olabilir."
           }
         }
       }
@@ -1217,6 +1745,30 @@
             "state" : "translated",
             "value" : "iOS「設定」>「電池」>「電池健康度」顯示的健康度，最高顯示100%。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percentual de saúde da bateria exibido no iOS em Ajustes → Bateria → Saúde da Bateria. É o valor oficial mostrado pela Apple, limitado a 100%."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phần trăm tình trạng pin hiển thị trong Cài đặt → Pin → Tình trạng pin trên iOS. Đây là giá trị hiển thị chính thức của Apple, giới hạn ở 100%."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปอร์เซ็นต์สุขภาพแบตเตอรี่ที่แสดงใน iOS ที่การตั้งค่า → แบตเตอรี่ → สุขภาพแบตเตอรี่ เป็นค่าที่ Apple แสดงอย่างเป็นทางการ โดยจำกัดไว้ที่ 100%"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS’te Ayarlar → Pil → Pil Sağlığı bölümünde görünen pil sağlığı yüzdesi. Apple’ın gösterdiği bu resmî değer en fazla %100’dür."
+          }
         }
       }
     },
@@ -1269,6 +1821,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分析記錄中記載的銷售地區代碼，例如 C/A 或 J/A。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código da região de venda registrado no log de análise, como C/A ou J/A."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mã khu vực bán hàng ghi trong nhật ký phân tích, chẳng hạn như C/A hoặc J/A."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รหัสภูมิภาคที่จำหน่ายในบันทึกการวิเคราะห์ เช่น C/A หรือ J/A"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Analiz günlüğünde kayıtlı satış bölgesi kodu (ör. C/A veya J/A)."
           }
         }
       }
@@ -1323,6 +1899,30 @@
             "state" : "translated",
             "value" : "裝置的RAM（工作記憶體）容量。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantidade de RAM (memória de trabalho) do dispositivo."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng RAM (bộ nhớ làm việc) của thiết bị."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขนาด RAM (หน่วยความจำที่ใช้ทำงาน) ของอุปกรณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıtın RAM (çalışma belleği) miktarı."
+          }
         }
       }
     },
@@ -1375,6 +1975,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直接從電池硬體測得的原始容量，波動可能比標稱容量更大。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade medida diretamente no hardware da bateria, sem filtragem. Pode oscilar mais que o valor nominal."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng đo trực tiếp từ phần cứng pin, chưa qua lọc. Giá trị này có thể dao động nhiều hơn dung lượng danh định."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุที่วัดโดยตรงจากฮาร์ดแวร์แบตเตอรี่โดยไม่ผ่านการกรอง อาจผันผวนมากกว่าค่าระบุ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doğrudan pil donanımından ölçülen, filtrelenmemiş kapasite. Nominal değerden daha fazla dalgalanabilir."
           }
         }
       }
@@ -1429,6 +2053,30 @@
             "state" : "translated",
             "value" : "根據iOS設定顯示值提供的說明。由於Apple的校準邏輯，顯示值可能與計算值不同。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comentário baseado no valor exibido nos Ajustes do iOS. A calibração da Apple pode causar diferenças entre esse valor e a saúde calculada."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhận xét dựa trên giá trị hiển thị trong Cài đặt iOS. Cách hiệu chỉnh của Apple có thể khiến giá trị này khác với tình trạng pin đã tính."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความเห็นอิงตามค่าที่แสดงในการตั้งค่า iOS ค่านี้อาจต่างจากสุขภาพแบตเตอรี่ที่คำนวณได้เนื่องจากวิธีปรับเทียบของ Apple"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS Ayarları’nda gösterilen değere dayalı yorum. Apple’ın kalibrasyon yöntemi nedeniyle bu değer hesaplanan pil sağlığından farklı olabilir."
+          }
         }
       }
     },
@@ -1481,6 +2129,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "系統單晶片：此裝置使用的晶片（如A18 Pro、M4），整合CPU、GPU、神經網路引擎等元件。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistema em um chip (SoC), o processador do dispositivo (ex.: A18 Pro, M4). Integra CPU, GPU, Neural Engine e outros componentes."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hệ thống trên chip (SoC) là chip xử lý của thiết bị (ví dụ: A18 Pro, M4), tích hợp CPU, GPU, Neural Engine và các thành phần khác."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ระบบบนชิป (SoC) คือชิปประมวลผลของอุปกรณ์ (เช่น A18 Pro, M4) ที่รวม CPU, GPU, Neural Engine และส่วนประกอบอื่นๆ เข้าด้วยกัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çip üzerinde sistem (SoC), aygıtın işlemci çipidir (ör. A18 Pro, M4). CPU, GPU, Neural Engine ve diğer bileşenleri bir araya getirir."
           }
         }
       }
@@ -1535,6 +2207,30 @@
             "state" : "translated",
             "value" : "裝置的內部儲存空間總容量。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade total de armazenamento interno do dispositivo."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tổng dung lượng lưu trữ trong của thiết bị."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุรวมของพื้นที่จัดเก็บข้อมูลภายในอุปกรณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıtın toplam dahili saklama alanı."
+          }
         }
       }
     },
@@ -1587,6 +2283,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "當天記錄的電池溫度。低於%1$@或高於%2$@的溫度可能加速電池耗損。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temperatura da bateria registrada ao longo do dia. Temperaturas abaixo de %1$@ ou acima de %2$@ podem acelerar o desgaste da bateria."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhiệt độ pin được ghi trong ngày. Nhiệt độ dưới %1$@ hoặc trên %2$@ có thể khiến pin nhanh chai hơn."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อุณหภูมิแบตเตอรี่ที่บันทึกระหว่างวัน หากต่ำกว่า %1$@ หรือสูงกว่า %2$@ แบตเตอรี่อาจเสื่อมเร็วขึ้น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gün içinde kaydedilen pil sıcaklığı. %1$@ altındaki veya %2$@ üzerindeki sıcaklıklar pilin yıpranmasını hızlandırabilir."
           }
         }
       }
@@ -1641,6 +2361,30 @@
             "state" : "translated",
             "value" : "當天記錄的電池電壓（mV）。通常約為3200mV（沒電）至4200mV（充飽），有時可達約4400mV。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tensão da bateria registrada ao longo do dia (mV). O intervalo normal costuma ir de cerca de 3.200 mV (vazia) a 4.200 mV (cheia)."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Điện áp pin được ghi trong ngày (mV). Điện áp bình thường dao động từ khoảng 3.200 mV (hết pin) đến 4.200 mV (đầy pin)."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แรงดันแบตเตอรี่ที่บันทึกระหว่างวัน (mV) ปกติอยู่ที่ประมาณ 3,200 mV (ประจุหมด) ถึง 4,200 mV (เต็ม)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gün içinde kaydedilen pil voltajı (mV). Genellikle yaklaşık 3.200 mV (boş) ile 4.200 mV (dolu) arasındadır."
+          }
         }
       }
     },
@@ -1693,6 +2437,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日誌日期"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data do log"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ngày ghi nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วันที่บันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük tarihi"
           }
         }
       }
@@ -1747,6 +2515,30 @@
             "state" : "translated",
             "value" : "日誌詳細資訊"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalhes do log"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chi tiết nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายละเอียดบันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük ayrıntıları"
+          }
         }
       }
     },
@@ -1799,6 +2591,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "低速率容量"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capacidade em baixa descarga"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng khi xả chậm"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความจุเมื่อคายประจุช้า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düşük deşarjda kapasite"
           }
         }
       }
@@ -1853,6 +2669,30 @@
             "state" : "translated",
             "value" : "最高電量%"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carga máx. %"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mức sạc tối đa (%)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ระดับประจุสูงสุด (%)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En yüksek şarj (%)"
+          }
         }
       }
     },
@@ -1905,6 +2745,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最低電量%"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carga mín. %"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mức sạc tối thiểu (%)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ระดับประจุต่ำสุด (%)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En düşük şarj (%)"
           }
         }
       }
@@ -1959,6 +2823,30 @@
             "state" : "translated",
             "value" : "型號代碼"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código do modelo"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mã kiểu máy"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รหัสรุ่น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model kodu"
+          }
         }
       }
     },
@@ -2011,6 +2899,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "注意：這些數值與說明並非Apple官方資料。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nota: estes valores e comentários não são dados oficiais da Apple."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lưu ý: Các giá trị và nhận xét này không phải dữ liệu chính thức của Apple."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หมายเหตุ: ค่าและความเห็นเหล่านี้ไม่ใช่ข้อมูลอย่างเป็นทางการของ Apple"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not: Bu değerler ve yorumlar Apple’ın resmî verileri değildir."
           }
         }
       }
@@ -2065,6 +2977,30 @@
             "state" : "translated",
             "value" : "設定中的顯示值"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor nos Ajustes"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giá trị trong Cài đặt"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค่าที่แสดงในการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’daki değer"
+          }
         }
       }
     },
@@ -2118,6 +3054,30 @@
             "state" : "translated",
             "value" : "地區"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Região"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khu vực"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ภูมิภาค"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bölge"
+          }
         }
       }
     },
@@ -2167,6 +3127,30 @@
           }
         },
         "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAM"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAM"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAM"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RAM"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "RAM"
@@ -2224,6 +3208,30 @@
             "state" : "translated",
             "value" : "診斷說明"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comentário do diagnóstico"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhận xét chẩn đoán"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ความเห็นจากการวินิจฉัย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanı yorumu"
+          }
         }
       }
     },
@@ -2276,6 +3284,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定中顯示為%d%%。這可能是校準差異，電池狀態看起來良好。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os Ajustes mostram %d%%. A diferença costuma ser de calibração. A bateria parece saudável."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt hiển thị %d%%. Chênh lệch thường do hiệu chỉnh. Pin có vẻ vẫn tốt."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การตั้งค่าแสดง %d%% ความต่างมักเกิดจากการปรับเทียบ แบตเตอรี่ดูเหมือนยังอยู่ในสภาพดี"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’da %d%% görünüyor. Fark genellikle kalibrasyondan kaynaklanır. Pil sağlıklı görünüyor."
           }
         }
       }
@@ -2330,6 +3362,30 @@
             "state" : "translated",
             "value" : "設定中顯示為%d%%。電池健康度較低，建議考慮更換。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os Ajustes mostram %d%%. A saúde da bateria está baixa. Considere trocá-la."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt hiển thị %d%%. Tình trạng pin kém, hãy cân nhắc thay pin."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การตั้งค่าแสดง %d%% สุขภาพแบตเตอรี่อยู่ในระดับต่ำ ควรพิจารณาเปลี่ยนแบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’da %d%% görünüyor. Pil sağlığı düşük. Pili değiştirmeyi düşünebilirsiniz."
+          }
         }
       }
     },
@@ -2382,6 +3438,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定中顯示為%d%%。電池出現耗損跡象。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os Ajustes mostram %d%%. A bateria apresenta sinais de desgaste."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt hiển thị %d%%. Pin có dấu hiệu chai."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การตั้งค่าแสดง %d%% แบตเตอรี่เริ่มมีสัญญาณเสื่อม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’da %d%% görünüyor. Pilde yıpranma belirtileri var."
           }
         }
       }
@@ -2436,6 +3516,30 @@
             "state" : "translated",
             "value" : "設定中顯示為%d%%。電池有輕度耗損，但仍可使用。"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os Ajustes mostram %d%%. A bateria está um pouco desgastada, mas ainda pode ser usada."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cài đặt hiển thị %d%%. Pin hơi chai nhưng vẫn dùng được."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การตั้งค่าแสดง %d%% แบตเตอรี่เสื่อมเล็กน้อยแต่ยังใช้งานได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar’da %d%% görünüyor. Pil biraz yıpranmış ancak hâlâ kullanılabilir."
+          }
         }
       }
     },
@@ -2489,6 +3593,30 @@
             "state" : "translated",
             "value" : "%d天"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d dias"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ngày"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d วัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d gün"
+          }
         }
       }
     },
@@ -2538,6 +3666,30 @@
           }
         },
         "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n#MochiLog"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n#MochiLog"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n#MochiLog"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\n#MochiLog"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "\n#MochiLog"
@@ -2595,6 +3747,30 @@
             "state" : "translated",
             "value" : "🔋 電池報告"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🔋 Relatório da bateria"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🔋 Báo cáo pin"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🔋 รายงานแบตเตอรี่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🔋 Pil raporu"
+          }
         }
       }
     },
@@ -2647,6 +3823,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用時間"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo de uso"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thời gian sử dụng"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ระยะเวลาการใช้งาน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanım süresi"
           }
         }
       }
@@ -2701,6 +3901,30 @@
             "state" : "translated",
             "value" : "%d年%d天"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d anos e %d dias"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d năm %d ngày"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ปี %d วัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d yıl %d gün"
+          }
         }
       }
     },
@@ -2753,6 +3977,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "容量設定"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perfil de capacidade"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cấu hình dung lượng"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โปรไฟล์ความจุ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapasite profili"
           }
         }
       }
@@ -2807,6 +4055,30 @@
             "state" : "translated",
             "value" : "eSIM 機型"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo com eSIM"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mẫu dùng eSIM"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รุ่น eSIM"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eSIM modeli"
+          }
         }
       }
     },
@@ -2859,6 +4131,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "實體 SIM 機型（香港及中國大陸版）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelo com SIM físico (Hong Kong / China continental)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mẫu dùng SIM vật lý (Hồng Kông / Trung Quốc đại lục)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รุ่นซิมจริง (ฮ่องกง / จีนแผ่นดินใหญ่)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiziksel SIM modeli (Hong Kong / Çin ana karası)"
           }
         }
       }
@@ -2913,6 +4209,30 @@
             "state" : "translated",
             "value" : "僅單一電芯"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apenas uma célula"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ một cell pin"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เซลล์เดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca tek hücre"
+          }
         }
       }
     },
@@ -2965,6 +4285,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "舊版 MochiLog 在匯入時只儲存了兩個電芯中一個的容量。如果你仍保有原始分析記錄，或已配對的電腦上有該記錄的封存副本，可以重新匯入記錄來還原兩個電芯的總容量。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma versão anterior do MochiLog salvou a capacidade de apenas uma das duas células. Se ainda tiver o log de análise original ou uma cópia no arquivo do computador emparelhado, importe o log novamente para restaurar a capacidade total das duas células."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản MochiLog trước chỉ lưu dung lượng của một trong hai cell pin. Nếu vẫn còn nhật ký phân tích gốc hoặc bản sao trong kho lưu trữ của máy tính đã ghép đôi, hãy nhập lại để khôi phục tổng dung lượng của cả hai cell pin."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MochiLog เวอร์ชันก่อนเก็บความจุเพียงเซลล์เดียวจากสองเซลล์ หากยังมีบันทึกการวิเคราะห์ต้นฉบับหรือสำเนาในคลังของคอมพิวเตอร์ที่จับคู่ไว้ ให้นำเข้าอีกครั้งเพื่อกู้คืนความจุรวมของทั้งสองเซลล์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MochiLog’un önceki bir sürümü iki hücreden yalnızca birinin kapasitesini kaydetti. Özgün analiz günlüğü veya eşlenen bilgisayarın arşivinde bir kopyası duruyorsa iki hücrenin toplam kapasitesini geri yüklemek için günlüğü yeniden içe aktarın."
           }
         }
       }
@@ -3019,6 +4363,30 @@
             "state" : "translated",
             "value" : "只記錄了一個電芯的容量"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Só uma célula da bateria foi registrada"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ một cell pin được ghi lại"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บันทึกข้อมูลแบตเตอรี่ไว้เพียงเซลล์เดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca bir pil hücresi kaydedildi"
+          }
         }
       }
     },
@@ -3068,6 +4436,30 @@
           }
         },
         "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoC"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoC"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoC"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SoC"
+          }
+        },
+        "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "SoC"
@@ -3125,6 +4517,30 @@
             "state" : "translated",
             "value" : "儲存空間"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Armazenamento"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dung lượng lưu trữ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พื้นที่จัดเก็บข้อมูล"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saklama alanı"
+          }
         }
       }
     },
@@ -3177,6 +4593,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每日溫度"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temperatura diária"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhiệt độ trong ngày"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อุณหภูมิรายวัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlük sıcaklık"
           }
         }
       }
@@ -3231,6 +4671,30 @@
             "state" : "translated",
             "value" : "檢視日誌"
           }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver log"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem nhật ký"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดูบันทึก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Günlüğü göster"
+          }
         }
       }
     },
@@ -3283,6 +4747,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電壓"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tensão"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Điện áp"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แรงดันไฟฟ้า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltaj"
           }
         }
       }

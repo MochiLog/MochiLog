@@ -4,6 +4,31 @@ import XCTest
 final class LanguageAndLayoutTests: XCTestCase {
   private var app: XCUIApplication!
 
+  // 撮影と設定画面のテストで同じタブ名を使う。
+  private let screenTitles:
+    [String: (sample: String, details: String, analytics: String, settings: String)] = [
+      "en": ("View Sample Data", "Details", "Analytics", "Settings"),
+      "ja": ("サンプルデータを見る", "詳細", "分析", "設定"),
+      "zh-Hans": ("查看示例数据", "详情", "分析", "设置"),
+      "zh-Hant": ("檢視範例資料", "詳細資訊", "分析", "設定"),
+      "ko": ("샘플 데이터 보기", "세부 정보", "분석", "설정"),
+      "es": ("Ver datos de ejemplo", "Detalles", "Análisis", "Ajustes"),
+      "fr": ("Voir les données d’exemple", "Détails", "Analyse", "Réglages"),
+      "de": ("Beispieldaten ansehen", "Details", "Analyse", "Einstellungen"),
+      "pt-BR": ("Ver dados de exemplo", "Detalhes", "Análise", "Ajustes"),
+      "vi": ("Xem dữ liệu mẫu", "Chi tiết", "Phân tích", "Cài đặt"),
+      "th": ("ดูข้อมูลตัวอย่าง", "รายละเอียด", "การวิเคราะห์", "การตั้งค่า"),
+      "tr": ("Örnek verileri görüntüle", "Ayrıntılar", "Analiz", "Ayarlar"),
+    ]
+
+  private let cancelTitles = [
+    "en": "Cancel", "ja": "キャンセル", "de": "Abbrechen", "es": "Cancelar",
+    "fr": "Annuler", "ko": "취소", "zh-Hans": "取消", "zh-Hant": "取消",
+    "pt-BR": "Cancelar", "vi": "Hủy", "th": "ยกเลิก", "tr": "Vazgeç",
+  ]
+
+  private var testLanguages: [String] { screenTitles.keys.sorted() }
+
   override func setUpWithError() throws {
     continueAfterFailure = false
     app = XCUIApplication()
@@ -19,20 +44,18 @@ final class LanguageAndLayoutTests: XCTestCase {
     app.terminate()
   }
 
+  // 既存の実行スクリプトに合わせて InEightLanguages の名前を維持し、全12言語を検証する。
   func testHomeRecordMultipleDeletionInEightLanguages() {
-    let cancel = [
-      "en": "Cancel", "ja": "キャンセル", "de": "Abbrechen", "es": "Cancelar",
-      "fr": "Annuler", "ko": "취소", "zh-Hans": "取消", "zh-Hant": "取消",
-    ]
-    let delete = [
+    let deleteTitles = [
       "en": "Delete", "ja": "削除", "de": "Löschen", "es": "Eliminar",
       "fr": "Supprimer", "ko": "삭제", "zh-Hans": "删除", "zh-Hant": "刪除",
+      "pt-BR": "Apagar", "vi": "Xóa", "th": "ลบ", "tr": "Sil",
     ]
     let ids = [
       "10000000-0000-0000-0000-000000000001",
       "20000000-0000-0000-0000-000000000002", "30000000-0000-0000-0000-000000000003",
     ]
-    for language in ["en", "ja", "de", "es", "fr", "ko", "zh-Hans", "zh-Hant"] {
+    for language in testLanguages {
       // The existing fixture creates a fresh in-memory store. User records and
       // iCloud data are never deleted by this UI test.
       app.launchEnvironment["MOCHI_DUPLICATE_REVIEW_TEST"] = "1"
@@ -62,7 +85,7 @@ final class LanguageAndLayoutTests: XCTestCase {
       XCTAssertTrue(
         confirmation.staticTexts.containing(NSPredicate(format: "label CONTAINS '2'")).firstMatch
           .exists)
-      confirmation.buttons[cancel[language]!].tap()
+      confirmation.buttons[cancelTitles[language]!].tap()
       for row in rows { XCTAssertTrue(row.exists, "Cancelling must retain every record") }
       app.buttons["home.selection.cancel"].tap()
       XCTAssertTrue(begin.exists, app.debugDescription)
@@ -76,7 +99,7 @@ final class LanguageAndLayoutTests: XCTestCase {
       screenshot("Home selection after cancel \(language)")
       deleteSelection.tap()
       XCTAssertTrue(confirmation.waitForExistence(timeout: 5), app.debugDescription)
-      confirmation.buttons[delete[language]!].tap()
+      confirmation.buttons[deleteTitles[language]!].tap()
       XCTAssertTrue(begin.waitForExistence(timeout: 10), app.debugDescription)
       XCTAssertFalse(rows[0].exists)
       XCTAssertFalse(rows[2].exists)
@@ -93,7 +116,7 @@ final class LanguageAndLayoutTests: XCTestCase {
   }
 
   func testCollectionProgressAndResumeInEightLanguages() {
-    for language in ["en", "ja", "de", "es", "fr", "ko", "zh-Hans", "zh-Hant"] {
+    for language in testLanguages {
       app.launchEnvironment["MOCHI_COLLECTION_PROGRESS_UI"] = "1"
       app.launchArguments = [
         "-hasCompletedTutorial", "YES", "-iCloudSyncEnabled", "NO",
@@ -142,16 +165,14 @@ final class LanguageAndLayoutTests: XCTestCase {
   }
 
   func testDiagnosticLogsInDebugSettingsInEightLanguages() {
-    let titles = [
+    let activityLogTitles = [
       "en": "Activity logs", "ja": "動作ログ", "de": "Aktivitätsprotokolle",
       "es": "Registros de actividad", "fr": "Journaux d’activité", "ko": "활동 로그",
       "zh-Hans": "运行日志", "zh-Hant": "運作日誌",
+      "pt-BR": "Logs de atividade", "vi": "Nhật ký hoạt động", "th": "บันทึกกิจกรรม",
+      "tr": "Etkinlik günlükleri",
     ]
-    let settingsTitles = [
-      "en": "Settings", "ja": "設定", "de": "Einstellungen", "es": "Ajustes",
-      "fr": "Réglages", "ko": "설정", "zh-Hans": "设置", "zh-Hant": "設定",
-    ]
-    for language in ["en", "ja", "de", "es", "fr", "ko", "zh-Hans", "zh-Hant"] {
+    for language in testLanguages {
       app.launchArguments = [
         "-hasCompletedTutorial", "YES", "-showPopupOnLoad", "NO",
         "-iCloudSyncEnabled", "NO", "-appLanguage", language, "-AppleLanguages", "(\(language))",
@@ -159,7 +180,7 @@ final class LanguageAndLayoutTests: XCTestCase {
         "-pcAutomaticCollectionEnabled", "NO", "-localAutomaticCollectionEnabled", "NO",
       ]
       app.launch()
-      let settings = app.buttons[settingsTitles[language]!].firstMatch
+      let settings = app.buttons[screenTitles[language]!.settings].firstMatch
       XCTAssertTrue(settings.waitForExistence(timeout: 15))
       settings.tap()
       if UIDevice.current.userInterfaceIdiom == .pad {
@@ -177,10 +198,11 @@ final class LanguageAndLayoutTests: XCTestCase {
         app.swipeUp()
       }
       XCTAssertTrue(logs.exists && logs.isHittable, app.debugDescription)
-      XCTAssertEqual(logs.label.contains(titles[language]!), true)
+      XCTAssertEqual(logs.label.contains(activityLogTitles[language]!), true)
       logs.tap()
       XCTAssertTrue(
-        app.navigationBars[titles[language]!].waitForExistence(timeout: 10), app.debugDescription)
+        app.navigationBars[activityLogTitles[language]!].waitForExistence(timeout: 10),
+        app.debugDescription)
       XCTAssertEqual(app.navigationBars.count, 1, "Logs must stay within the settings navigation")
       if UIDevice.current.userInterfaceIdiom == .pad {
         XCTAssertTrue(
@@ -199,16 +221,14 @@ final class LanguageAndLayoutTests: XCTestCase {
   }
 
   func testLargeErrorLogsInEightLanguages() {
-    let settingsTitles = [
-      "en": "Settings", "ja": "設定", "de": "Einstellungen", "es": "Ajustes",
-      "fr": "Réglages", "ko": "설정", "zh-Hans": "设置", "zh-Hant": "設定",
-    ]
     let lastPageTitles = [
       "en": "Last page", "ja": "最後のページ", "de": "Letzte Seite",
       "es": "Última página", "fr": "Dernière page", "ko": "마지막 페이지",
       "zh-Hans": "最后一页", "zh-Hant": "最後一頁",
+      "pt-BR": "Última página", "vi": "Trang cuối", "th": "หน้าสุดท้าย",
+      "tr": "Son sayfa",
     ]
-    for language in ["en", "ja", "de", "es", "fr", "ko", "zh-Hans", "zh-Hant"] {
+    for language in testLanguages {
       app.launchEnvironment["MOCHI_ERROR_LOG_UI"] = "1"
       app.launchArguments = [
         "-hasCompletedTutorial", "YES", "-showPopupOnLoad", "NO",
@@ -217,7 +237,7 @@ final class LanguageAndLayoutTests: XCTestCase {
         "-pcAutomaticCollectionEnabled", "NO", "-localAutomaticCollectionEnabled", "NO",
       ]
       app.launch()
-      let settings = app.buttons[settingsTitles[language]!].firstMatch
+      let settings = app.buttons[screenTitles[language]!.settings].firstMatch
       XCTAssertTrue(settings.waitForExistence(timeout: 15))
       settings.tap()
       if UIDevice.current.userInterfaceIdiom == .pad {
@@ -262,27 +282,26 @@ final class LanguageAndLayoutTests: XCTestCase {
   }
 
   func testAutomaticCollectionInEightLanguages() {
-    verifyAutomaticCollectionLanguages([
-      ("en", "Automatic Log Collection"), ("ja", "自動ログ収集"),
-      ("de", "Automatische Protokollerfassung"), ("es", "Recopilación automática de registros"),
-      ("fr", "Collecte automatique des journaux"), ("ko", "자동 로그 수집"), ("zh-Hans", "自动日志收集"),
-      ("zh-Hant", "自動日誌收集"),
-    ])
+    verifyAutomaticCollectionLanguages(testLanguages)
   }
 
   func testAutomaticCollectionSetupGuidanceInEightLanguages() {
-    let titles = [
-      "en": ("Settings", "Setup Required", "Open Setup", "Cancel"),
-      "ja": ("設定", "設定が必要です", "設定へ進む", "キャンセル"),
-      "de": ("Einstellungen", "Einrichtung erforderlich", "Einrichtung öffnen", "Abbrechen"),
-      "es": ("Ajustes", "Configuración necesaria", "Abrir configuración", "Cancelar"),
-      "fr": ("Réglages", "Configuration requise", "Configurer", "Annuler"),
-      "ko": ("설정", "설정 필요", "설정으로 이동", "취소"),
-      "zh-Hans": ("设置", "需要设置", "前往设置", "取消"),
-      "zh-Hant": ("設定", "需要設定", "前往設定", "取消"),
+    let setupTitles: [String: (required: String, open: String)] = [
+      "en": ("Setup Required", "Open Setup"),
+      "ja": ("設定が必要です", "設定へ進む"),
+      "de": ("Einrichtung erforderlich", "Einrichtung öffnen"),
+      "es": ("Configuración necesaria", "Abrir configuración"),
+      "fr": ("Configuration requise", "Configurer"),
+      "ko": ("설정 필요", "설정으로 이동"),
+      "zh-Hans": ("需要设置", "前往设置"),
+      "zh-Hant": ("需要設定", "前往設定"),
+      "pt-BR": ("Configuração necessária", "Abrir configuração"),
+      "vi": ("Cần thiết lập", "Mở phần thiết lập"),
+      "th": ("ต้องตั้งค่า", "เปิดหน้าตั้งค่า"),
+      "tr": ("Kurulum gerekiyor", "Kurulumu aç"),
     ]
-    for language in ["en", "ja", "de", "es", "fr", "ko", "zh-Hans", "zh-Hant"] {
-      let labels = titles[language]!
+    for language in testLanguages {
+      let labels = setupTitles[language]!
       app.launchArguments = [
         "-hasCompletedTutorial", "YES", "-showPopupOnLoad", "NO", "-iCloudSyncEnabled", "NO",
         "-appLanguage", language, "-AppleLanguages", "(\(language))", "-selectedTabIndex", "2",
@@ -290,7 +309,7 @@ final class LanguageAndLayoutTests: XCTestCase {
         "-localAutomaticCollectionEnabled", "NO",
       ]
       app.launch()
-      let settings = app.buttons[labels.0].firstMatch
+      let settings = app.buttons[screenTitles[language]!.settings].firstMatch
       XCTAssertTrue(settings.waitForExistence(timeout: 15), app.debugDescription)
       settings.tap()
       let collection =
@@ -306,23 +325,23 @@ final class LanguageAndLayoutTests: XCTestCase {
       let pc = app.switches["autoCollection.pcToggle"]
       XCTAssertTrue(pc.waitForExistence(timeout: 10), app.debugDescription)
       tapSwitch(pc)
-      let alert = app.alerts[labels.1]
+      let alert = app.alerts[labels.required]
       if !alert.waitForExistence(timeout: 2), pc.value as? String == "0", pc.isHittable {
         // A switch can become accessible before the initial navigation transition ends.
         tapSwitch(pc)
       }
       XCTAssertTrue(alert.waitForExistence(timeout: 5), app.debugDescription)
-      alert.buttons[labels.3].tap()
+      alert.buttons[cancelTitles[language]!].tap()
       XCTAssertEqual(pc.value as? String, "0", "Cancel must undo enabling an unconfigured method")
       let local = app.switches["autoCollection.localToggle"]
       tapSwitch(local)
       XCTAssertTrue(alert.waitForExistence(timeout: 5), app.debugDescription)
-      alert.buttons[labels.3].tap()
+      alert.buttons[cancelTitles[language]!].tap()
       XCTAssertEqual(local.value as? String, "0")
       tapSwitch(local)
       XCTAssertTrue(alert.waitForExistence(timeout: 5))
       screenshot("Setup warning \(language)")
-      alert.buttons[labels.2].tap()
+      alert.buttons[labels.open].tap()
       let fileOptions = app.descendants(matching: .any)["localPairing.fileOptions"].firstMatch
       revealLocalControl(fileOptions)
       fileOptions.tap()
@@ -342,11 +361,7 @@ final class LanguageAndLayoutTests: XCTestCase {
   }
 
   func testPairingPermissionWarningsInEightLanguages() {
-    let settingsTitles = [
-      "en": "Settings", "ja": "設定", "de": "Einstellungen",
-      "es": "Ajustes", "fr": "Réglages", "ko": "설정", "zh-Hans": "设置", "zh-Hant": "設定",
-    ]
-    var cases = ["en", "ja", "de", "es", "fr", "ko", "zh-Hans", "zh-Hant"].map {
+    var cases = testLanguages.map {
       ($0, "local-denied")
     }
     cases += [
@@ -364,7 +379,7 @@ final class LanguageAndLayoutTests: XCTestCase {
         "-pcAutomaticCollectionEnabled", "NO", "-localAutomaticCollectionEnabled", "NO",
       ]
       app.launch()
-      let settings = app.buttons[settingsTitles[language]!].firstMatch
+      let settings = app.buttons[screenTitles[language]!.settings].firstMatch
       XCTAssertTrue(settings.waitForExistence(timeout: 15), app.debugDescription)
       settings.tap()
       let collection =
@@ -398,23 +413,27 @@ final class LanguageAndLayoutTests: XCTestCase {
   }
 
   func testTraditionalChineseAutomaticCollectionControls() {
-    verifyAutomaticCollectionLanguages([("zh-Hant", "自動日誌收集")])
+    verifyAutomaticCollectionLanguages(["zh-Hant"])
   }
 
-  private func verifyAutomaticCollectionLanguages(_ titles: [(String, String)]) {
-    let settingsTitles = [
-      "de": "Einstellungen", "en": "Settings", "es": "Ajustes", "fr": "Réglages", "ja": "設定",
-      "ko": "설정", "zh-Hans": "设置", "zh-Hant": "設定",
+  private func verifyAutomaticCollectionLanguages(_ languages: [String]) {
+    let collectionTitles = [
+      "en": "Automatic Log Collection", "ja": "自動ログ収集",
+      "de": "Automatische Protokollerfassung",
+      "es": "Recopilación automática de registros",
+      "fr": "Collecte automatique des journaux", "ko": "자동 로그 수집", "zh-Hans": "自动日志收集",
+      "zh-Hant": "自動日誌收集", "pt-BR": "Coleta automática de registros",
+      "vi": "Thu thập nhật ký tự động", "th": "การรวบรวมบันทึกอัตโนมัติ",
+      "tr": "Otomatik günlük toplama",
     ]
     let batteryTitles = [
       "en": "Live Battery", "ja": "現在のバッテリー", "de": "Aktueller Akku", "es": "Batería actual",
       "fr": "Batterie actuelle", "ko": "현재 배터리", "zh-Hans": "当前电池", "zh-Hant": "目前電池",
+      "pt-BR": "Bateria em tempo real", "vi": "Pin theo thời gian thực",
+      "th": "สถานะแบตเตอรี่แบบเรียลไทม์", "tr": "Anlık pil durumu",
     ]
-    let cancelTitles = [
-      "en": "Cancel", "ja": "キャンセル", "de": "Abbrechen", "es": "Cancelar", "fr": "Annuler",
-      "ko": "취소", "zh-Hans": "取消", "zh-Hant": "取消",
-    ]
-    for (language, title) in titles {
+    for language in languages {
+      let title = collectionTitles[language]!
       app.launchArguments = [
         "-hasCompletedTutorial", "YES", "-showPopupOnLoad", "NO",
         "-appLanguage", language, "-AppleLanguages", "(\(language))", "-selectedTabIndex", "2",
@@ -423,7 +442,7 @@ final class LanguageAndLayoutTests: XCTestCase {
         "-localAutomaticCollectionEnabled", "NO",
       ]
       app.launch()
-      let settings = app.buttons[settingsTitles[language]!].firstMatch
+      let settings = app.buttons[screenTitles[language]!.settings].firstMatch
       XCTAssertTrue(settings.waitForExistence(timeout: 15))
       settings.tap()
       let collection =
@@ -897,6 +916,38 @@ final class LanguageAndLayoutTests: XCTestCase {
     captureStoreScreens(language: "zh-Hant", locale: "zh_Hant")
   }
 
+  func testStoreScreenshotsKorean() {
+    captureStoreScreens(language: "ko", locale: "ko_KR")
+  }
+
+  func testStoreScreenshotsSpanish() {
+    captureStoreScreens(language: "es", locale: "es_MX")
+  }
+
+  func testStoreScreenshotsFrench() {
+    captureStoreScreens(language: "fr", locale: "fr_FR")
+  }
+
+  func testStoreScreenshotsGerman() {
+    captureStoreScreens(language: "de", locale: "de_DE")
+  }
+
+  func testStoreScreenshotsPortugueseBrazil() {
+    captureStoreScreens(language: "pt-BR", locale: "pt_BR")
+  }
+
+  func testStoreScreenshotsVietnamese() {
+    captureStoreScreens(language: "vi", locale: "vi_VN")
+  }
+
+  func testStoreScreenshotsThai() {
+    captureStoreScreens(language: "th", locale: "th_TH")
+  }
+
+  func testStoreScreenshotsTurkish() {
+    captureStoreScreens(language: "tr", locale: "tr_TR")
+  }
+
   private func captureStoreScreens(language: String, locale: String) {
     XCUIDevice.shared.appearance = .dark
     app.launchEnvironment["MOCHI_STORE_SCREENSHOTS"] = "1"
@@ -908,13 +959,7 @@ final class LanguageAndLayoutTests: XCTestCase {
       "-selectedTabIndex", "0", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
     ]
     app.launch()
-    let labels: [String: (sample: String, details: String, analytics: String, settings: String)] = [
-      "en": ("View Sample Data", "Details", "Analytics", "Settings"),
-      "ja": ("サンプルデータを見る", "詳細", "分析", "設定"),
-      "zh-Hans": ("查看示例数据", "详情", "分析", "设置"),
-      "zh-Hant": ("檢視範例資料", "詳細資訊", "分析", "設定"),
-    ]
-    let titles = labels[language]!
+    let titles = screenTitles[language]!
     let sample = app.buttons[titles.sample]
     if sample.waitForExistence(timeout: 5) { sample.tap() }
     let record = app.buttons.matching(
@@ -1476,17 +1521,15 @@ final class LanguageAndLayoutTests: XCTestCase {
   }
 
   func testDeviceCatalogSettingsInEightLanguages() {
-    let settingsNames = [
-      "en": "Settings", "ja": "設定", "de": "Einstellungen", "es": "Ajustes",
-      "fr": "Réglages", "ko": "설정", "zh-Hans": "设置", "zh-Hant": "設定",
-    ]
     let checkNames = [
       "en": "Check for updates now", "ja": "今すぐ更新を確認",
       "de": "Jetzt nach Updates suchen", "es": "Buscar actualizaciones ahora",
       "fr": "Rechercher une mise à jour", "ko": "지금 업데이트 확인",
       "zh-Hans": "立即检查更新", "zh-Hant": "立即檢查更新",
+      "pt-BR": "Buscar atualizações agora", "vi": "Kiểm tra bản cập nhật ngay",
+      "th": "ตรวจหารายการอัปเดตตอนนี้", "tr": "Güncellemeleri şimdi denetle",
     ]
-    for language in ["en", "ja", "de", "es", "fr", "ko", "zh-Hans", "zh-Hant"] {
+    for language in testLanguages {
       app.launchArguments = [
         "-hasCompletedTutorial", "YES", "-showPopupOnLoad", "NO", "-iCloudSyncEnabled", "NO",
         "-appLanguage", language, "-AppleLanguages", "(\(language))",
@@ -1495,7 +1538,7 @@ final class LanguageAndLayoutTests: XCTestCase {
       ]
       app.launch()
       let settings = app.descendants(matching: .any)
-        .matching(NSPredicate(format: "label == %@", settingsNames[language]!)).firstMatch
+        .matching(NSPredicate(format: "label == %@", screenTitles[language]!.settings)).firstMatch
       XCTAssertTrue(settings.waitForExistence(timeout: 15), app.debugDescription)
       settings.tap()
       let advanced =

@@ -1,0 +1,7 @@
+4.4.0
+
+• Ao atualizar a lista de dispositivos automaticamente, o app tenta primeiro o espelho do site oficial. Se não conseguir acessá-lo, usa o GitHub.
+• Adicionamos links para o guia oficial e o suporte nos Ajustes.
+• Melhoramos o suporte ao chinês simplificado e tradicional.
+
+Experimente também os recursos da versão 4.3.0. O MochiLog reconhece as duas células da bateria do iPhone Duo e arquiva os logs de análise originais com alta compactação e sem perda de dados. Você pode refazer a análise, apagar logs individualmente ou exportá-los em um arquivo ZIP.

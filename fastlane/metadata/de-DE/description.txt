@@ -1,0 +1,19 @@
+Mit MochiLog verfolgst du anhand der Analysedateien von iPhone, iPad und Apple Watch, wie sich deine Batterien verändern.
+
+Im Verlauf und in den Diagrammen für jedes Gerät siehst du Kapazität, Ladezyklen, Temperatur und weitere verfügbare Protokolldaten. Du kannst mehrere Dateien importieren, mehrere Einträge auf einmal auswählen und löschen sowie deine Daten exportieren und importieren. Mit der optionalen iCloud-Synchronisierung teilst du Einträge zwischen Geräten mit demselben Apple Account.
+
+Automatische Protokollerfassung seit Version 4.0.0
+Kopple dein Gerät mit der Begleit-App für Mac oder Windows. So erhältst du die täglich vom Computer erfassten Analysedateien verschlüsselt. Dein Mobilgerät wertet sie aus und erstellt die Einträge. Auch auf dem iPhone gespeicherte Protokolle der Apple Watch werden unterstützt. Der manuelle Import ist weiterhin ohne Computer möglich.
+
+Der optionale Tab „Aktueller Akku“ zeigt die aktuelle Kapazität, die Anzahl der Ladezyklen, weitere verfügbare Messwerte und den Zeitpunkt der letzten Abfrage. Diese Werte werden weder im Verlauf noch in iCloud gespeichert.
+
+Die Erfassung direkt auf dem Gerät ist eine optionale experimentelle Funktion. Sie erfordert eine kompatible Verbindung über ein lokales VPN oder einen Reflektor sowie eine Kopplung auf Betriebssystemebene. Du kannst sie unabhängig von der PC-Übertragung aktivieren. Die App versucht, Daten im Hintergrund abzurufen, wenn das System es erlaubt. Zeitpunkt und Häufigkeit können variieren.
+
+Voraussetzungen
+• Einträge verwalten: iOS oder iPadOS 16 oder neuer
+• iCloud-Synchronisierung: ab Version 17
+• PC-Übertragung: ab Version 27 mit macOS 27 oder neuer bzw. Windows 11
+• Erfassung auf dem Gerät: ab Version 17. Für die erste Kopplung ohne Computer sind Version 27 oder neuer und der Entwicklermodus erforderlich
+• Für die tägliche Erfassung muss das Gerät entsperrt sein und bereits Analysedaten erzeugt haben
+
+Verfügbar auf Deutsch, Japanisch, Englisch, Chinesisch (vereinfacht und traditionell), Koreanisch, Spanisch und Französisch. Trinkgelder sind freiwillig. Die Messwerte dienen zur Orientierung und ersetzen weder die Diagnose von Apple noch Hinweise zu Reparatur und Garantie.

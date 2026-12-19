@@ -4,7 +4,7 @@ require "open3"
 
 module ReleaseLocales
   REQUIRED = %w[ja en-US].freeze
-  OPTIONAL = %w[zh-Hans zh-Hant].freeze
+  OPTIONAL = %w[zh-Hans zh-Hant ko es-MX fr-FR de-DE pt-BR vi th tr].freeze
 
   # App Store では既存の翻訳だけを扱い、必須言語の欠落は書き込み前に検出する。
   def self.store(available)
@@ -13,7 +13,7 @@ module ReleaseLocales
     REQUIRED + (OPTIONAL & available)
   end
 
-  # 日英の画像検証は常に実行する。中国語は端末別にコミット済みの PNG がある場合だけ対象とする。
+  # 日英の画像検証は常に実行する。任意言語は端末別にコミット済みの PNG がある場合だけ対象とする。
   def self.assets?(device, locale)
     return true if REQUIRED.include?(locale)
     committed_folders.include?("fastlane/store-assets/#{device}/#{locale}")

@@ -1,0 +1,7 @@
+4.4.0
+
+• La actualización automática de la lista de dispositivos primero consulta la copia del sitio oficial y, si no se puede conectar, recurre a GitHub.
+• Agregamos enlaces a la guía oficial y al soporte en Ajustes.
+• Mejoramos la compatibilidad con el chino simplificado y tradicional.
+
+Prueba también las novedades de la versión 4.3.0. MochiLog reconoce las dos celdas de la batería del iPhone Duo y guarda los archivos de análisis originales con una alta compresión sin pérdida. Puedes volver a analizarlos, eliminarlos individualmente o exportarlos en un archivo ZIP.

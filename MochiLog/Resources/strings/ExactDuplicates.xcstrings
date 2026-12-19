@@ -50,6 +50,30 @@
             "state": "translated",
             "value": "檢查重複記錄"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar registros duplicados"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem lại bản ghi trùng lặp"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบบันทึกที่ซ้ำกัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yinelenen kayıtları incele"
+          }
         }
       }
     },
@@ -101,6 +125,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "只顯示日誌內容完全相同的記錄。日期、裝置識別碼或測量值不同的記錄不會列出。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só aparecem registros com detalhes de log idênticos. Registros com datas, dispositivos, identificadores de dispositivo físico ou medições diferentes ficam de fora."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ hiển thị các bản ghi có chi tiết nhật ký giống hệt nhau. Các bản ghi khác ngày, thiết bị, mã định danh thiết bị vật lý hoặc số đo sẽ bị loại trừ."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แสดงเฉพาะบันทึกที่มีรายละเอียดเหมือนกันทุกประการ โดยไม่รวมบันทึกที่มีวันที่ อุปกรณ์ รหัสประจำเครื่อง หรือค่าที่วัดได้ต่างกัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca günlük ayrıntıları birebir aynı olan kayıtlar gösterilir. Tarihi, aygıtı, fiziksel aygıt kimliği veya ölçümleri farklı olanlar hariç tutulur."
           }
         }
       }
@@ -154,6 +202,30 @@
             "state": "translated",
             "value": "沒有完全相同的重複記錄"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma duplicata exata encontrada"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tìm thấy bản ghi trùng khớp hoàn toàn"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่พบบันทึกที่ซ้ำกันทุกประการ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birebir aynı kayıt bulunamadı"
+          }
         }
       }
     },
@@ -205,6 +277,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$d 組，額外記錄 %2$d 筆"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d grupos, %2$d registros extras"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d nhóm, %2$d bản ghi thừa"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d กลุ่ม มีบันทึกเกินมา %2$d รายการ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d grup, %2$d fazla kayıt"
           }
         }
       }
@@ -258,6 +354,30 @@
             "state": "translated",
             "value": "全選"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecionar tudo"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn tất cả"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เลือกทั้งหมด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tümünü seç"
+          }
         }
       }
     },
@@ -309,6 +429,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消全選"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desmarcar tudo"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bỏ chọn tất cả"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เลิกเลือกทั้งหมด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm seçimleri kaldır"
           }
         }
       }
@@ -362,6 +506,30 @@
             "state": "translated",
             "value": "%1$d 次循環 · 實測 %2$d mAh · 標稱 %3$d mAh"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d ciclos · bruta %2$d mAh · nominal %3$d mAh"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d chu kỳ · thô %2$d mAh · danh định %3$d mAh"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d รอบ · ค่าดิบ %2$d mAh · ค่าระบุ %3$d mAh"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$d devir · ham %2$d mAh · nominal %3$d mAh"
+          }
         }
       }
     },
@@ -413,6 +581,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "%d 筆相同"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d cópias"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d bản sao"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d สำเนา"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d kopya"
           }
         }
       }
@@ -466,6 +658,30 @@
             "state": "translated",
             "value": "刪除 %d 筆額外記錄"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover %d registros extras"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa %d bản ghi thừa"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบบันทึกส่วนเกิน %d รายการ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fazladan %d kaydı sil"
+          }
         }
       }
     },
@@ -517,6 +733,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "刪除前會再次檢查，每組一律保留一筆記錄。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os registros são verificados novamente antes da exclusão. Uma cópia de cada grupo é sempre mantida."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các bản ghi sẽ được kiểm tra lại ngay trước khi xóa. Mỗi nhóm luôn giữ lại một bản."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ระบบจะตรวจสอบบันทึกอีกครั้งก่อนลบและเก็บไว้กลุ่มละหนึ่งสำเนาเสมอ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayıtlar silinmeden hemen önce tekrar kontrol edilir. Her grupta mutlaka bir kopya saklanır."
           }
         }
       }
@@ -570,6 +810,30 @@
             "state": "translated",
             "value": "儲存清理前備份"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar backup antes da limpeza"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu bản sao lưu trước khi dọn dẹp"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สำรองข้อมูลก่อนล้าง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizlemeden önce yedekle"
+          }
         }
       }
     },
@@ -621,6 +885,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "清理前已將所有記錄儲存為 YAML。需要時可匯出至「檔案」。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todos os registros foram salvos em YAML antes da limpeza. Se precisar, exporte o backup para o app Arquivos."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tất cả bản ghi đã được lưu ở định dạng YAML trước khi dọn dẹp. Bạn có thể xuất bản sao lưu vào ứng dụng Tệp nếu cần."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เก็บบันทึกทั้งหมดเป็นไฟล์ YAML แล้วก่อนล้างข้อมูล หากต้องการ คุณสามารถส่งออกสำเนาสำรองไปยังแอปไฟล์ได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizlikten önce tüm kayıtlar YAML biçiminde kaydedildi. Gerekirse yedeği Dosyalar’a aktarın."
           }
         }
       }
@@ -674,6 +962,30 @@
             "state": "translated",
             "value": "刪除所選重複記錄？"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover as duplicatas selecionadas?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa các bản trùng lặp đã chọn?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบรายการซ้ำที่เลือกหรือไม่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçilen yinelenen kayıtlar silinsin mi?"
+          }
         }
       }
     },
@@ -725,6 +1037,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "建立完整備份後將刪除 %d 筆額外記錄。每組保留一筆，刪除會透過 iCloud 同步到其他裝置。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Após um backup completo, serão removidos %d registros extras. Uma cópia de cada grupo será mantida. A exclusão será sincronizada com os outros dispositivos pelo iCloud."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sau khi sao lưu toàn bộ, ứng dụng sẽ xóa %d bản ghi thừa và giữ lại một bản trong mỗi nhóm. Thao tác xóa sẽ đồng bộ hóa với các thiết bị khác qua iCloud."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หลังจากสำรองข้อมูลทั้งหมดแล้ว ระบบจะลบบันทึกส่วนเกิน %d รายการ โดยเก็บไว้กลุ่มละหนึ่งสำเนา การลบจะมีผลกับอุปกรณ์อื่นที่เชื่อมข้อมูลผ่าน iCloud ด้วย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tam yedek oluşturulduktan sonra %d fazla kayıt silinecek. Her grupta bir kopya kalacak. Silme işlemi iCloud üzerinden diğer aygıtlarla eşzamanlanacak."
           }
         }
       }
@@ -778,6 +1114,30 @@
             "state": "translated",
             "value": "已刪除 %d 筆額外記錄。"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registros extras removidos: %d."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã xóa %d bản ghi thừa."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบบันทึกส่วนเกินแล้ว %d รายการ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d fazla kayıt silindi."
+          }
         }
       }
     },
@@ -829,6 +1189,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "檢查 %d 筆完全重複的記錄"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar %d registros idênticos"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem lại %d bản ghi trùng khớp hoàn toàn"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบบันทึกที่ซ้ำกันทุกประการ %d รายการ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birebir aynı olan %d kaydı incele"
           }
         }
       }
@@ -882,6 +1266,30 @@
             "state": "translated",
             "value": "整理異常與重複的歷史記錄"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar registros desatualizados ou anômalos"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem lại bản ghi lỗi thời hoặc bất thường"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบบันทึกที่ล้าสมัยหรือผิดปกติ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eski veri içeren veya anormal kayıtları incele"
+          }
         }
       }
     },
@@ -933,6 +1341,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "顯示日期較新但內容仍為過去日期的重複記錄，以及數值異常回退的記錄。重複的歷史資料會保留最早的原始記錄，僅刪除後續重複項；異常回退記錄將刪除所列的全部日期。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra registros salvos com uma data mais recente, mas com os mesmos dados de um dia anterior, e registros com quedas anormais nos valores. Para dados repetidos, o registro original mais antigo é mantido. Para quedas anormais, todas as datas listadas são removidas."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị các bản ghi mang ngày mới hơn nhưng dữ liệu không thay đổi so với ngày trước đó, cùng các bản ghi có giá trị giảm bất thường. Với dữ liệu lặp lại, bản ghi gốc sớm nhất được giữ lại. Với giá trị giảm bất thường, bản ghi của tất cả các ngày trong danh sách sẽ bị xóa."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แสดงบันทึกที่ลงวันที่ใหม่แต่ใช้ข้อมูลเดิมจากวันก่อน และบันทึกที่ค่าลดลงผิดปกติ กรณีข้อมูลซ้ำจะเก็บบันทึกต้นฉบับที่เก่าที่สุดไว้ ส่วนกรณีค่าลดลงผิดปกติจะลบบันทึกของทุกวันที่แสดง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha yeni bir tarihle kaydedildiği hâlde önceki bir günün verilerini aynen içeren kayıtları ve değerleri olağan dışı düşen kayıtları gösterir. Tekrarlanan verilerde en eski özgün kayıt korunur. Olağan dışı düşüşlerde listelenen tüm tarihler silinir."
           }
         }
       }
@@ -986,6 +1418,30 @@
             "state": "translated",
             "value": "未發現需要整理的異常或重複歷史記錄"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum registro desatualizado ou anômalo"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tìm thấy bản ghi lỗi thời hoặc bất thường"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่พบบันทึกที่ล้าสมัยหรือผิดปกติ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eski veri içeren veya anormal kayıt bulunamadı"
+          }
         }
       }
     },
@@ -1037,6 +1493,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "%d 組中有 %d 筆待整理記錄"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Há %d grupos com %d registros para limpar"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Có %d nhóm với %d bản ghi cần dọn dẹp"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "พบ %d กลุ่ม มีบันทึกที่ต้องล้าง %d รายการ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d grupta temizlenecek %d kayıt var"
           }
         }
       }
@@ -1090,6 +1570,30 @@
             "state": "translated",
             "value": "原始記錄（保留）：%@"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original (mantido): %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản gốc (giữ lại): %@"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ต้นฉบับ (เก็บไว้): %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özgün kayıt (korunacak): %@"
+          }
         }
       }
     },
@@ -1141,6 +1645,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "待刪除日期：%@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datas a remover: %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ngày cần xóa: %@"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "วันที่ที่จะลบ: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silinecek tarihler: %@"
           }
         }
       }
@@ -1194,6 +1722,30 @@
             "state": "translated",
             "value": "-%d筆"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "-%d"
+          }
         }
       }
     },
@@ -1245,6 +1797,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "刪除所選的待整理記錄？"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover os registros selecionados?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa các bản ghi đã chọn?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบบันทึกที่เลือกหรือไม่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçilen kayıtlar silinsin mi?"
           }
         }
       }
@@ -1298,6 +1874,30 @@
             "state": "translated",
             "value": "將刪除所選的 %d 筆記錄（重複的歷史資料會保留最早的原始記錄）。刪除前會自動建立 YAML 備份。"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar %d registros selecionados? Se os dados se repetirem, o registro original mais antigo será mantido. Um backup em YAML será criado antes da exclusão."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa %d bản ghi đã chọn? Với dữ liệu lặp lại, bản ghi gốc sớm nhất sẽ được giữ lại. Bản sao lưu YAML sẽ được tạo trước khi xóa."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ลบบันทึกที่เลือก %d รายการหรือไม่ หากข้อมูลซ้ำจะเก็บบันทึกต้นฉบับที่เก่าที่สุดไว้ ระบบจะสร้างข้อมูลสำรองแบบ YAML ก่อนลบ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçilen %d kayıt silinsin mi? Tekrarlanan verilerde en eski özgün kayıt korunacak. Silmeden önce bir YAML yedeği oluşturulacak."
+          }
         }
       }
     },
@@ -1350,6 +1950,30 @@
             "state": "translated",
             "value": "發現 %d 筆重複的歷史資料或異常記錄，可檢視並整理。"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Há %d registros de bateria desatualizados ou anômalos. Toque para revisar e limpar."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tìm thấy %d bản ghi pin lỗi thời hoặc bất thường. Chạm để xem lại và dọn dẹp."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "พบบันทึกแบตเตอรี่ที่ล้าสมัยหรือผิดปกติ %d รายการ แตะเพื่อตรวจสอบและล้างข้อมูล"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eski veri içeren veya anormal %d pil kaydı bulundu. İnceleyip temizlemek için dokunun."
+          }
         }
       }
     },
@@ -1401,6 +2025,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "異常回退記錄（缺少環境資料，所列記錄將全部刪除）"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registros com queda anormal nos valores (faltam dados de telemetria, todos os itens listados serão removidos)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản ghi có giá trị giảm bất thường (thiếu dữ liệu đo từ xa, sẽ xóa toàn bộ danh sách)"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกที่ค่าลดลงผิดปกติ (ขาดข้อมูลการวัด ระบบจะลบทุกรายการที่แสดง)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değerleri olağan dışı düşen kayıtlar (telemetri eksik, listedekilerin tümü silinecek)"
           }
         }
       }

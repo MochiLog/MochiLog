@@ -1,0 +1,19 @@
+MochiLog, iPhone, iPad ve Apple Watch analiz dosyalarını kullanarak pilinizdeki değişimleri kaydetmenizi sağlar.
+
+Her aygıtın geçmişinde ve grafiklerinde kapasiteyi, devir sayısını, sıcaklığı ve günlükteki diğer verileri inceleyin. Birden fazla dosyayı içe aktarabilir, kayıtları topluca seçip silebilir, verilerinizi dışa veya içe aktarabilirsiniz. İsteğe bağlı iCloud eşzamanlamayı açtığınızda kayıtlarınız aynı Apple Hesabını kullanan aygıtlar arasında paylaşılır.
+
+4.0.0 sürümüyle gelen otomatik günlük toplama
+Mac veya Windows yardımcı uygulamasıyla eşleyerek bilgisayarınızın her gün topladığı analiz dosyalarını şifreli olarak alın. Analiz ve kayıt oluşturma işlemleri mobil aygıtınızda yapılır. iPhone’da saklanan Apple Watch günlükleri de desteklenir. Bilgisayar olmadan elle içe aktarmaya devam edebilirsiniz.
+
+İsteğe bağlı Anlık Pil sekmesinde güncel kapasiteyi, devir sayısını, diğer mevcut ölçümleri ve verilerin son alındığı saati görebilirsiniz. Bu değerler geçmişe veya iCloud’a kaydedilmez.
+
+Aygıtta veri toplama, uyumlu bir yerel VPN/yansıtıcı bağlantısı ve işletim sistemi eşlemesi gerektiren, isteğe bağlı deneysel bir özelliktir. Bilgisayarla veri aktarımı özelliğinden bağımsız olarak açılabilir. Uygulama, işletim sistemi izin verdiğinde arka planda veri almayı dener. İşlemin zamanı ve sıklığı garanti edilmez.
+
+Gereksinimler
+• Temel kayıt yönetimi: iOS/iPadOS 16 veya sonrası
+• iCloud eşzamanlama: sürüm 17 veya sonrası
+• Bilgisayardan aktarım: sürüm 27 veya sonrası ile macOS 27 veya sonrası ya da Windows 11
+• Aygıtta veri toplama: sürüm 17 veya sonrası. İlk eşlemeyi yalnızca aygıtta yapmak için sürüm 27 veya sonrası ve Geliştirici Modu gerekir
+• Günlüklerin her gün toplanabilmesi için aygıtın kilidi açık olmalı ve analiz verileri oluşturulmuş olmalıdır
+
+Japonca, İngilizce, Basitleştirilmiş Çince, Geleneksel Çince, Korece, İspanyolca, Fransızca ve Almanca desteklenir. Bahşiş vermek isteğe bağlıdır. Ölçümler bilgi amaçlıdır ve Apple’ın tanılarının veya onarım ve garanti konusundaki yönlendirmelerinin yerini tutmaz.
