@@ -227,31 +227,54 @@ def png_has_color(path):
 
 def set_duo_hinge(device, screen):
     action, display = {"inner": ("open", 3), "outer": ("close", 1)}[screen]
-    print(f"Duo: {action} (display {display})", flush=True)
-    run(str(duo_hinge_binary()), device, action)
+    label = f"Duo {screen} display {display}"
     with tempfile.TemporaryDirectory() as directory:
         image = Path(directory) / "display.png"
-        deadline = time.monotonic() + 10
-        reason = "black screenshot"
-        while (remaining := deadline - time.monotonic()) > 0:
+
+        def display_has_color(timeout):
             try:
                 run(
                     "xcrun", "simctl", "io", device, "screenshot", f"--display={display}",
-                    str(image), capture_output=True, timeout=remaining,
+                    str(image), capture_output=True, timeout=timeout,
                 )
-                if png_has_color(image):
+                return png_has_color(image)
+            finally:
+                image.unlink(missing_ok=True)
+
+        try:
+            active = display_has_color(45)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            active = False
+        if active:
+            print(f"{label}: already active", flush=True)
+            apply_capture_ui(device)
+            return
+
+        print(f"{label}: {action}", flush=True)
+        hinge = (str(duo_hinge_binary()), device, action)
+        run(*hinge)
+        started = time.monotonic()
+        deadline = started + 90
+        retried = False
+        reason = "black screenshot"
+        while (remaining := deadline - time.monotonic()) > 0:
+            try:
+                if display_has_color(remaining):
                     break
                 reason = "black screenshot"
             except subprocess.CalledProcessError as error:
                 reason = error.stderr.strip() or str(error)
             except subprocess.TimeoutExpired:
-                raise RuntimeError(f"Duo {screen} display {display}: screenshot timed out") from None
-            finally:
-                image.unlink(missing_ok=True)
+                raise RuntimeError(f"{label}: screenshot timed out") from None
+            if not retried and started + 20 <= time.monotonic() < deadline:
+                print(f"{label}: retrying hinge", flush=True)
+                run(*hinge)
+                retried = True
             time.sleep(max(0, min(0.25, deadline - time.monotonic())))
         else:
-            raise RuntimeError(f"Duo {screen} display {display} not ready after 10s: {reason}")
+            raise RuntimeError(f"{label} not ready after 90s: {reason}")
 
+    print(f"{label}: ready", flush=True)
     # 画面切替で外観やステータスバーがリセットされる場合に備える。
     apply_capture_ui(device)
 

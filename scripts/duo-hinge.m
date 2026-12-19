@@ -71,7 +71,7 @@ static xpc_connection_t connectHinge(NSUUID *udid) {
     xpc_connection_set_event_handler(connection, ^(__unused xpc_object_t event) {});
     xpc_connection_resume(connection);
     // dtuhidd が仮想 HID サービスを backboardd に登録するまで初回イベントを送らない。
-    [NSThread sleepForTimeInterval:0.5];
+    [NSThread sleepForTimeInterval:1.5];
     return connection;
 }
 
