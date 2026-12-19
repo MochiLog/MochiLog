@@ -19375,6 +19375,83 @@
         }
       }
     },
+    "raw_archive_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解析ログ原本を端末内に圧縮保管し、再解析やZIP書き出しができます"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Store compressed original analytics logs on this device for reanalysis and ZIP export"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "분석 로그 원본을 이 기기에 압축 보관하고 다시 분석하거나 ZIP으로 내보낼 수 있습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将原始分析日志压缩保存在本机，以便重新分析或导出为 ZIP"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將原始分析記錄壓縮儲存在此裝置上，以便重新分析或匯出為 ZIP"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimir y guardar los registros originales en este dispositivo para volver a analizarlos o exportarlos en ZIP"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compresser et conserver les journaux d’origine sur cet appareil pour les réanalyser ou les exporter en ZIP"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originalprotokolle für eine erneute Analyse oder den ZIP-Export komprimiert auf diesem Gerät speichern"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compactar e salvar os logs originais neste dispositivo para analisá-los novamente ou exportá-los em ZIP"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nén và lưu nhật ký gốc trên thiết bị này để phân tích lại hoặc xuất dưới dạng ZIP"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บีบอัดและเก็บบันทึกต้นฉบับไว้ในอุปกรณ์นี้เพื่อวิเคราะห์อีกครั้งหรือส่งออกเป็นไฟล์ ZIP"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özgün günlükleri yeniden analiz etmek veya ZIP olarak dışa aktarmak için bu aygıtta sıkıştırarak sakla"
+          }
+        }
+      }
+    },
     "raw_archive_count" : {
       "extractionState" : "manual",
       "localizations" : {

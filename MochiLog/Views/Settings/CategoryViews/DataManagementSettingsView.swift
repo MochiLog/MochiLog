@@ -21,9 +21,7 @@ struct DataManagementSettingsView: View {
 
   var body: some View {
     VStack(spacing: 16) {
-      NavigationLink(destination: RawLogArchiveView()) {
-        Label(L10n.string("raw_archive_title", table: "Settings"), systemImage: "archivebox")
-      }
+      rawArchiveSection
       exportSection
       importSection
 
@@ -41,6 +39,40 @@ struct DataManagementSettingsView: View {
       if let selected = deletingDeviceId, !devices.contains(selected) {
         deletingDeviceId = nil
       }
+    }
+  }
+
+  // MARK: - 解析ログの圧縮保管セクション
+  private var rawArchiveSection: some View {
+    GroupBox {
+      NavigationLink(destination: RawLogArchiveView()) {
+        HStack(spacing: 20) {
+          Image(systemName: "archivebox.fill")
+            .font(.system(size: 36))
+            .foregroundStyle(appSettings.accentColor.color)
+            .frame(width: 60)
+
+          VStack(alignment: .leading, spacing: 4) {
+            Text(L10n.string("raw_archive_title", table: "Settings"))
+              .font(.headline)
+              .foregroundStyle(.primary)
+
+            Text(L10n.string("raw_archive_description", table: "Settings"))
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+          }
+
+          Spacer()
+
+          Image(systemName: "chevron.right")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .padding(.vertical, 8)
+      }
+      .buttonStyle(.plain)
     }
   }
 
