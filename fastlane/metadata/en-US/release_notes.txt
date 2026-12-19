@@ -1,10 +1,7 @@
-4.2.0
+4.3.0
 
-• Refreshed the UI across Home, Records, Analytics, and Settings for cleaner hierarchy and readability.
-• Added a setting to display battery temperatures in Celsius (°C) or Fahrenheit (°F) in Settings → General → Temperature Unit.
-• Optimized log parsing, chart rendering, and iPad Home scrolling for smoother overall performance.
-• Fixed issues where earlier cached data could be saved under a newer date, and where anomalous values on devices such as Apple Watch could cause jagged analytics charts.
-• Added a review screen with automatic YAML backup to inspect and clean up existing stale or anomalous records (with automatic repair when original logs remain in the Mac/Windows archive).
-• Fixed an issue on iOS 27 and later where the battery first-use date could be omitted from daily records.
-• Improved iCloud sync reliability so changes reflect more consistently across devices.
+• Added dual-cell battery support for devices such as iPhone Duo, accurately combining both cells for nominal capacity, raw capacity, cycle count, and related metrics.
+• Added per-cell "Battery 1" and "Battery 2" breakdowns in the record detail view.
+• Added a notice for past records that were previously saved with only one cell. When paired with MochiLog Mac 1.0.10 or MochiLog Windows 1.0.10, archived logs are automatically resent once to repair affected records.
+• Improved RAM capacity display in device information (for example, displaying 11.5 GB as 12 GB).
 • Other bug fixes.
