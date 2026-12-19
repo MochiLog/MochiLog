@@ -27,6 +27,11 @@
 | .NET / Windows | Mac側.NET SDK起動、Windows PCへのSSHと同PCの.NET SDKを確認 |
 | Tailscale | このMacで接続中であることを確認 |
 
+### Web開発環境の更新履歴
+
+- 2026-11-14 に Node 26.13.1 と pnpm 12.18.0 へ移行。
+- 2026-12-20 に Node 26.15.1 と pnpm 12.30.1 へ更新。MochiLog-Web の `package.json` と照合し、ビルドと画面テスト119件の成功を確認。
+
 ## 検証結果
 
 | 対象 | 結果 |
