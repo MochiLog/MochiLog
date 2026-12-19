@@ -1,5 +1,6 @@
 4.4.0
 
+• Brezilya Portekizcesi, Vietnamca, Tayca ve Türkçe eklendi. MochiLog artık 12 dili destekliyor.
 • Aygıt listesi otomatik olarak güncellenirken önce resmî web sitesindeki kopya deneniyor. Bu kopyaya erişilemezse GitHub’a geçiliyor.
 • Ayarlar’a resmî kılavuz ve destek bağlantıları eklendi.
 • Basitleştirilmiş ve Geleneksel Çince desteği iyileştirildi.

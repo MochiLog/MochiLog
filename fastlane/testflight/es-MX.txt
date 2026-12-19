@@ -1,5 +1,6 @@
 4.4.0
 
+• Agregamos portugués de Brasil, vietnamita, tailandés y turco. MochiLog ya está disponible en 12 idiomas.
 • La actualización automática de la lista de dispositivos primero consulta la copia del sitio oficial y, si no se puede conectar, recurre a GitHub.
 • Agregamos enlaces a la guía oficial y al soporte en Ajustes.
 • Mejoramos la compatibilidad con el chino simplificado y tradicional.

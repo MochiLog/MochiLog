@@ -1,5 +1,6 @@
 4.4.0
 
+• MochiLog ist jetzt in 12 Sprachen verfügbar. Neu sind brasilianisches Portugiesisch, Vietnamesisch, Thailändisch und Türkisch.
 • Beim automatischen Aktualisieren der Geräteliste greift MochiLog zuerst auf den Spiegelserver der offiziellen Website zu. Ist dieser nicht erreichbar, wechselt die App zu GitHub.
 • In den Einstellungen findest du jetzt Links zur offiziellen Anleitung und zum Support.
 • Die Unterstützung für vereinfachtes und traditionelles Chinesisch wurde verbessert.

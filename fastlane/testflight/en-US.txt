@@ -1,5 +1,6 @@
 4.4.0
 
+• MochiLog is now available in 12 languages, with the addition of Brazilian Portuguese, Vietnamese, Thai, and Turkish.
 • Automatic device list updates now try the mirror on the official website first and switch to GitHub if the mirror is unreachable.
 • Added links to the official guide and support in Settings.
 • Improved support for Simplified and Traditional Chinese.
