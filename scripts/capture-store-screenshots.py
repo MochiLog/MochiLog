@@ -11,7 +11,10 @@ import re
 import shutil
 import subprocess
 import struct
+import tempfile
+import time
 import zipfile
+import zlib
 
 # 添付ファイルのロケール、ストアのフォルダ名、撮影テスト名の末尾を対応付ける。
 STORE_LOCALES = {
@@ -39,9 +42,9 @@ parser.add_argument(
 )
 parser.add_argument(
     "--duo-screen",
-    choices=["inner", "outer"],
+    choices=["inner", "outer", "both"],
     default="outer",
-    help="Select Open/Closed in Xcode Device Hub before capture; screenshots are dimension-checked.",
+    help="Automatically capture the inner, outer (default), or both iPhone Duo screens.",
 )
 parser.add_argument(
     "--keep-simulators",
@@ -105,7 +108,7 @@ def simulator(name, device_type, runtime):
         raise RuntimeError(f"Duplicate screenshot simulators: {name}")
     if matches:
         device = matches[0]
-        # A device already open before capture is borrowed, not ours to delete.
+        # 撮影前から起動していた端末は削除しない。
         if device.get("state") == "Shutdown":
             owned_simulators.add(device["udid"])
         return device["udid"]
@@ -138,30 +141,119 @@ def boot(device, watch=False):
         raise RuntimeError(f"Capture device is not ready: {device} ({state})")
     run("xcrun", "simctl", "bootstatus", device, "-b")
     if not watch:
-        run("xcrun", "simctl", "ui", device, "appearance", "dark")
+        apply_capture_ui(device)
+
+
+def apply_capture_ui(device):
+    run("xcrun", "simctl", "ui", device, "appearance", "dark")
+    run(
+        "xcrun",
+        "simctl",
+        "status_bar",
+        device,
+        "override",
+        "--time",
+        "9:41",
+        "--dataNetwork",
+        "wifi",
+        "--wifiMode",
+        "active",
+        "--wifiBars",
+        "3",
+        "--cellularMode",
+        "active",
+        "--cellularBars",
+        "4",
+        "--batteryState",
+        "discharging",
+        "--batteryLevel",
+        "100",
+    )
+
+
+def duo_hinge_binary():
+    source = ROOT / "scripts" / "duo-hinge.m"
+    binary = DERIVED / "bin" / "duo-hinge"
+    if binary.is_file() and binary.stat().st_mtime_ns > source.stat().st_mtime_ns:
+        return binary
+
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    # 並列実行でもコンパイル途中のバイナリを使わないよう、完成後に置き換える。
+    with tempfile.TemporaryDirectory(dir=binary.parent) as directory:
+        output = Path(directory) / binary.name
         run(
-            "xcrun",
-            "simctl",
-            "status_bar",
-            device,
-            "override",
-            "--time",
-            "9:41",
-            "--dataNetwork",
-            "wifi",
-            "--wifiMode",
-            "active",
-            "--wifiBars",
-            "3",
-            "--cellularMode",
-            "active",
-            "--cellularBars",
-            "4",
-            "--batteryState",
-            "discharging",
-            "--batteryLevel",
-            "100",
+            "clang", "-fobjc-arc", "-framework", "Foundation", "-framework", "IOKit",
+            str(source), "-o", str(output),
         )
+        output.replace(binary)
+    return binary
+
+
+def png_has_color(path):
+    # simctl が出力する非インターレースの 8 ビット RGB / RGBA を対象とする。
+    png = path.read_bytes()
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
+        raise ValueError("Invalid screenshot PNG")
+    width, height, depth, color, compression, filtering, interlace = struct.unpack_from(
+        ">IIBBBBB", png, 16
+    )
+    if depth != 8 or color not in (2, 6) or compression or filtering or interlace:
+        raise ValueError(f"Unsupported screenshot PNG: {depth=}, {color=}, {interlace=}")
+
+    compressed = bytearray()
+    offset = 8
+    while offset < len(png):
+        size, kind = struct.unpack_from(">I4s", png, offset)
+        if kind == b"IDAT":
+            compressed.extend(png[offset + 8:offset + 8 + size])
+        offset += size + 12
+    pixels = zlib.decompress(compressed)
+    channels = 4 if color == 6 else 3
+    stride = 1 + width * channels
+    if len(pixels) != height * stride:
+        raise ValueError("Unexpected screenshot PNG length")
+
+    # PNG の全フィルタは同じチャンネルの近傍値だけを使う。全画素が黒なら
+    # フィルタ後の RGB もすべて 0 になり、逆も成立する。行頭とアルファは除外する。
+    black = bytes(width)
+    for start in range(0, len(pixels), stride):
+        if pixels[start] > 4:
+            raise ValueError("Unexpected PNG filter")
+        for channel in (1, 2, 3):
+            if pixels[start + channel:start + stride:channels] != black:
+                return True
+    return False
+
+
+def set_duo_hinge(device, screen):
+    action, display = {"inner": ("open", 3), "outer": ("close", 1)}[screen]
+    print(f"Duo: {action} (display {display})", flush=True)
+    run(str(duo_hinge_binary()), device, action)
+    with tempfile.TemporaryDirectory() as directory:
+        image = Path(directory) / "display.png"
+        deadline = time.monotonic() + 10
+        reason = "black screenshot"
+        while (remaining := deadline - time.monotonic()) > 0:
+            try:
+                run(
+                    "xcrun", "simctl", "io", device, "screenshot", f"--display={display}",
+                    str(image), capture_output=True, timeout=remaining,
+                )
+                if png_has_color(image):
+                    break
+                reason = "black screenshot"
+            except subprocess.CalledProcessError as error:
+                reason = error.stderr.strip() or str(error)
+            except subprocess.TimeoutExpired:
+                raise RuntimeError(f"Duo {screen} display {display}: screenshot timed out") from None
+            finally:
+                image.unlink(missing_ok=True)
+            time.sleep(max(0, min(0.25, deadline - time.monotonic())))
+        else:
+            raise RuntimeError(f"Duo {screen} display {display} not ready after 10s: {reason}")
+
+    # 画面切替で外観やステータスバーがリセットされる場合に備える。
+    apply_capture_ui(device)
 
 
 def xcode(scheme, device, platform, action, label, tests=()):
@@ -240,9 +332,8 @@ def export(label):
             }[label]
             valid_sizes = [expected]
             if label == "duo_inner":
-                # XCTest may encode a rotated inner-display snapshot with a
-                # one-pixel edge crop. Artwork normalizes EXIF orientation and
-                # preserves its aspect ratio on the exact store canvas.
+                # XCTest の内側画像は回転や端の 1 ピクセル欠けがあり得る。
+                # 掲載用画像の作成時に向きを補正し、縦横比を維持する。
                 valid_sizes.extend([(2853, 2007), (2006, 2852), (2852, 2006)])
             if dimensions not in valid_sizes:
                 raise RuntimeError(
@@ -334,8 +425,7 @@ for label, device in [("iphone", phone), ("ipad", pad)]:
         capture_tests("MochiLogUITests/LanguageAndLayoutTests"),
     )
     export(label)
-    # Watch capture still needs the phone's fixture, but other devices can be
-    # removed now instead of keeping several multi-GiB images until exit.
+    # Watch の撮影に必要な iPhone のデータだけを残し、他の端末は順次削除する。
     if label == "iphone" and "watch" in selected:
         if device in owned_boots:
             run("xcrun", "simctl", "shutdown", device)
@@ -344,22 +434,26 @@ for label, device in [("iphone", phone), ("ipad", pad)]:
         release_simulator(device)
 if duo:
     boot(duo)
-    # Device Hub owns the hinge posture. Powering displays off does not fold the
-    # device and can leave SpringBoard without an active scene. Select Open for
-    # inner or Closed for outer in Device Hub; reject any incorrect dimensions.
-    label = "duo_" + args.duo_screen
-    xcode(
-        "MochiLogUITests",
-        duo,
-        "iOS",
-        "test",
-        label,
-        capture_tests("MochiLogUITests/LanguageAndLayoutTests"),
-    )
-    export(label)
+    screens_to_capture = ["outer", "inner"] if args.duo_screen == "both" else [args.duo_screen]
+    action = "test"
+    if args.duo_screen == "both":
+        xcode("MochiLogUITests", duo, "iOS", "build-for-testing", "duo-build")
+        action = "test-without-building"
+    for screen in screens_to_capture:
+        set_duo_hinge(duo, screen)
+        label = f"duo_{screen}"
+        xcode(
+            "MochiLogUITests",
+            duo,
+            "iOS",
+            action,
+            label,
+            capture_tests("MochiLogUITests/LanguageAndLayoutTests"),
+        )
+        export(label)
     release_simulator(duo)
 if "watch" in selected:
-    # watchOS tests need their companion, so this final phase alone uses a pair.
+    # watchOS のテストにはペアの iPhone が必要なので、最後の段階だけ同時起動する。
     boot(phone)
     boot(watch, watch=True)
     xcode("MochiLogWatchUITests", watch, "watchOS", "build-for-testing", "watch-build")
@@ -410,5 +504,5 @@ print(
 with zipfile.ZipFile(OUTPUT / "MochiLog-screenshots.zip", "w", zipfile.ZIP_DEFLATED) as archive:
     for screenshot in sorted((OUTPUT / "screenshots").rglob("*.png")):
         archive.write(screenshot, screenshot.relative_to(OUTPUT / "screenshots"))
-if not os.environ.get("CI"):
+if not duo and not os.environ.get("CI"):
     run("open", str(OUTPUT / "screenshots"))
