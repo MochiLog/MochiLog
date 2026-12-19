@@ -4,10 +4,23 @@ require "json"
 require "net/http"
 require "openssl"
 require "uri"
-require "jwt"
 
 class AppStoreConnect
+  class Error < RuntimeError
+    attr_reader :status, :codes
+
+    def initialize(method, path, status, errors)
+      @status = status.to_i
+      @codes = errors.map { |error| error["code"] }
+      details = errors.map { |error|
+        [error["code"], error["title"], error["detail"]].compact.join(": ")
+      }.join("; ")
+      super("App Store Connect #{method} #{path} returned #{status}: #{details[0, 500]}")
+    end
+  end
+
   def initialize
+    require "jwt"
     @key = OpenSSL::PKey::EC.new(Base64.strict_decode64(ENV.fetch("APP_STORE_CONNECT_API_KEY_CONTENT")))
     @issuer = ENV.fetch("APP_STORE_CONNECT_API_ISSUER_ID")
     @key_id = ENV.fetch("APP_STORE_CONNECT_API_KEY_ID")
@@ -50,10 +63,7 @@ class AppStoreConnect
       return nil if response.code.to_i == 204
       parsed = JSON.parse(response.body.to_s.empty? ? "{}" : response.body)
       return parsed if (200..299).cover?(response.code.to_i)
-      details = parsed.fetch("errors", []).map { |error|
-        [error["code"], error["title"], error["detail"]].compact.join(": ")
-      }.join("; ")
-      raise "App Store Connect #{method} #{path} returned #{response.code}: #{details[0, 500]}"
+      raise Error.new(method, path, response.code, parsed.fetch("errors", []))
     end
   end
 end

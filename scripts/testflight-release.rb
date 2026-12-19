@@ -1,6 +1,6 @@
 #!/usr/bin/env ruby
-# Publish the two localized TestFlight build notes and add an uploaded build
-# to MochiLog's existing tester groups. API credentials come from Actions.
+# TestFlight の日英のリリースノートを公開し、既存のテスターグループにビルドを追加する。
+# API の認証情報は GitHub Actions から受け取る。
 require "base64"
 require "json"
 require "net/http"
@@ -15,6 +15,7 @@ SUPPORT_EMAIL = "support@mochilog.ryuya-dev.net"
 
 require_relative "app-store-connect-client"
 require_relative "testflight-groups"
+require_relative "testflight-beta-review"
 
 def build_for(api, marketing_version, build_number, wait:)
   deadline = Time.now + (wait ? 1_800 : 0)
@@ -22,6 +23,7 @@ def build_for(api, marketing_version, build_number, wait:)
     result = api.get("/builds", "filter[app]" => APP_ID,
       "filter[version]" => build_number, "include" => "preReleaseVersion", "limit" => "20")
     result.fetch("data", []).each do |build|
+      next unless build.dig("attributes", "version") == build_number
       prerelease = result.fetch("included", []).find { |item|
         item["type"] == "preReleaseVersions" &&
           item["id"] == build.dig("relationships", "preReleaseVersion", "data", "id")
@@ -102,21 +104,6 @@ def enable_auto_notify(api, build_id)
   puts "Automatic TestFlight notification is enabled."
 end
 
-def submit_external_review_if_needed(api, build_id)
-  detail = api.get("/builds/#{build_id}/buildBetaDetail").fetch("data")
-  state = detail.dig("attributes", "externalBuildState")
-  if state == "READY_FOR_BETA_SUBMISSION"
-    api.post("/betaAppReviewSubmissions",
-      data: { type: "betaAppReviewSubmissions",
-        relationships: { build: { data: { type: "builds", id: build_id } } } })
-    puts "Submitted the build for external TestFlight beta review."
-    state = api.get("/builds/#{build_id}/buildBetaDetail")
-      .dig("data", "attributes", "externalBuildState")
-  end
-  puts "External testing state: #{state}."
-  raise "External testing is blocked: #{state}" if %w[BETA_REJECTED MISSING_EXPORT_COMPLIANCE PROCESSING_EXCEPTION].include?(state)
-end
-
 def report_distribution(api, build)
   build_id = build.fetch("id")
   detail = api.get("/builds/#{build_id}/buildBetaDetail").fetch("data")
@@ -152,7 +139,7 @@ if mode != "inspect"
   if mode == "publish"
     external_count = assign_existing_groups(api, build_id)
     puts "Assigned to #{external_count} existing external group(s)."
-    submit_external_review_if_needed(api, build_id) if external_count.positive?
+    TestFlightBetaReview.submit_if_needed(api, APP_ID, build, marketing_version) if external_count.positive?
   else
     assign_existing_groups(api, build_id, include_external: false)
     puts "External tester group assignment and beta review are left to App Store Connect."
