@@ -245,6 +245,11 @@ final class SwiftDataStore: DataStore {
     modelContext.insert(sdRecord)
   }
 
+  override func insertArchiveReplacement(_ record: BatteryRecord) {
+    // 削除前の転送 ID が永続層に残っていても、同じ保存処理内の差し替えを許可する。
+    modelContext.insert(SDBatteryRecord(from: record))
+  }
+
   override func delete(_ record: BatteryRecord) {
     let targetID = record.id
     // recordID is Optional<UUID>, compare with Optional value

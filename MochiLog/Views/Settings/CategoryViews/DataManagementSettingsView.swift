@@ -21,6 +21,9 @@ struct DataManagementSettingsView: View {
 
   var body: some View {
     VStack(spacing: 16) {
+      NavigationLink(destination: RawLogArchiveView()) {
+        Label(L10n.string("raw_archive_title", table: "Settings"), systemImage: "archivebox")
+      }
       exportSection
       importSection
 

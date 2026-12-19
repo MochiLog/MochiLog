@@ -27,7 +27,7 @@ enum LogReimportRepair {
     deviceName: String?,
     physicalDeviceID: UUID?,
     in store: DataStore,
-    calendar: Calendar = .current
+    calendar: Calendar = .current, archiveTargetID: UUID? = nil
   ) throws -> Outcome {
     guard parseResult.failureDescription == nil,
       let resolvedLogDate = parseResult.logDate,
@@ -38,7 +38,18 @@ enum LogReimportRepair {
       return .noMatch
     }
 
-    let existingRecords = store.recordsDescending
+    // 保管ログの場合は特定済みの記録だけを対象にし、同日・同機種の別記録を巻き込まない。
+    var existingRecords = store.recordsDescending
+    if let archiveTargetID {
+      existingRecords = existingRecords.filter { record in
+        if record.id == archiveTargetID { return true }
+        return parseResult.isStaleCachedMeasurement
+          && record.physicalDeviceID == physicalDeviceID && record.deviceName == deviceName
+          && calendar.isDate(record.logDate, inSameDayAs: resolvedLogDate)
+          && matchesCoreMeasurements(record, cycleCount: cycleCount, nominalCapacity: nominalCapacity,
+            rawCapacity: rawCapacity)
+      }
+    }
 
     // 過去分キャッシュ再送ログ（Stale）の原本が再取り込みされた場合
     if parseResult.isStaleCachedMeasurement {
@@ -93,7 +104,8 @@ enum LogReimportRepair {
       }
       if !brokenSameDay.isEmpty {
         store.deleteBatch(brokenSameDay)
-        try store.saveChanges()
+        // 保管原本からの差し替えは削除と再挿入を同じトランザクションで確定する。
+        if archiveTargetID == nil { try store.saveChanges() }
         return .removedBrokenRecordForReimport(deletedIDs: brokenSameDay.map(\.id))
       }
     }

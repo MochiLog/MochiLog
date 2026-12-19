@@ -552,6 +552,9 @@ struct SettingsView: View {
 
     // MARK: - データ管理
     Section(L10n.string("data_management", table: "Settings")) {
+      NavigationLink(destination: RawLogArchiveView()) {
+        Label(L10n.string("raw_archive_title", table: "Settings"), systemImage: "archivebox")
+      }
       // エクスポート
       Button {
         startExport()
@@ -768,6 +771,12 @@ struct SettingsView: View {
   private func deleteAllRecords() {
     dataStore.deleteAll()
     dataStore.save()
+    if dataStore.recordsDescending.isEmpty {
+      Task {
+        do { try await RawLogArchiveStore.shared.deleteAll() }
+        catch { RawLogArchiveStore.shared.reportFailure() }
+      }
+    }
 
     // Remove any persisted shared log fallback
     UserDefaults.standard.removeObject(forKey: "PendingSharedLogText")
@@ -780,6 +789,12 @@ struct SettingsView: View {
 
   private func deleteRecordsForDevice(_ deviceName: String) {
     dataStore.deleteRecords(for: deviceName)
+    if !dataStore.recordsDescending.contains(where: { $0.deviceName == deviceName }) {
+      Task {
+        do { try await RawLogArchiveStore.shared.deleteEntries(forDeviceName: deviceName) }
+        catch { RawLogArchiveStore.shared.reportFailure() }
+      }
+    }
 
     // Notify other components (HomeView etc.) to clear transient UI state
     NotificationCenter.default.post(

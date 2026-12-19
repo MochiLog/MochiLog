@@ -44,6 +44,7 @@ final class SharedImportQueue: ObservableObject {
   @Published var results: [FileImportResult] = []
   @Published private(set) var activeImportProgress: ImportProgress?
   private var pending: [URL] = []
+  private var paused = false
   private var known: Set<URL> = []
   private var scopes: [URL: [URL]] = [:]
   private var sourceDeviceIDs: [URL: UUID] = [:]
@@ -144,7 +145,7 @@ final class SharedImportQueue: ObservableObject {
   }
 
   func begin() -> Bool {
-    guard !isConsuming, !pending.isEmpty else { return false }
+    guard !paused, !isConsuming, !pending.isEmpty else { return false }
     isConsuming = true
     return true
   }
@@ -157,8 +158,24 @@ final class SharedImportQueue: ObservableObject {
 
   func physicalDeviceID(for url: URL) -> UUID? { sourceDeviceIDs[url] }
 
+  /// 期限切れでは未処理のファイルとアクセス権を維持し、前面復帰時に再開する。
+  func pause(remaining: ArraySlice<URL>) {
+    pending.insert(contentsOf: remaining, at: 0)
+    paused = true
+  }
+
+  func resumeIfPaused() {
+    guard paused else { return }
+    paused = false
+    revision += 1
+  }
+
   func finish() {
     isConsuming = false
+    if paused {
+      AutoRepairIdleTimerGuard.setImportActive(false)
+      return
+    }
     shouldPresentResults = false
     shouldOpenDetail = false
     pendingAutomaticRepair = false
@@ -192,6 +209,11 @@ final class SharedImportQueue: ObservableObject {
         parent = parent.deletingLastPathComponent()
       }
     }
+    releaseForRetry(url)
+  }
+
+  /// 原本の移動・削除なしで、次回の再試行に備えて受信状態だけを解放する。
+  func releaseForRetry(_ url: URL) {
     for scope in scopes.removeValue(forKey: url) ?? [] {
       scope.stopAccessingSecurityScopedResource()
     }
@@ -204,28 +226,36 @@ final class SharedImportQueue: ObservableObject {
 
 enum LogTextReader {
   nonisolated static func read(_ url: URL) throws -> String {
+    try readOriginal(url).text
+  }
+
+  nonisolated static func readOriginal(_ url: URL) throws -> (text: String, bytes: Data) {
     let scoped = url.startAccessingSecurityScopedResource()
     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
     var coordinationError: NSError?
-    var result: Result<String, Error> = .failure(CocoaError(.fileReadUnknown))
+    var result: Result<(String, Data), Error> = .failure(CocoaError(.fileReadUnknown))
     NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) {
       readable in
       result = Result {
-        let data = try Data(contentsOf: readable, options: .mappedIfSafe)
-        let encodings: [String.Encoding] = [.utf8, .utf16, .shiftJIS, .isoLatin1]
-        for encoding in encodings {
-          // UTF-16 without a BOM can incorrectly decode arbitrary legacy bytes.
-          if encoding == .utf16 && !data.starts(with: [0xFF, 0xFE])
-            && !data.starts(with: [0xFE, 0xFF])
-          {
-            continue
-          }
-          if let text = String(data: data, encoding: encoding) { return text }
-        }
-        throw CocoaError(.fileReadInapplicableStringEncoding)
+        let data = try Data(contentsOf: readable)
+        return (try decode(data), data)
       }
     }
     if let coordinationError { throw coordinationError }
     return try result.get()
+  }
+
+  nonisolated static func decode(_ data: Data) throws -> String {
+    let encodings: [String.Encoding] = [.utf8, .utf16, .shiftJIS, .isoLatin1]
+    for encoding in encodings {
+      // BOM がない場合は旧形式のバイト列を UTF-16 と誤認しないようにする。
+      if encoding == .utf16 && !data.starts(with: [0xFF, 0xFE])
+        && !data.starts(with: [0xFE, 0xFF])
+      {
+        continue
+      }
+      if let text = String(data: data, encoding: encoding) { return text }
+    }
+    throw CocoaError(.fileReadInapplicableStringEncoding)
   }
 }

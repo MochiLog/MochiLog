@@ -11,5 +11,5 @@ xcrun swiftc -j 1 -swift-version 5 -parse-as-library \
   MochiLog/Services/StaleCarryoverRecords.swift \
   MochiLog/Services/LogReimportRepair.swift \
   MochiLog/Services/SelectedRecordDeletion.swift \
-  Tests/SelectedRecordDeletionTests.swift -o "$test_binary"
+  Tests/RecordTestAdapters.swift Tests/SelectedRecordDeletionTests.swift -o "$test_binary"
 "$test_binary"

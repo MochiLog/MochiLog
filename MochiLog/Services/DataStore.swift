@@ -44,6 +44,11 @@ class DataStore: ObservableObject {
     fatalError("Subclass must override insert(_:)")
   }
 
+  /// 同一トランザクション内で削除済みの記録を元の ID で差し替える。
+  func insertArchiveReplacement(_ record: BatteryRecord) {
+    insert(record)
+  }
+
   /// レコードを削除
   func delete(_ record: BatteryRecord) {
     fatalError("Subclass must override delete(_:)")

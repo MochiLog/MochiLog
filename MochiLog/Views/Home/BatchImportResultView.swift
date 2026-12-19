@@ -15,7 +15,7 @@ struct FileImportResult: Identifiable {
   /// 解決されたデバイス名
   let deviceName: String?
   /// ログの生テキスト（手動インポートフォールバック用）
-  let rawText: String?
+  var rawText: String?
   /// 処理ステータス
   let status: ImportStatus
   /// エラーメッセージ（status == .error の場合のみ）
@@ -27,6 +27,10 @@ struct FileImportResult: Identifiable {
   var reviewSignature: BatchReviewSignature? = nil
   /// バックグラウンドで事前計算済みの転送レコードID（メインスレッドでのファイル再読込を防ぐ）
   var transportRecordID: UUID? = nil
+
+  /// 手動確認中は再エンコードせずに元の符号化と改行を保持する。
+  var reviewBytes: Data? = nil
+  var archiveRecord: BatteryRecord? = nil
 
   /// インポートステータス
   enum ImportStatus: Equatable {
@@ -93,6 +97,7 @@ struct PendingBatchReview {
   let signature: BatchReviewSignature
   let existingRecordIDs: Set<UUID>
   var expectedRecordID: UUID? = nil
+  var original: Data? = nil
 }
 
 // MARK: - 結果画面ビュー

@@ -46,7 +46,7 @@ nonisolated struct BatteryCellMeasurement: Codable, Equatable, Hashable, Sendabl
 struct LogParser {
 
   // 解析結果の入れ物
-  struct ParseResult {
+  nonisolated struct ParseResult: Sendable {
     // --- 基本 ---
     var failureDescription: String?
     var logDate: Date?
@@ -108,23 +108,23 @@ struct LogParser {
   }
 
   // JSONデコード用の構造体（ログの中身に合わせる）
-  private struct HeaderJSON: Codable {
+  private nonisolated struct HeaderJSON: Codable {
     let timestamp: String?
     let os_version: String?
     let bug_type: String?
   }
 
-  private struct MetadataJSON: Codable {
+  private nonisolated struct MetadataJSON: Codable {
     let startTimestamp: String?
   }
 
-  private struct HardwareJSON: Codable {
+  private nonisolated struct HardwareJSON: Codable {
     let deviceCapacity: Int?  // GB
     let dramSize: Double?  // GB（7.5のような小数を含む）
     let productSku: String?
   }
 
-  private struct BatteryJSON: Codable {
+  private nonisolated struct BatteryJSON: Codable {
     struct Message: Codable {
       let BatteryPackID: Int?
       let last_value_CycleCount: Int?
@@ -155,7 +155,7 @@ struct LogParser {
   }
 
   /// バッテリー候補行の優先順位（構成イベント有無 → 鮮度 → 補助測定値の有無 → イベント詳細優先度 → BatteryPackID → 補助項目数 → 更新時刻 → 出現順）
-  private struct BatteryCandidateRank: Comparable {
+  private nonisolated struct BatteryCandidateRank: Comparable {
     let isConfigEvent: Int
     let freshnessPriority: Int
     let hasAuxiliaryMetrics: Int
@@ -184,7 +184,7 @@ struct LogParser {
   }
 
   /// CoreAnalytics イベント名からバッテリー構成計測としての信頼度ランクを返す
-  private static func batteryEventPriority(for name: String?) -> Int {
+  private nonisolated static func batteryEventPriority(for name: String?) -> Int {
     guard let name else {
       // 旧形式や最小テストフィクスチャなど name 未指定行は標準候補として扱う
       return 1
@@ -206,7 +206,7 @@ struct LogParser {
   }
 
   /// 温度・電圧・SoC などの補助測定値がいくつ揃っているかを返す
-  private static func auxiliaryMetricCount(in message: BatteryJSON.Message) -> Int {
+  private nonisolated static func auxiliaryMetricCount(in message: BatteryJSON.Message) -> Int {
     var count = 0
     if message.last_value_AverageTemperature != nil { count += 1 }
     if message.last_value_MaximumTemperature != nil { count += 1 }
@@ -219,7 +219,7 @@ struct LogParser {
   }
 
   /// last_value_UpdateTime が集計期間より古い過去分キャッシュかを判定する
-  private static func isUpdateDateStale(
+  private nonisolated static func isUpdateDateStale(
     _ updateDate: Date,
     metadataStartDate: Date?,
     headerLogDate: Date?
@@ -238,7 +238,7 @@ struct LogParser {
   )
 
   /// 同じ鮮度の構成イベントだけを使い、別の集計日の測定値を混ぜない。
-  private static func matchingPacks(
+  private nonisolated static func matchingPacks(
     best: BatteryMatch, byPack: [Int: BatteryMatch]
   ) -> [BatteryMatch] {
     guard byPack.count >= 2, best.rank.isConfigEvent == 1, best.msg.BatteryPackID != 255,
@@ -251,7 +251,7 @@ struct LogParser {
     }
   }
 
-  private static func cellMeasurement(from match: BatteryMatch) -> BatteryCellMeasurement? {
+  private nonisolated static func cellMeasurement(from match: BatteryMatch) -> BatteryCellMeasurement? {
     let message = match.msg
     guard let packID = message.BatteryPackID, let cycles = message.last_value_CycleCount,
       let nominal = message.last_value_NominalChargeCapacity,
@@ -276,7 +276,7 @@ struct LogParser {
   }
 
   /// 全セルの値が揃った容量だけを合算する。異常な入力による整数の桁あふれも除外する。
-  private static func totalCapacity(_ capacities: [Int?]) -> Int? {
+  private nonisolated static func totalCapacity(_ capacities: [Int?]) -> Int? {
     var total = 0
     for capacity in capacities {
       guard let capacity, capacity > 0, capacity <= Int.max - total else { return nil }
@@ -285,7 +285,7 @@ struct LogParser {
     return total
   }
 
-  private static func aggregatePacks(_ packs: [BatteryMatch], into result: inout ParseResult) {
+  private nonisolated static func aggregatePacks(_ packs: [BatteryMatch], into result: inout ParseResult) {
     guard packs.count >= 2 else { return }
     let cells = packs.compactMap(cellMeasurement).sorted { $0.packID < $1.packID }
 
@@ -327,11 +327,24 @@ struct LogParser {
     }
   }
 
-  // ★メインの解析関数
   static func parse(
     text: String,
     enableValidation: Bool = true,
     validationThreshold: Double = 10.0
+  ) -> ParseResult {
+    parse(text: text, enableValidation: enableValidation, validationThreshold: validationThreshold,
+      saveErrorLog: true) { identifier, sku in
+        guard let identifier, !identifier.isEmpty,
+          let name = DeviceLibrary.getDeviceName(for: identifier) else { return nil }
+        return DeviceProfileStore.shared.capacityVariant(for: name, productSku: sku)?.capacity
+          ?? DeviceLibrary.getCapacity(for: name)
+      }
+  }
+
+  /// 保管ログは保存済みの端末情報で解決し、ワーカーから画面の設定を参照しない。
+  nonisolated static func parse(
+    text: String, enableValidation: Bool, validationThreshold: Double = 10,
+    saveErrorLog: Bool, resolveCapacity: (String?, String?) -> Int?
   ) -> ParseResult {
     var result = ParseResult()
     var headerJSONString: String?
@@ -501,7 +514,8 @@ struct LogParser {
         ? L10n.string("import_no_battery_measurements", table: "Home")
         : L10n.string("import_invalid_battery_format", table: "Home")
       result.failureDescription = msg
-      // デバッグログは常に保存
+      // 原本の再解析中は別の保管場所に複製しない。
+      guard saveErrorLog else { return result }
       ErrorLogStore.shared.saveLog(message: msg, rawText: text)
       NotificationCenter.default.post(name: NSNotification.Name("ParseErrorSaved"), object: nil)
       result.hasErrorSaved = true
@@ -575,11 +589,7 @@ struct LogParser {
     let nominal = result.nominalCapacity ?? 0
     let raw = result.rawCapacity ?? 0
     let loggedDesign = result.batteryCells.isEmpty ? msg.last_value_DesignCapacity : result.designCapacity
-    if let id = modelCode, !id.isEmpty,
-      let name = DeviceLibrary.getDeviceName(for: id),
-      let libraryCap = DeviceProfileStore.shared.capacityVariant(for: name, productSku: result.productSku)?
-        .capacity ?? DeviceLibrary.getCapacity(for: name)
-    {
+    if let libraryCap = resolveCapacity(modelCode, result.productSku) {
       result.designCapacity = libraryCap
       let loggedCapacity = loggedDesign ?? nominal
       if enableValidation, libraryCap > 0, loggedCapacity > 0 {
@@ -615,7 +625,7 @@ struct LogParser {
       missingFields.append("nominalCapacity")
     }
     if result.rawCapacity == nil || result.rawCapacity == 0 { missingFields.append("rawCapacity") }
-    if !missingFields.isEmpty {
+    if saveErrorLog && !missingFields.isEmpty {
       let format = L10n.string("log_parse_error_missing_fields", table: "Support")
       let message = String(format: format, missingFields.joined(separator: ", "))
       ErrorLogStore.shared.saveLog(message: message, rawText: text)
@@ -627,7 +637,7 @@ struct LogParser {
   }
 
   // --- ヘルパー関数: 行内のJSONブロック抽出 ---
-  private static func extractJSON(from line: String) -> String? {
+  private nonisolated static func extractJSON(from line: String) -> String? {
     guard let start = line.firstIndex(of: "{"),
       let end = line.lastIndex(of: "}"),
       start <= end
@@ -638,12 +648,12 @@ struct LogParser {
   }
 
   // 日付パース用
-  private static func parseDate(_ str: String) -> Date? {
+  private nonisolated static func parseDate(_ str: String) -> Date? {
     LogDateParser.parse(str)
   }
 
   /// 実測更新時刻が属する UTC 日次 Analytics 集計窓の終了時刻（UTC 翌日 00:00:00）を算出する
-  static func resolvedDailyWindowEndDate(for updateDate: Date) -> Date {
+  nonisolated static func resolvedDailyWindowEndDate(for updateDate: Date) -> Date {
     var utcCalendar = Calendar(identifier: .gregorian)
     utcCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
     let startOfUTCDay = utcCalendar.startOfDay(for: updateDate)

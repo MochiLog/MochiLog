@@ -13,6 +13,7 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     prepareApplicationSupportDirectories()
+    RawLogArchiveStore.shared.cleanInterruptedExports()
     CrashDiagnostics.shared.start()
     if #available(iOS 17, *) {
       MacTransferManager.appendDebugEvent(
@@ -183,6 +184,8 @@ final class MochiLogSceneDelegate: UIResponder, UIWindowSceneDelegate {
   }
 
   func sceneDidBecomeActive(_ scene: UIScene) {
+    SharedImportQueue.shared.resumeIfPaused()
+    RawLogArchiveStore.shared.scheduleMaintenance()
     // バックグラウンド中に CloudKit が受信した変更をUIキャッシュへ確実に反映する
     ICloudSyncManager.shared.refreshDataStoreIfNeeded()
     CloudLogSharingState.shared.refresh()
@@ -316,6 +319,11 @@ struct MochiLogRootView: View {
         .task {
           // アプリ起動時にマイグレーションを実行
           dataStore.runMigrations()
+          RawLogArchiveStore.shared.scheduleMaintenance()
+          await RawLogArchiveReanalyzer.runIfNeeded(in: dataStore)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+          Task { await RawLogArchiveReanalyzer.runIfNeeded(in: dataStore) }
         }
         .onReceive(NotificationCenter.default.publisher(for: LogSourceIdentityStore.changed)) { _ in
           dataStore.refreshRecords()

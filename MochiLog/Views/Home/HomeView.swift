@@ -668,6 +668,10 @@ struct HomeView: View {
   @State var selectedRecord: BatteryRecord?
   /// iPadでナビゲーションによる詳細表示に使用する
   @State var navigatingRecord: BatteryRecord?
+  @State var pendingRawLogData: Data?
+  @State var pendingRawLogFilename = ""
+  @State var pendingRawLogSource = ""
+  @State var rawLogSaveFailed = false
   @State var pendingParseResult: LogParser.ParseResult?
   @State var pendingSourcePhysicalDeviceID: UUID?
   @State var showingWatchSelection = false
@@ -930,7 +934,9 @@ struct HomeView: View {
         print(
           "[HomeView] Instance \(instanceID) processing shared log, silent=\(silent), hash=\(String(describing: contentHash))"
         )
-        processLogTextAsync(text, silent: silent, contentHash: contentHash)
+        processLogTextAsync(text, silent: silent, contentHash: contentHash,
+          original: notification.userInfo?["data"] as? Data,
+          filename: notification.userInfo?["filename"] as? String)
       }
       .task { await consumeSharedImports() }
       .onReceive(sharedImports.$revision) { _ in
@@ -968,7 +974,7 @@ struct HomeView: View {
         NotificationCenter.default.publisher(for: NSNotification.Name("DeleteAllDataPerformed"))
       ) { _ in
         // Clear transient UI and pending state when all data is removed
-        pendingParseResult = nil
+        clearPendingImportState()
         selectedRecord = nil
         navigatingRecord = nil
         showingMismatchAlert = false
@@ -1209,19 +1215,20 @@ struct HomeView: View {
           showingBatchResults = false
 
           // 2. 少し待ってから、選択されたファイルの手動インポートを開始
-          if let text = result.rawText {
+          if let text = result.rawText ?? result.reviewBytes.flatMap({ try? LogTextReader.decode($0) }) {
             if let sourceURL = result.sourceURL, let signature = result.reviewSignature {
               pendingBatchReview = PendingBatchReview(
                 sourceURL: sourceURL,
                 signature: signature,
                 existingRecordIDs: Set(records.map(\.id)),
-                expectedRecordID: result.transportRecordID)
+                expectedRecordID: result.transportRecordID, original: result.reviewBytes)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
               guard canContinueBatchReview() else { return }
               processLogTextAsync(
                 text, silent: false, contentHash: text.hashValue,
-                physicalDeviceID: result.physicalDeviceID)
+                physicalDeviceID: result.physicalDeviceID, original: result.reviewBytes,
+                filename: result.filename, review: pendingBatchReview)
             }
           }
         } onDismiss: {

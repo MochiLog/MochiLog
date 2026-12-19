@@ -1,7 +1,8 @@
 4.3.0
 
+• Added ultra-compact, 100% lossless local archiving for imported analytics logs (manage enable/disable, retention period, storage limit, per-day deletion, reanalysis/repair, and ZIP export in Settings → Data Management).
 • Added dual-cell battery support for devices such as iPhone Duo, accurately combining both cells for nominal capacity, raw capacity, cycle count, and related metrics.
 • Added per-cell "Battery 1" and "Battery 2" breakdowns in the record detail view.
-• Added a notice for past records that were previously saved with only one cell. When paired with MochiLog Mac 1.0.10 or MochiLog Windows 1.0.10, archived logs are automatically resent once to repair affected records.
+• Added a notice for past records that were previously saved with only one cell. When paired with MochiLog Mac 1.0.10+ or MochiLog Windows 1.0.10+, archived logs are automatically resent once to repair affected records.
 • Improved RAM capacity display in device information (for example, displaying 11.5 GB as 12 GB).
 • Other bug fixes.

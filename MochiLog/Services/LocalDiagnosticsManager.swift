@@ -835,6 +835,12 @@ final class LocalDiagnosticsManager: ObservableObject {
       if let previous = MacTransferManager.shared.receivedLocalDigestState(
         digest, parentID: parentID, recordOrigin: origin, includeInbox: false)
       {
+        // 記録の保存直後に終了した場合、受領確定前の原本を重複判定で捨てない。
+        if previous == "iCloud record", AppSettings.shared.rawLogArchiveEnabled,
+          (try? RawLogArchiveStore.shared.engine().contains(digest)) != true {
+          batch.append((url, origin))
+          continue
+        }
         markImported(base, parentID: parentID); try? FileManager.default.removeItem(at: url)
         MacTransferManager.appendDebugEvent(
           "Local diagnostics: checkpoint duplicate withheld; source=\(previous), SHA256=\(digest.prefix(12))"

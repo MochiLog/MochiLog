@@ -66,17 +66,40 @@ extension HomeView {
     return false
   }
 
-  private func saveRecord(_ record: BatteryRecord, deviceName: String) {
-    guard canContinueBatchReview() else { return }
+  private func archiveSource(_ url: URL) -> String {
+    if url.pathComponents.contains("LocalDevice") { return "on-device" }
+    if url.pathComponents.contains("MacTransferInbox") { return "computer" }
+    if url.pathComponents.contains(where: { $0.hasSuffix(".ready") || $0 == "Inbox" }) { return "share" }
+    return "manual"
+  }
 
-    // UIアニメーションとデータ挿入
-    withAnimation(.snappy) {
-      dataStore.insert(record)
+  private func archivePending(_ record: BatteryRecord) {
+    if pendingBatchReview != nil {
+      finishBatchReviewIfSaved(in: dataStore.recordsDescending, confirmed: record)
+      return
     }
+    guard let bytes = pendingRawLogData else { return }
+    do {
+      try RawLogArchiveStore.shared.archive(rawData: bytes, filename: pendingRawLogFilename,
+        record: record, source: pendingRawLogSource, physicalDeviceID: pendingSourcePhysicalDeviceID)
+    } catch {
+      rawLogSaveFailed = true
+      RawLogArchiveStore.shared.reportFailure()
+    }
+  }
 
-    // 保存はアニメーション外で行う
-    Task { @MainActor in
-      self.dataStore.save()
+  private func saveRecord(_ record: BatteryRecord) -> Bool {
+    guard canContinueBatchReview() else { return false }
+    do {
+      withAnimation(.snappy) { dataStore.insert(record) }
+      try dataStore.saveChanges()
+      archivePending(record)
+      return true
+    } catch {
+      rawLogSaveFailed = true
+      NotificationCenter.default.post(name: Notification.Name("ShowImportError"), object: nil,
+        userInfo: ["errorMessage": error.localizedDescription])
+      return false
     }
   }
 
@@ -169,10 +192,11 @@ extension HomeView {
 
       // 重複チェック（設定に応じて。過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
       if (!AppSettings.shared.allowDuplicateRecords || result.isStaleCachedMeasurement),
-        hasDuplicateRecord(
+        let duplicate = duplicateRecord(
           on: logDate, deviceName: registeredWatch,
           physicalDeviceID: pendingSourcePhysicalDeviceID)
       {
+        archivePending(duplicate)
         clearPendingImportState()
         if silent {
           return (nil, true)
@@ -210,10 +234,10 @@ extension HomeView {
       )
 
       // レコード保存
-      saveRecord(newRecord, deviceName: registeredWatch)
+      let saved = saveRecord(newRecord)
       clearPendingImportState(clearBatchReview: false)
 
-      return (newRecord, silent)
+      return (saved ? newRecord : nil, silent)
     }
 
     // 登録済みWatchモデルがない場合
@@ -293,10 +317,11 @@ extension HomeView {
 
     // 重複チェック（設定に応じて。過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
     if (!AppSettings.shared.allowDuplicateRecords || result.isStaleCachedMeasurement),
-      hasDuplicateRecord(
+      let duplicate = duplicateRecord(
         on: logDate, deviceName: deviceName,
         physicalDeviceID: pendingSourcePhysicalDeviceID)
     {
+      archivePending(duplicate)
       clearPendingImportState()
       if silent {
         return nil
@@ -331,10 +356,10 @@ extension HomeView {
     )
 
     // レコード保存
-    saveRecord(newRecord, deviceName: deviceName)
+    let saved = saveRecord(newRecord)
     clearPendingImportState(clearBatchReview: false)
 
-    return newRecord
+    return saved ? newRecord : nil
   }
 
   /// デバイス選択後にレコードを作成・保存する共通処理（全手動選択経路で修復・異常検知・重複チェックを一貫適用）
@@ -396,10 +421,11 @@ extension HomeView {
 
     // 3. 重複チェック（過去分キャッシュ再送ログは重複許可設定でも二重登録しない）
     if (!AppSettings.shared.allowDuplicateRecords || result.isStaleCachedMeasurement),
-      hasDuplicateRecord(
+      let duplicate = duplicateRecord(
         on: logDate, deviceName: name,
         physicalDeviceID: pendingSourcePhysicalDeviceID)
     {
+      archivePending(duplicate)
       let errorText =
         result.isStaleCachedMeasurement
         ? L10n.string("import_stale_battery_measurement", table: "Home")
@@ -427,12 +453,7 @@ extension HomeView {
       allowLocalIdentityTagging: !isForeign
     )
 
-    withAnimation(.snappy) {
-      dataStore.insert(record)
-    }
-    Task { @MainActor in
-      self.dataStore.save()
-    }
+    guard saveRecord(record) else { clearPendingImportState(); return }
 
     onSaved?(record)
 
@@ -459,8 +480,10 @@ extension HomeView {
   /// ログテキストを非同期で解析・処理する
   func processLogTextAsync(
     _ text: String, silent: Bool = false, contentHash: Int? = nil,
-    physicalDeviceID: UUID? = nil
+    physicalDeviceID: UUID? = nil, original: Data? = nil, filename: String? = nil,
+    review: PendingBatchReview? = nil
   ) {
+    let protection = RawArchiveBackgroundTask()
     isProcessing = true
 
     let enableValidation = AppSettings.shared.enableCapacityValidation
@@ -492,6 +515,12 @@ extension HomeView {
         // UI更新（アラート表示や画面遷移）のために少し遅延させる
         // iPadではOverlayが消えるのと遷移が競合すると詳細画面が開かないことがあるため
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+          defer { protection.end() }
+          self.rawLogSaveFailed = false
+          self.pendingBatchReview = review
+          self.pendingRawLogData = original ?? Data(text.utf8)
+          self.pendingRawLogFilename = filename ?? "Analytics-\(UUID().uuidString).ips"
+          self.pendingRawLogSource = review.map { archiveSource($0.sourceURL) } ?? (silent ? "silent" : "manual")
           self.pendingSourcePhysicalDeviceID = physicalDeviceID
           if !silent {
             // Normal interactive flow: existing behavior
@@ -514,6 +543,7 @@ extension HomeView {
           // Silent mode flow（前回の未完了バッチ確認状態が混入しないよう明示クリア）
           self.pendingBatchReview = nil
           self.handleSilentImport(parseResult)
+          if !self.rawLogSaveFailed { self.clearPendingImportState() }
         }
       }
     }
@@ -557,7 +587,7 @@ extension HomeView {
         logDate: logDate,
         silent: true
       )
-      if shouldReturn {
+      if shouldReturn && !rawLogSaveFailed {
         SettingsRedirectHelper.redirectToPrivacyAnalytics()
       }
       return
@@ -571,7 +601,7 @@ extension HomeView {
       logDate: logDate,
       silent: true
     )
-    SettingsRedirectHelper.redirectToPrivacyAnalytics()
+    if !rawLogSaveFailed { SettingsRedirectHelper.redirectToPrivacyAnalytics() }
   }
 
   /// 解析結果からレコードを追加する（対話的なフロー用）
@@ -676,7 +706,14 @@ extension HomeView {
       if queue.isConsuming && queue.shouldPresentResults { showingBatchResults = true }
       return
     }
-    defer { queue.finish() }
+    let protection = RawArchiveBackgroundTask()
+    defer {
+      protection.end()
+      queue.finish()
+      if AppSettings.shared.rawLogArchiveEnabled && !protection.expired {
+        RawLogArchiveStore.shared.scheduleMaintenance()
+      }
+    }
     isProcessing = true
     defer { isProcessing = false }
     batchImportResults = []
@@ -701,21 +738,22 @@ extension HomeView {
         let chunkInputs = (start..<end).map { index in
           (index: index, url: urls[index], physicalDeviceID: queue.physicalDeviceID(for: urls[index]))
         }
-        let parsed = await withTaskGroup(of: (Int, String?, LogParser.ParseResult?, UUID?).self) {
+        let parsed = await withTaskGroup(of: (Int, String?, LogParser.ParseResult?, UUID?, Data?).self) {
           group in
           for input in chunkInputs {
             group.addTask {
               await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                   let started = ProcessInfo.processInfo.systemUptime
-                  let text = try? LogTextReader.read(input.url)
+                  let original = try? LogTextReader.readOriginal(input.url)
+                  let text = original?.text
                   let result = text.map {
                     LogParser.parse(
                       text: $0, enableValidation: validation, validationThreshold: threshold)
                   }
                   // バックグラウンドで SHA-256 ダイジェストを算出し、メインスレッドでの再読込を回避する
                   let transportID: UUID? = input.physicalDeviceID.flatMap { origin in
-                    guard let bytes = try? Data(contentsOf: input.url, options: .mappedIfSafe)
+                    guard let bytes = original?.bytes
                     else { return nil }
                     let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }
                       .joined()
@@ -726,20 +764,25 @@ extension HomeView {
                       "Import trace: parsed \(input.url.lastPathComponent), elapsedMs=\(Int((ProcessInfo.processInfo.systemUptime - started) * 1000)), readable=\(text != nil), parsed=\(result != nil), staleCached=\(result?.isStaleCachedMeasurement ?? false)"
                     Task { @MainActor in MacTransferManager.appendDebugEvent(message) }
                   }
-                  continuation.resume(returning: (input.index, text, result, transportID))
+                  continuation.resume(returning: (input.index, text, result, transportID, original?.bytes))
                 }
               }
             }
           }
-          var values: [(Int, String?, LogParser.ParseResult?, UUID?)] = []
+          var values: [(Int, String?, LogParser.ParseResult?, UUID?, Data?)] = []
           for await value in group { values.append(value) }
           return values.sorted { $0.0 < $1.0 }
         }
         // Deterministic insertion makes duplicate handling independent of parse completion order.
-        for (index, text, parsedResult, transportRecordID) in parsed {
+        for (index, text, parsedResult, transportRecordID, original) in parsed {
+          if protection.expired && UIApplication.shared.applicationState != .active {
+            queue.pause(remaining: urls[index...])
+            return
+          }
           let id = offset + index
           let url = urls[index]
-          if let text, let parsedResult {
+          var archiveFailed = false
+          if let text, let parsedResult, let original {
             let parsedResult = await DeviceCatalogImportResolver.resolve(
               parsedResult, text: text, validation: validation, threshold: threshold)
             let foreignSource = CloudLogSharingState.sharedToken(in: url) != nil
@@ -751,6 +794,22 @@ extension HomeView {
               transportRecordID: transportRecordID,
               foreignSource: foreignSource,
               importAllowed: CloudLogSharingState.allowsImport(url))
+            if let record = item.archiveRecord {
+              do {
+                try RawLogArchiveStore.shared.archive(rawData: original, filename: item.filename,
+                  record: record, source: archiveSource(url), physicalDeviceID: queue.physicalDeviceID(for: url))
+              } catch {
+                archiveFailed = true
+                item = FileImportResult(id: id, filename: item.filename, parsedDate: record.logDate,
+                  deviceName: record.deviceName, rawText: nil, status: .error,
+                  errorMessage: L10n.string("raw_archive_error", table: "Settings"))
+              }
+              item.archiveRecord = nil
+            }
+            if item.status == .needsReview {
+              item.reviewBytes = original
+              item.rawText = nil
+            }
             item.sourceURL = url
             item.transportRecordID = transportRecordID
             if let date = parsedResult.logDate, let cycles = parsedResult.cycleCount,
@@ -780,7 +839,11 @@ extension HomeView {
           // Share Extension 由来の .error は手動確認で復元不可のため Review/ へ残さずクリーンアップする
           let shouldConsume =
             status == .success || status == .duplicate || (!isMacTransferFile && status == .error)
-          queue.acknowledge(url, saved: shouldConsume)
+          if archiveFailed || status == .needsReview {
+            queue.releaseForRetry(url)
+          } else {
+            queue.acknowledge(url, saved: shouldConsume)
+          }
           processedCount += 1
           queue.updateProgress(completed: processedCount, total: batchImportResults.count)
         }
@@ -808,11 +871,10 @@ extension HomeView {
     }
   }
 
-  /// A manually reviewed Mac file is consumed only after the matching record
-  /// appears in the persisted store. Cancelling selection leaves the file for retry.
+  /// 手動確認したファイルは、記録の永続化と原本保管の両方が完了してから消費する。
   @MainActor
-  func finishBatchReviewIfSaved(in updatedRecords: [BatteryRecord]) {
-    guard let pending = pendingBatchReview else { return }
+  func finishBatchReviewIfSaved(in updatedRecords: [BatteryRecord], confirmed: BatteryRecord? = nil) {
+    guard let pending = pendingBatchReview, canContinueBatchReview() else { return }
     let expectedID: UUID? =
       pending.expectedRecordID
       ?? pending.signature.physicalDeviceID.flatMap { origin in
@@ -822,12 +884,22 @@ extension HomeView {
         let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
         return CloudSharedLogToken.recordID(origin: origin, digest: digest)
       }
-    guard
-      updatedRecords.contains(where: {
-        (!pending.existingRecordIDs.contains($0.id) || $0.id == expectedID)
-          && pending.signature.matches($0)
-      })
-    else { return }
+    guard let record = updatedRecords.first(where: { candidate in
+      if let confirmed { return candidate.id == confirmed.id }
+      return (!pending.existingRecordIDs.contains(candidate.id) || candidate.id == expectedID)
+        && pending.signature.matches(candidate)
+    }) else { return }
+    do {
+      if AppSettings.shared.rawLogArchiveEnabled {
+        let bytes = try pending.original ?? Data(contentsOf: pending.sourceURL)
+        try RawLogArchiveStore.shared.archive(rawData: bytes, filename: pending.sourceURL.lastPathComponent,
+          record: record, source: archiveSource(pending.sourceURL), physicalDeviceID: pending.signature.physicalDeviceID)
+      }
+    } catch {
+      rawLogSaveFailed = true
+      RawLogArchiveStore.shared.reportFailure()
+      return
+    }
     pendingBatchReview = nil
     if #available(iOS 17, *), pending.sourceURL.pathComponents.contains("MacTransferInbox") {
       MacTransferManager.shared.recordImportOutcome(
@@ -874,8 +946,10 @@ extension HomeView {
     else { return nil }
     switch outcome {
     case .repairedFirstUseDate(let record), .relocatedStaleRecord(let record):
+      archivePending(record)
       return record
     case .removedStaleDuplicate(_, let keptOriginal):
+      archivePending(keptOriginal)
       return keptOriginal
     case .removedBrokenRecordForReimport, .alreadyUpToDate, .noMatch:
       return nil
@@ -920,7 +994,7 @@ extension HomeView {
           }
           return FileImportResult(
             id: id, filename: filename, parsedDate: record.logDate,
-            deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil)
+            deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil, archiveRecord: record)
         case .removedStaleDuplicate(let deletedID, let keptOriginal):
           if #available(iOS 17, *) {
             MacTransferManager.appendDebugEvent(
@@ -929,7 +1003,7 @@ extension HomeView {
           }
           return FileImportResult(
             id: id, filename: filename, parsedDate: keptOriginal.logDate,
-            deviceName: keptOriginal.deviceName, rawText: nil, status: .success, errorMessage: nil)
+            deviceName: keptOriginal.deviceName, rawText: nil, status: .success, errorMessage: nil, archiveRecord: keptOriginal)
         case .relocatedStaleRecord(let record):
           if #available(iOS 17, *) {
             MacTransferManager.appendDebugEvent(
@@ -938,7 +1012,7 @@ extension HomeView {
           }
           return FileImportResult(
             id: id, filename: filename, parsedDate: record.logDate,
-            deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil)
+            deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil, archiveRecord: record)
         case .removedBrokenRecordForReimport(let deletedIDs):
           // 破損していた旧レコードを削除済みのため、そのまま通常保存パスへ進み正常値で差し替える
           if #available(iOS 17, *) {
@@ -950,13 +1024,13 @@ extension HomeView {
         case .alreadyUpToDate(let record):
           return FileImportResult(
             id: id, filename: filename, parsedDate: record.logDate,
-            deviceName: record.deviceName, rawText: nil, status: .duplicate, errorMessage: nil)
+            deviceName: record.deviceName, rawText: nil, status: .duplicate, errorMessage: nil, archiveRecord: record)
         case .noMatch:
           // 既存の transportRecordID が残っている場合のみ重複として扱い、削除済みなら通常保存へ進む
           if dataStore.recordsDescending.contains(where: { $0.id == transportRecordID }) {
             return FileImportResult(
               id: id, filename: filename, parsedDate: parseResult.logDate,
-              deviceName: nil, rawText: nil, status: .duplicate, errorMessage: nil)
+              deviceName: existing.deviceName, rawText: nil, status: .duplicate, errorMessage: nil, archiveRecord: existing)
           }
           break
         }
@@ -1098,11 +1172,11 @@ extension HomeView {
       case .repairedFirstUseDate(let record), .relocatedStaleRecord(let record):
         return FileImportResult(
           id: id, filename: filename, parsedDate: record.logDate,
-          deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil)
+          deviceName: record.deviceName, rawText: nil, status: .success, errorMessage: nil, archiveRecord: record)
       case .removedStaleDuplicate(_, let keptOriginal):
         return FileImportResult(
           id: id, filename: filename, parsedDate: keptOriginal.logDate,
-          deviceName: keptOriginal.deviceName, rawText: nil, status: .success, errorMessage: nil)
+          deviceName: keptOriginal.deviceName, rawText: nil, status: .success, errorMessage: nil, archiveRecord: keptOriginal)
       case .removedBrokenRecordForReimport(let deletedIDs):
         if #available(iOS 17, *) {
           MacTransferManager.appendDebugEvent(
@@ -1113,7 +1187,7 @@ extension HomeView {
       case .alreadyUpToDate(let record):
         return FileImportResult(
           id: id, filename: filename, parsedDate: record.logDate,
-          deviceName: record.deviceName, rawText: nil, status: .duplicate, errorMessage: nil)
+          deviceName: record.deviceName, rawText: nil, status: .duplicate, errorMessage: nil, archiveRecord: record)
       case .noMatch:
         break
       }
@@ -1146,25 +1220,25 @@ extension HomeView {
     // 同一端末のタグ付き記録を優先して重複判定する。
     // 過去分キャッシュ再送ログは重複許可設定がオンでも本来の日付の既存記録と重複させない。
     if (!AppSettings.shared.allowDuplicateRecords || parseResult.isStaleCachedMeasurement),
-      hasDuplicateRecord(
+      let duplicate = duplicateRecord(
         on: logDate, deviceName: actualDeviceName,
         physicalDeviceID: sourcePhysicalID)
     {
       return FileImportResult(
         id: id, filename: filename, parsedDate: logDate,
         deviceName: actualDeviceName, rawText: nil, status: .duplicate,
-        errorMessage: nil)
+        errorMessage: nil, archiveRecord: duplicate)
     }
 
     // A same-model legacy entry cannot be assigned to this physical device
     // automatically. Leave the incoming log for user review.
     if sourcePhysicalID != nil,
-      hasMatchingLegacyRecord(parseResult, deviceName: actualDeviceName)
+      let legacy = matchingLegacyRecord(parseResult, deviceName: actualDeviceName)
     {
       return FileImportResult(
         id: id, filename: filename, parsedDate: logDate,
         deviceName: actualDeviceName, rawText: nil, status: .duplicate,
-        errorMessage: nil)
+        errorMessage: nil, archiveRecord: legacy)
     }
     if sourcePhysicalID != nil,
       hasAmbiguousLegacyRecord(on: logDate, deviceName: actualDeviceName)
@@ -1206,7 +1280,7 @@ extension HomeView {
       deviceName: actualDeviceName,
       rawText: nil,
       status: .success,
-      errorMessage: nil
+      errorMessage: nil, archiveRecord: record
     )
   }
 }

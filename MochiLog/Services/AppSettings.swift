@@ -9,6 +9,10 @@ final class AppSettings: ObservableObject {
 
   // MARK: - UserDefaults Keys
   enum Keys {
+    static let rawLogArchiveEnabled = "rawLogArchiveEnabled"
+    static let rawLogArchiveRetentionMonths = "rawLogArchiveRetentionMonths"
+    static let rawLogArchiveLimitMB = "rawLogArchiveLimitMB"
+    static let rawLogArchiveRepairVersion = "rawLogArchiveRepairVersion"
     static let registeredWatchModel = "registeredWatchModel"
     static let registeredWatches = "registeredWatches"
     static let hasCompletedTutorial = "hasCompletedTutorial"
@@ -290,6 +294,29 @@ final class AppSettings: ObservableObject {
   /// 重複したログの記録を許可するかどうか
   @Published var allowDuplicateRecords: Bool
 
+  @Published var rawLogArchiveEnabled: Bool {
+    didSet {
+      UserDefaults.standard.set(rawLogArchiveEnabled, forKey: Keys.rawLogArchiveEnabled)
+      if rawLogArchiveEnabled { RawLogArchiveStore.shared.applyRetentionPolicyInBackground() }
+    }
+  }
+  @Published var rawLogArchiveRetentionMonths: Int {
+    didSet {
+      UserDefaults.standard.set(rawLogArchiveRetentionMonths, forKey: Keys.rawLogArchiveRetentionMonths)
+      RawLogArchiveStore.shared.applyRetentionPolicyInBackground()
+    }
+  }
+  @Published var rawLogArchiveLimitMB: Int {
+    didSet {
+      UserDefaults.standard.set(rawLogArchiveLimitMB, forKey: Keys.rawLogArchiveLimitMB)
+      RawLogArchiveStore.shared.applyRetentionPolicyInBackground()
+    }
+  }
+  var lastCompletedRawArchiveRepairVersion: Int {
+    get { UserDefaults.standard.object(forKey: Keys.rawLogArchiveRepairVersion) as? Int ?? 1 }
+    set { UserDefaults.standard.set(newValue, forKey: Keys.rawLogArchiveRepairVersion) }
+  }
+
   /// 選択されたチャートレンジ（nil = 自動選択）
   @Published var selectedChartRange: String?
 
@@ -321,6 +348,9 @@ final class AppSettings: ObservableObject {
   // MARK: - Initialization
 
   private init() {
+    rawLogArchiveEnabled = UserDefaults.standard.object(forKey: Keys.rawLogArchiveEnabled) as? Bool ?? true
+    rawLogArchiveRetentionMonths = UserDefaults.standard.integer(forKey: Keys.rawLogArchiveRetentionMonths)
+    rawLogArchiveLimitMB = UserDefaults.standard.integer(forKey: Keys.rawLogArchiveLimitMB)
     let releaseVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
     let releaseBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
     RecordInfoPreferences.prepareForLaunch(release: releaseVersion + "(" + releaseBuild + ")")

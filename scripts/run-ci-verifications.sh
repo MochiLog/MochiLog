@@ -29,6 +29,7 @@ run_group "cloud-sharing-and-identity" bash -c '
   bash scripts/test-log-source-identity-store.sh
 '
 run_group "selected-record-deletion" bash scripts/test-selected-record-deletion.sh
+run_group "raw-log-archive" bash scripts/test-raw-log-archive.sh
 run_group "device-catalog-and-share-extension" bash -c '
   set -euo pipefail
   bash scripts/test-device-library.sh

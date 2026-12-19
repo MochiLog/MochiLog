@@ -94,6 +94,19 @@ struct SharedImportQueueTests {
     queue.finish()
     assert(!queue.isAutomaticRepairActive && queue.activeImportProgress == nil, "完了時に進捗状態がクリアされること")
 
+    now = now.addingTimeInterval(3)
+    queue.enqueueBatch([(first, UUID()), (second, UUID())])
+    assert(queue.begin())
+    let interrupted = queue.takeNext()
+    queue.pause(remaining: interrupted[...])
+    queue.finish()
+    assert(!queue.begin())
+    queue.resumeIfPaused()
+    assert(queue.begin() && queue.takeNext() == interrupted)
+    queue.releaseForRetry(first)
+    queue.releaseForRetry(second)
+    queue.finish()
+
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -101,6 +114,8 @@ struct SharedImportQueueTests {
     for (index, encoding) in [String.Encoding.utf8, .utf16, .shiftJIS].enumerated() {
       let url = directory.appendingPathComponent("\(index).ips")
       try text.data(using: encoding)!.write(to: url)
+      let original = try LogTextReader.readOriginal(url)
+      assert(original.bytes == text.data(using: encoding)! && original.text == text)
       let actual = try LogTextReader.read(url)
       assert(actual == text, "Encoding \(encoding) must round-trip")
       assert(FileManager.default.fileExists(atPath: url.path), "Reading must not delete input")

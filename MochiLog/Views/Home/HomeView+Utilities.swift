@@ -101,6 +101,9 @@ extension HomeView {
 
   /// 保留中の対話インポート状態を一括クリアする（キャンセル・重複・異常スキップ時用）
   func clearPendingImportState(clearBatchReview: Bool = true) {
+    pendingRawLogData = nil
+    pendingRawLogFilename = ""
+    pendingRawLogSource = ""
     pendingParseResult = nil
     pendingSourcePhysicalDeviceID = nil
     if clearBatchReview {
@@ -144,7 +147,7 @@ extension HomeView {
 // MARK: - 重複チェック
 extension HomeView {
   /// 日付とデバイス名で重複レコードを検索する（日単位）
-  func hasDuplicateRecord(on date: Date, deviceName: String, physicalDeviceID: UUID? = nil) -> Bool
+  func duplicateRecord(on date: Date, deviceName: String, physicalDeviceID: UUID? = nil) -> BatteryRecord?
   {
     let calendar = Calendar.current
     let dayStart = calendar.startOfDay(for: date)
@@ -153,7 +156,7 @@ extension HomeView {
       physicalDeviceID == nil
       ? PhysicalDeviceIdentityStore.identityForLocallyRecognizedLog(
         modelCode: DeviceLibrary.getIdentifierForDeviceName(deviceName)) : nil
-    return records.contains { existing in
+    return records.first { existing in
       // 日付を「日単位」で比較（時刻は無視、ループ外で1回算出した範囲で比較）
       let sameDate: Bool
       if let dayEnd {
@@ -195,14 +198,14 @@ extension HomeView {
 
   /// Exact parsed values identify an already imported log even if the older
   /// record predates physical device IDs. A same-model/day match alone does not.
-  func hasMatchingLegacyRecord(_ result: LogParser.ParseResult, deviceName: String) -> Bool {
+  func matchingLegacyRecord(_ result: LogParser.ParseResult, deviceName: String) -> BatteryRecord? {
     guard let date = result.logDate,
       let cycles = result.cycleCount,
       let nominal = result.nominalCapacity,
       let raw = result.rawCapacity
-    else { return false }
+    else { return nil }
     let calendar = Calendar.current
-    return records.contains {
+    return records.first {
       let sameTimestampOrDay =
         result.isStaleCachedMeasurement
         ? calendar.isDate($0.logDate, inSameDayAs: date)
