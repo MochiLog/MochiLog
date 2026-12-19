@@ -1,14 +1,5 @@
-4.3.0
+4.4.0
 
-Added full dual-cell battery support for iPhone Duo along with display and repair improvements.
+This first 4.4.0 beta has the same features as 4.3.0 (1088).
 
-What's New
-- Accurately combines both battery cells for dual-cell devices such as iPhone Duo (nominal capacity, raw capacity, cycle count, and related metrics).
-- Added per-cell "Battery 1" and "Battery 2" breakdown cards in the record detail view.
-- Added a notice in the record detail view and list for past records that were previously saved with only one cell.
-- When paired with MochiLog Mac 1.0.10 or MochiLog Windows 1.0.10, archived logs on your computer are automatically resent once to repair past dual-cell records with combined totals.
-- Improved RAM capacity display in device information (for example, displaying 11.5 GB as 12 GB).
-
-What to Test
-- On dual-cell devices, check that combined totals and Battery 1 / Battery 2 breakdowns display accurately.
-- On standard single-cell devices, check that existing records, charts, and iCloud sync continue to work as usual.
+After updating, please check that your existing records are visible and that importing logs and viewing charts work as usual. If you use Apple Watch or iCloud sync, please also check that your records appear across devices.
