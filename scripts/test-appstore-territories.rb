@@ -70,6 +70,49 @@ class AppStoreTerritoriesTest < Minitest::Test
     assert_includes @output.string, 'CHN available=false contentStatuses=["ICP_NUMBER_MISSING"]'
   end
 
+  def test_inspect_unavailable_lists_only_unavailable_territories_in_order
+    @api.rows << @api.row("JPN", "jp", nil)
+    manage(mode: "inspect", territories: "UNAVAILABLE")
+    assert_empty @api.patches
+    assert_equal <<~EXPECTED, @output.string
+      SUMMARY total=5 available=1 unavailable=4
+      CHN available=false contentStatuses=["ICP_NUMBER_MISSING"]
+      HKG available=false contentStatuses=[]
+      JPN available=false contentStatuses=[]
+      MAC available=false contentStatuses=[]
+    EXPECTED
+  end
+
+  def test_inspect_unavailable_reports_none_when_all_are_available
+    @api.rows.each { |row| row.fetch("attributes")["available"] = true }
+    manage(mode: "inspect", territories: "UNAVAILABLE")
+    assert_empty @api.patches
+    assert_equal <<~EXPECTED, @output.string
+      SUMMARY total=4 available=4 unavailable=0
+      UNAVAILABLE none
+    EXPECTED
+  end
+
+  def test_inspect_all_lists_every_territory_in_order
+    manage(mode: "inspect", territories: "ALL")
+    assert_empty @api.patches
+    assert_equal <<~EXPECTED, @output.string
+      SUMMARY total=4 available=1 unavailable=3
+      CHN available=false contentStatuses=["ICP_NUMBER_MISSING"]
+      HKG available=false contentStatuses=[]
+      MAC available=false contentStatuses=[]
+      TWN available=true contentStatuses=[]
+    EXPECTED
+  end
+
+  def test_listing_options_are_rejected_before_any_api_call_for_enable
+    %w[UNAVAILABLE ALL HKG,ALL ALL,ALL HKG,UNAVAILABLE].each do |value|
+      assert_raises(ArgumentError) { manage(mode: "enable", territories: value) }
+    end
+    assert_empty @api.gets
+    assert_empty @api.patches
+  end
+
   def test_enable_only_unavailable_targets_and_verify_both_pages
     manage(mode: "enable")
     expected = %w[hk mo].map do |id|

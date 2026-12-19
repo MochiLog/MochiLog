@@ -5,6 +5,7 @@ module AppStoreTerritories
   APP_ID = "6756904240"
   BUNDLE_ID = "net.ryuya-dev.MochiLog"
   DEFAULT_TERRITORIES = "HKG,TWN,MAC"
+  LIST_OPTIONS = %w[UNAVAILABLE ALL].freeze
   PAGE_PARAMS = { "limit" => "200", "include" => "territory" }.freeze
 
   module_function
@@ -16,7 +17,11 @@ module AppStoreTerritories
     if mode == "enable" && codes.include?("CHN")
       raise ArgumentError, "ICP 備案のない中国本土（CHN）は有効化できません"
     end
-    if codes.empty? || codes.any? { |code| !code.match?(/\A[A-Z]{3}\z/) }
+    # ALL は地域コードの形式にも一致するため、一覧指定は inspect での単独指定に限る。
+    listing = LIST_OPTIONS.include?(territories)
+    if listing
+      raise ArgumentError, "#{territories} は inspect でのみ指定できます" unless mode == "inspect"
+    elsif codes.empty? || codes.any? { |code| LIST_OPTIONS.include?(code) || !code.match?(/\A[A-Z]{3}\z/) }
       raise ArgumentError, "地域コードは英大文字3文字をカンマ区切りで指定してください"
     end
 
@@ -28,6 +33,8 @@ module AppStoreTerritories
     availability = api.get("/apps/#{APP_ID}/appAvailabilityV2").fetch("data")
     path = "/v2/appAvailabilities/#{resource_id(availability)}/territoryAvailabilities"
     rows = read_territories(api, path)
+    return report_listing(rows, territories, output) if listing
+
     report(rows, codes, output)
     return if mode == "inspect"
 
@@ -86,12 +93,28 @@ module AppStoreTerritories
     rows
   end
 
+  def report_listing(rows, option, output)
+    unavailable = rows.reject { |_, row| row.dig("attributes", "available") == true }
+    output.puts "SUMMARY total=#{rows.size} available=#{rows.size - unavailable.size} unavailable=#{unavailable.size}"
+    if option == "UNAVAILABLE"
+      return output.puts "UNAVAILABLE none" if unavailable.empty?
+      rows = unavailable
+    end
+    rows.keys.sort.each do |code|
+      attrs = rows.fetch(code).fetch("attributes")
+      report_row(code, attrs, output, available: attrs["available"] == true)
+    end
+  end
+
+  def report_row(code, attrs, output, available: attrs["available"])
+    output.puts "#{code} available=#{available.inspect} contentStatuses=#{JSON.generate(attrs['contentStatuses'])}"
+  end
+
   def report(rows, codes, output)
     (codes | ["CHN"]).each do |code|
       row = rows[code]
       if row
-        attrs = row.fetch("attributes")
-        output.puts "#{code} available=#{attrs['available'].inspect} contentStatuses=#{JSON.generate(attrs['contentStatuses'])}"
+        report_row(code, row.fetch("attributes"), output)
       else
         output.puts "#{code} の配信設定が見つかりません"
       end

@@ -10,7 +10,7 @@ on:
       territories:
         type: string
         default: 'HKG,TWN,MAC'
-        description: '英大文字3文字の地域コードをカンマ区切りで指定（CHN は有効化不可）'
+        description: '英大文字3文字の地域コードをカンマ区切りで指定（CHN は有効化不可）。inspect では UNAVAILABLE（未配信地域）または ALL（全地域）も指定可能'
 permissions:
   contents: read
 jobs:
