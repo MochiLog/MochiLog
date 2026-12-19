@@ -36,6 +36,7 @@ enum CurrentBatterySchema: VersionedSchema {
     var minVoltage: Double?
     var minSoC: Int?
     var maxSoC: Int?
+    var batteryCellsJSON: String?
     var createdAt: Date = Date()
 
     init() {}
@@ -69,6 +70,7 @@ enum CurrentBatterySchema: VersionedSchema {
       self.minVoltage = record.minVoltage
       self.minSoC = record.minSoC
       self.maxSoC = record.maxSoC
+      self.batteryCellsJSON = record.batteryCellsJSON
       self.createdAt = record.createdAt
     }
 
@@ -101,6 +103,7 @@ enum CurrentBatterySchema: VersionedSchema {
         minVoltage: minVoltage,
         minSoC: minSoC,
         maxSoC: maxSoC,
+        batteryCells: BatteryCellMeasurement.decodeJSON(batteryCellsJSON),
         createdAt: createdAt
       )
     }
@@ -132,6 +135,7 @@ enum CurrentBatterySchema: VersionedSchema {
       self.minVoltage = record.minVoltage
       self.minSoC = record.minSoC
       self.maxSoC = record.maxSoC
+      self.batteryCellsJSON = record.batteryCellsJSON
     }
   }
 }

@@ -32,6 +32,7 @@ final class CDBatteryRecord: NSManagedObject {
   @NSManaged var minVoltage: NSNumber?
   @NSManaged var minSoC: NSNumber?
   @NSManaged var maxSoC: NSNumber?
+  @NSManaged var batteryCellsJSON: String?
   @NSManaged var createdAt: Date
 
   /// BatteryRecord から CDBatteryRecord を生成
@@ -64,6 +65,7 @@ final class CDBatteryRecord: NSManagedObject {
     cd.minVoltage = record.minVoltage.map { NSNumber(value: $0) }
     cd.minSoC = record.minSoC.map { NSNumber(value: $0) }
     cd.maxSoC = record.maxSoC.map { NSNumber(value: $0) }
+    cd.batteryCellsJSON = record.batteryCellsJSON
     cd.createdAt = record.createdAt
     return cd
   }
@@ -97,6 +99,7 @@ final class CDBatteryRecord: NSManagedObject {
       minVoltage: minVoltage?.doubleValue,
       minSoC: minSoC?.intValue,
       maxSoC: maxSoC?.intValue,
+      batteryCells: BatteryCellMeasurement.decodeJSON(batteryCellsJSON),
       createdAt: createdAt
     )
   }
@@ -185,6 +188,7 @@ final class CoreDataStore: DataStore {
     attributes.append(attr("minVoltage", .doubleAttributeType, optional: true))
     attributes.append(attr("minSoC", .integer64AttributeType, optional: true))
     attributes.append(attr("maxSoC", .integer64AttributeType, optional: true))
+    attributes.append(attr("batteryCellsJSON", .stringAttributeType, optional: true))
     attributes.append(attr("createdAt", .dateAttributeType))
 
     entity.properties = attributes

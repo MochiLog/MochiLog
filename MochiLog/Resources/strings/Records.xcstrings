@@ -1,6 +1,59 @@
 {
   "sourceLanguage" : "ja",
   "strings" : {
+    "battery_cell_format" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batterie %d"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery %d"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batería %d"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batterie %d"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バッテリー %d"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배터리 %d"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电池 %d"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電池 %d"
+          }
+        }
+      }
+    },
     "battery_health" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2806,6 +2859,165 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "實體 SIM 機型（香港及中國大陸版）"
+          }
+        }
+      }
+    },
+    "single_cell_badge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur eine Zelle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Single cell only"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo una celda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une seule cellule"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "片セルのみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "셀 하나만 기록"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅单个电芯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅單一電芯"
+          }
+        }
+      }
+    },
+    "single_cell_notice_description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine ältere App-Version hat beim Import nur die Kapazität einer der beiden Zellen gespeichert. Wenn das ursprüngliche Analyseprotokoll noch vorliegt oder auf dem gekoppelten Computer archiviert ist, können Sie es erneut importieren, um die Gesamtkapazität beider Zellen wiederherzustellen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An earlier version of MochiLog saved the capacity of just one of the two cells. If you still have the original analytics log or a copy in your paired computer’s archive, reimport it to restore the combined capacity of both cells."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al importar el registro, una versión anterior de MochiLog guardó la capacidad de una sola de las dos celdas. Si conservas el registro de análisis original o una copia archivada en el ordenador vinculado, vuelve a importarlo para recuperar la capacidad total de ambas celdas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de l’importation, une ancienne version de MochiLog n’a enregistré que la capacité d’une des deux cellules. Si vous avez encore le journal d’analyse d’origine ou une copie archivée sur l’ordinateur jumelé, réimportez-le pour rétablir la capacité totale des deux cellules."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧バージョンで取り込んだため、2つのセルのうち片方の容量だけが記録されています。元の解析ログが手元やPC連携の保管庫に残っていれば、再取り込みで2セルの合計容量に修復できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 버전에서 로그를 가져올 때 두 셀 중 하나의 용량만 저장되었습니다. 원본 분석 로그가 기기나 연결된 PC의 보관함에 남아 있다면 로그를 다시 가져와 두 셀의 합산 용량을 복원할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧版 MochiLog 在导入时只保存了两个电芯中一个的容量。如果你仍有原始分析日志，或已配对的电脑上存有该日志的归档副本，可重新导入日志以恢复两个电芯的总容量。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "舊版 MochiLog 在匯入時只儲存了兩個電芯中一個的容量。如果你仍保有原始分析記錄，或已配對的電腦上有該記錄的封存副本，可以重新匯入記錄來還原兩個電芯的總容量。"
+          }
+        }
+      }
+    },
+    "single_cell_notice_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur eine Akkuzelle erfasst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only one battery cell was recorded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se registró una celda de la batería"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une seule cellule de la batterie a été enregistrée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "片方のバッテリーセルのみの記録です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배터리 셀 하나만 기록되었습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只记录了一个电芯的容量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只記錄了一個電芯的容量"
           }
         }
       }

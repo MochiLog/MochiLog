@@ -156,6 +156,8 @@ final class MacTransferManager: ObservableObject {
   private var cachedReceivedDigestLedger: [String: [String: Double]]?
   private var cachedRepairV1CompletedHosts: Set<String>?
   private var repairV1ProbedDayByHost: [String: String] = [:]
+  private var cachedDualCellRepairCompletedHosts: Set<String>?
+  private var dualCellRepairProbedDayByHost: [String: String] = [:]
   private var activeRepairHostID: UUID?
   private var activeRepairReceivedCount = 0
   private var activeRepairTotalCount: Int?
@@ -219,6 +221,7 @@ final class MacTransferManager: ObservableObject {
     )?
   private static let receivedDigestKey = "MacTransferReceivedSHA256"
   private static let repairV1CompletedHostsKey = "MacTransferRepairV1CompletedHosts"
+  private static let dualCellRepairCompletedHostsKey = "MacTransferDualCellRepairV1CompletedHosts"
   private var unconfirmedKey: String { scopedKey("MacTransferUnconfirmedFiles") }
   private var confirmedKey: String { scopedKey("MacTransferConfirmedFiles") }
   private var macDiagnosticsKey: String { scopedKey("MacTransferLastMacDiagnostics") }
@@ -383,13 +386,32 @@ final class MacTransferManager: ObservableObject {
     }
   }
 
-  /// このPCに対して修復対応版同士の初回アーカイブ再送ハンドシェイクがまだ未完了かつ当日未確認か
+  private var dualCellRepairCompletedHosts: Set<String> {
+    get {
+      if let cached = cachedDualCellRepairCompletedHosts { return cached }
+      let loaded = Set(
+        UserDefaults.standard.stringArray(forKey: Self.dualCellRepairCompletedHostsKey) ?? [])
+      cachedDualCellRepairCompletedHosts = loaded
+      return loaded
+    }
+    set {
+      cachedDualCellRepairCompletedHosts = newValue
+      UserDefaults.standard.set(Array(newValue).sorted(), forKey: Self.dualCellRepairCompletedHostsKey)
+    }
+  }
+
+  /// 通常の修復が完了済みでも、iPhone Duo では2セル修復の対応状況をPCごとに確認する。
   private func shouldBypassDailyHoldForArchiveRepair(
-    hostID: UUID,
+    for pairing: MacTransferPairing,
     day: String = DailyLogCollectionPolicy.dayKey()
   ) -> Bool {
-    let key = hostID.uuidString
-    return !repairV1CompletedHosts.contains(key) && repairV1ProbedDayByHost[key] != day
+    let key = pairing.hostID.uuidString
+    if !repairV1CompletedHosts.contains(key) && repairV1ProbedDayByHost[key] != day {
+      return true
+    }
+    guard pairing.model == "iPhone19,4" || DeviceLibrary.localModelIdentifier() == "iPhone19,4"
+    else { return false }
+    return !dualCellRepairCompletedHosts.contains(key) && dualCellRepairProbedDayByHost[key] != day
   }
 
   private func markArchiveRepairCompleted(for hostID: UUID) {
@@ -402,10 +424,20 @@ final class MacTransferManager: ObservableObject {
     }
   }
 
+  private func markDualCellArchiveRepairCompleted(for hostID: UUID) {
+    let key = hostID.uuidString
+    dualCellRepairProbedDayByHost.removeValue(forKey: key)
+    var completed = dualCellRepairCompletedHosts
+    if completed.insert(key).inserted {
+      dualCellRepairCompletedHosts = completed
+      Self.appendDebugEvent("Dual-cell archive repair handshake completed for computer \(key)")
+    }
+  }
+
   private func automaticWait() -> UInt64? {
     let now = Date()
     let day = DailyLogCollectionPolicy.dayKey(now)
-    if pairings.contains(where: { shouldBypassDailyHoldForArchiveRepair(hostID: $0.hostID, day: day) }) {
+    if pairings.contains(where: { shouldBypassDailyHoldForArchiveRepair(for: $0, day: day) }) {
       return nil
     }
     let receipt = dailyReceipt
@@ -525,7 +557,12 @@ final class MacTransferManager: ObservableObject {
       manualReceive = false
       stop()
     }
-    UserDefaults.standard.removeObject(forKey: "MacTransferPendingAutoRepair.\(hostID.uuidString)")
+    let key = hostID.uuidString
+    UserDefaults.standard.removeObject(forKey: "MacTransferPendingAutoRepair.\(key)")
+    repairV1CompletedHosts.remove(key)
+    repairV1ProbedDayByHost.removeValue(forKey: key)
+    dualCellRepairCompletedHosts.remove(key)
+    dualCellRepairProbedDayByHost.removeValue(forKey: key)
     pairings = remaining
     pendingRevocations = pending
     if wasSelected {
@@ -1088,7 +1125,7 @@ final class MacTransferManager: ObservableObject {
       }
       if dailyComplete(dailyReceipt),
         dailyReceipt.pausedHosts.contains(pairing.hostID.uuidString),
-        !shouldBypassDailyHoldForArchiveRepair(hostID: pairing.hostID)
+        !shouldBypassDailyHoldForArchiveRepair(for: pairing)
       {
         let key = "\(DailyLogCollectionPolicy.dayKey())|\(pairing.hostID.uuidString)"
         if skippedHostKeys.insert(key).inserted {
@@ -1724,7 +1761,9 @@ final class MacTransferManager: ObservableObject {
     if !usingLegacyTransfer {
       request["cloudSharingVersion"] = "1"
       request["logSourceIdentityVersion"] = "1"
+      // 旧版のPCが認識する値を維持し、2セル修復への対応は別のキーで通知する。
       request["reimportRepairVersion"] = "1"
+      request["dualCellRepairVersion"] = "1"
       request["cloudSharingScope"] =
         AppSettings.shared.iCloudSyncEnabled ? CloudLogSharingState.shared.scope ?? "" : ""
     }
@@ -1746,7 +1785,7 @@ final class MacTransferManager: ObservableObject {
     let receipt = dailyReceipt
     let pauseUntil: String? =
       !manualReceive && pendingAck == nil && !debugArchiveNeedsSync()
-        && !shouldBypassDailyHoldForArchiveRepair(hostID: pairing.hostID)
+        && !shouldBypassDailyHoldForArchiveRepair(for: pairing)
         && dailyComplete(receipt)
         && receipt.terminalHosts.contains(pairing.hostID.uuidString)
         && !receipt.pausedHosts.contains(pairing.hostID.uuidString)
@@ -2229,12 +2268,20 @@ final class MacTransferManager: ObservableObject {
             UserDefaults.standard.set(data, forKey: macDiagnosticsKey)
           }
         }
-        if !usingLegacyTransfer {
-          if reportDictionary?["reimportRepairVersion"] as? String == "1" {
-            markArchiveRepairCompleted(for: pairing.hostID)
-          } else {
-            repairV1ProbedDayByHost[pairing.hostID.uuidString] = DailyLogCollectionPolicy.dayKey()
-          }
+        let key = pairing.hostID.uuidString
+        let day = DailyLogCollectionPolicy.dayKey()
+        // 旧方式では修復バージョンを交渉しないため、当日の確認だけを記録する。
+        let repairReport = usingLegacyTransfer ? nil : reportDictionary
+        let repairVersion = repairReport?["reimportRepairVersion"] as? String
+        if repairVersion == "1" || repairVersion == "2" {
+          markArchiveRepairCompleted(for: pairing.hostID)
+        } else {
+          repairV1ProbedDayByHost[key] = day
+        }
+        if repairReport?["dualCellRepairVersion"] as? String == "1" {
+          markDualCellArchiveRepairCompleted(for: pairing.hostID)
+        } else {
+          dualCellRepairProbedDayByHost[key] = day
         }
         recordConfirmedFiles(for: pairing)
         let wasAutomaticRepair =

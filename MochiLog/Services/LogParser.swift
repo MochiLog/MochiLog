@@ -1,5 +1,48 @@
 import Foundation
 
+/// 物理パックごとの測定値。容量は mAh、温度は摂氏、電圧は mV で保持する。
+nonisolated struct BatteryCellMeasurement: Codable, Equatable, Hashable, Sendable, Identifiable {
+  let packID: Int
+  let cycleCount: Int
+  var designCapacity: Int?
+  let nominalCapacity: Int
+  let rawCapacity: Int
+  var lowRateCapacity: Int?
+  var settingsDisplayPercent: Int?
+  var deflator: Double?
+  var avgTemp: Double?
+  var maxTemp: Double?
+  var minTemp: Double?
+  var maxVoltage: Double?
+  var minVoltage: Double?
+  var minSoC: Int?
+  var maxSoC: Int?
+  var firstUseDate: Date?
+
+  var id: Int { packID }
+
+  /// 比較時にログの行順やキー順の影響を受けないようにする。
+  static func encodeJSON(_ cells: [Self]) -> String? {
+    guard cells.count >= 2 else { return nil }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    encoder.dateEncodingStrategy = .iso8601
+    guard let data = try? encoder.encode(cells.sorted { $0.packID < $1.packID }) else { return nil }
+    return String(decoding: data, as: UTF8.self)
+  }
+
+  static func decodeJSON(_ json: String?) -> [Self] {
+    guard let json else { return [] }
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    guard let cells = try? decoder.decode([Self].self, from: Data(json.utf8)),
+      cells.count >= 2, Set(cells.map(\.packID)).count == cells.count,
+      !cells.contains(where: { $0.packID == 255 })
+    else { return [] }
+    return cells
+  }
+}
+
 struct LogParser {
 
   // 解析結果の入れ物
@@ -22,6 +65,7 @@ struct LogParser {
     var ram: String?  // GB
 
     // --- バッテリー ---
+    var batteryCells: [BatteryCellMeasurement] = []
     var cycleCount: Int?
     var designCapacity: Int?  // 設計
     var nominalCapacity: Int?  // 公称
@@ -189,6 +233,100 @@ struct LogParser {
     return false
   }
 
+  private typealias BatteryMatch = (
+    obj: BatteryJSON, msg: BatteryJSON.Message, rank: BatteryCandidateRank
+  )
+
+  /// 同じ鮮度の構成イベントだけを使い、別の集計日の測定値を混ぜない。
+  private static func matchingPacks(
+    best: BatteryMatch, byPack: [Int: BatteryMatch]
+  ) -> [BatteryMatch] {
+    guard byPack.count >= 2, best.rank.isConfigEvent == 1, best.msg.BatteryPackID != 255,
+      best.rank.freshnessPriority >= 1
+    else { return [] }
+    return byPack.values.filter { candidate in
+      candidate.rank.isConfigEvent == 1
+        && candidate.rank.freshnessPriority == best.rank.freshnessPriority
+        && (best.rank.updateTime < 0 || abs(candidate.rank.updateTime - best.rank.updateTime) < 86_400)
+    }
+  }
+
+  private static func cellMeasurement(from match: BatteryMatch) -> BatteryCellMeasurement? {
+    let message = match.msg
+    guard let packID = message.BatteryPackID, let cycles = message.last_value_CycleCount,
+      let nominal = message.last_value_NominalChargeCapacity,
+      let raw = message.last_value_AppleRawMaxCapacity
+    else { return nil }
+    return BatteryCellMeasurement(
+      packID: packID, cycleCount: cycles,
+      designCapacity: message.last_value_DesignCapacity.flatMap { $0 > 0 ? $0 : nil },
+      nominalCapacity: nominal, rawCapacity: raw,
+      lowRateCapacity: message.last_value_MinimumQmax.flatMap { $0 > 0 ? $0 : nil },
+      settingsDisplayPercent: message.last_value_MaximumCapacityPercent,
+      deflator: Double(nominal) / Double(raw) * 100,
+      avgTemp: message.last_value_AverageTemperature,
+      maxTemp: message.last_value_MaximumTemperature.map { $0 / 10 },
+      minTemp: message.last_value_MinimumTemperature.map { $0 / 10 },
+      maxVoltage: message.last_value_MaximumPackVoltage,
+      minVoltage: message.last_value_MinimumPackVoltage,
+      minSoC: message.last_value_DailyMinSoc, maxSoC: message.last_value_DailyMaxSoc,
+      firstUseDate: message.last_value_DOFU.flatMap {
+        $0.isFinite && $0 > 86_400 ? Date(timeIntervalSince1970: $0) : nil
+      })
+  }
+
+  /// 全セルの値が揃った容量だけを合算する。異常な入力による整数の桁あふれも除外する。
+  private static func totalCapacity(_ capacities: [Int?]) -> Int? {
+    var total = 0
+    for capacity in capacities {
+      guard let capacity, capacity > 0, capacity <= Int.max - total else { return nil }
+      total += capacity
+    }
+    return total
+  }
+
+  private static func aggregatePacks(_ packs: [BatteryMatch], into result: inout ParseResult) {
+    guard packs.count >= 2 else { return }
+    let cells = packs.compactMap(cellMeasurement).sorted { $0.packID < $1.packID }
+
+    func weightedAverage(_ value: (BatteryCellMeasurement) -> Int?) -> Int? {
+      var sum = 0.0
+      var weight = 0.0
+      for cell in cells {
+        guard let measurement = value(cell) else { continue }
+        sum += Double(measurement) * Double(cell.nominalCapacity)
+        weight += Double(cell.nominalCapacity)
+      }
+      return weight > 0 ? Int(exactly: (sum / weight).rounded()) : nil
+    }
+
+    guard cells.count == packs.count,
+      let nominal = totalCapacity(cells.map(\.nominalCapacity)),
+      let raw = totalCapacity(cells.map(\.rawCapacity)),
+      let cycles = weightedAverage(\.cycleCount)
+    else { return }
+
+    result.batteryCells = cells
+    result.nominalCapacity = nominal
+    result.rawCapacity = raw
+    result.lowRateCapacity = totalCapacity(cells.map(\.lowRateCapacity))
+    result.designCapacity = totalCapacity(cells.map(\.designCapacity))
+    result.cycleCount = cycles
+    result.settingsDisplayPercent = weightedAverage(\.settingsDisplayPercent)
+    let averages = cells.compactMap(\.avgTemp)
+    result.avgTemp = averages.isEmpty ? nil : averages.reduce(0, +) / Double(averages.count)
+    result.maxTemp = cells.compactMap(\.maxTemp).max()
+    result.minTemp = cells.compactMap(\.minTemp).min()
+    result.maxVoltage = cells.compactMap(\.maxVoltage).max()
+    result.minVoltage = cells.compactMap(\.minVoltage).min()
+    result.dailyMaxSoC = cells.compactMap(\.maxSoC).max()
+    result.dailyMinSoC = cells.compactMap(\.minSoC).min()
+    result.firstUseDate = cells.compactMap(\.firstUseDate).min()
+    if let latest = packs.map({ $0.rank.updateTime }).max(), latest > 0 {
+      result.measurementUpdateDate = Date(timeIntervalSince1970: latest)
+    }
+  }
+
   // ★メインの解析関数
   static func parse(
     text: String,
@@ -274,10 +412,8 @@ struct LogParser {
     // BatteryPackID=255（6時間タイマーによるキャッシュ再送行・DOFU欠落）、
     // 温度・電圧・SoCが欠落した不完全行が混在し得るため、
     // イベント種別 → 鮮度 → 補助測定値の有無 → BatteryPackID → 更新時刻 → 出現順で最良行を選ぶ。
-    typealias BatteryMatch = (
-      obj: BatteryJSON, msg: BatteryJSON.Message, rank: BatteryCandidateRank
-    )
     var bestMatch: BatteryMatch?
+    var bestMatchByPack: [Int: BatteryMatch] = [:]
     // 採用行に DOFU が欠落していた場合、同ログ内の新鮮な他 BatteryConfigValueHistogram 行から補完する
     var fallbackDOFU: (value: Double, priority: Int, updateTime: Double)?
 
@@ -346,6 +482,11 @@ struct LogParser {
         lineIndex: index
       )
 
+      if let packID = message.BatteryPackID, packID != 255,
+        bestMatchByPack[packID].map({ $0.rank < rank }) ?? true
+      {
+        bestMatchByPack[packID] = (battery, message, rank)
+      }
       if bestMatch == nil || bestMatch!.rank < rank {
         bestMatch = (battery, message, rank)
       }
@@ -406,71 +547,53 @@ struct LogParser {
     result.deviceModelCode = modelCode
     result.detectedIdentifier = modelCode
 
-    // 識別子から機種名を解決して設計容量を取得（まずはライブラリを参照、無ければログの設計容量をフォールバック）
-    if let id = result.deviceModelCode,
-      !id.isEmpty,
-      let name = DeviceLibrary.getDeviceName(for: id),
-      let cap = DeviceProfileStore.shared.capacityVariant(for: name, productSku: result.productSku)?
-        .capacity ?? DeviceLibrary.getCapacity(for: name)
-    {
-      result.designCapacity = cap
-    }
-
-    // 各種容量
-    let nominal = msg.last_value_NominalChargeCapacity ?? 0
-    let raw = msg.last_value_AppleRawMaxCapacity ?? 0
-    let lowRate = msg.last_value_MinimumQmax ?? 0
-
-    // バリデーション: ライブラリの設計容量とログ内の値を比較（閾値はパーセント差）
-    if enableValidation, let libraryCap = result.designCapacity, libraryCap > 0 {
-      let logCapToCheck = msg.last_value_DesignCapacity ?? nominal
-      if logCapToCheck > 0 {
-        let diffPercent =
-          abs(Double(logCapToCheck) - Double(libraryCap)) / Double(libraryCap) * 100.0
-        if diffPercent > validationThreshold {
-          result.isCapacityMismatch = true
-        }
+    let packs = matchingPacks(best: matched, byPack: bestMatchByPack)
+    aggregatePacks(packs, into: &result)
+    if result.batteryCells.isEmpty {
+      // 単セルの場合は従来どおり最良の一行を採用する。
+      result.cycleCount = msg.last_value_CycleCount
+      result.nominalCapacity = msg.last_value_NominalChargeCapacity
+      result.rawCapacity = msg.last_value_AppleRawMaxCapacity
+      result.lowRateCapacity = msg.last_value_MinimumQmax ?? 0
+      result.settingsDisplayPercent = msg.last_value_MaximumCapacityPercent
+      result.avgTemp = msg.last_value_AverageTemperature
+      result.maxTemp = msg.last_value_MaximumTemperature.map { $0 / 10 }
+      result.minTemp = msg.last_value_MinimumTemperature.map { $0 / 10 }
+      result.maxVoltage = msg.last_value_MaximumPackVoltage
+      result.minVoltage = msg.last_value_MinimumPackVoltage
+      result.dailyMaxSoC = msg.last_value_DailyMaxSoc
+      result.dailyMinSoC = msg.last_value_DailyMinSoc
+      if let dofu = msg.last_value_DOFU, dofu.isFinite, dofu > 86_400 {
+        result.firstUseDate = Date(timeIntervalSince1970: dofu)
       }
     }
-
-    result.cycleCount = msg.last_value_CycleCount
-    result.nominalCapacity = nominal
-    result.rawCapacity = raw
-    result.lowRateCapacity = lowRate
-    result.settingsDisplayPercent = msg.last_value_MaximumCapacityPercent
-
-    // --- 計算処理 ---
-
-    if let designCap = result.designCapacity, designCap > 0 {
-      // 割合計算: (値 / 設計) * 100
-      result.nominalRatio = (Double(nominal) / Double(designCap)) * 100
-      result.rawRatio = (Double(raw) / Double(designCap)) * 100
-      result.lowRateRatio = (Double(lowRate) / Double(designCap)) * 100
-    }
-
-    // デフレーター: 公称 / 実測
-    if raw > 0 {
-      result.deflator = (Double(nominal) / Double(raw)) * 100
-    }
-
-    // 温度 (maxとminは10で割る、avgは生値を使用)
-    if let avgT = msg.last_value_AverageTemperature { result.avgTemp = avgT }
-    if let maxT = msg.last_value_MaximumTemperature { result.maxTemp = maxT / 10.0 }
-    if let minT = msg.last_value_MinimumTemperature { result.minTemp = minT / 10.0 }
-
-    // 電圧
-    result.maxVoltage = msg.last_value_MaximumPackVoltage
-    result.minVoltage = msg.last_value_MinimumPackVoltage
-
-    // SoC
-    result.dailyMaxSoC = msg.last_value_DailyMaxSoc
-    result.dailyMinSoC = msg.last_value_DailyMinSoc
-
-    // 初使用日 (DOFU): 採用行に欠落している場合、新鮮な同ログ内の他構成イベント行から補完する
-    if let dofu = msg.last_value_DOFU, dofu.isFinite, dofu > 86400 {
-      result.firstUseDate = Date(timeIntervalSince1970: dofu)
-    } else if !result.isStaleCachedMeasurement, let fallback = fallbackDOFU?.value {
+    if result.firstUseDate == nil, !result.isStaleCachedMeasurement, let fallback = fallbackDOFU?.value {
       result.firstUseDate = Date(timeIntervalSince1970: fallback)
+    }
+
+    // 容量の検証と各割合の計算には、端末全体の値を使う。
+    let nominal = result.nominalCapacity ?? 0
+    let raw = result.rawCapacity ?? 0
+    let loggedDesign = result.batteryCells.isEmpty ? msg.last_value_DesignCapacity : result.designCapacity
+    if let id = modelCode, !id.isEmpty,
+      let name = DeviceLibrary.getDeviceName(for: id),
+      let libraryCap = DeviceProfileStore.shared.capacityVariant(for: name, productSku: result.productSku)?
+        .capacity ?? DeviceLibrary.getCapacity(for: name)
+    {
+      result.designCapacity = libraryCap
+      let loggedCapacity = loggedDesign ?? nominal
+      if enableValidation, libraryCap > 0, loggedCapacity > 0 {
+        let difference = abs(Double(loggedCapacity) - Double(libraryCap)) / Double(libraryCap) * 100
+        result.isCapacityMismatch = difference > validationThreshold
+      }
+    }
+    if let design = result.designCapacity, design > 0 {
+      result.nominalRatio = Double(nominal) / Double(design) * 100
+      result.rawRatio = Double(raw) / Double(design) * 100
+      result.lowRateRatio = result.lowRateCapacity.map { Double($0) / Double(design) * 100 }
+    }
+    if raw > 0 {
+      result.deflator = Double(nominal) / Double(raw) * 100
     }
 
     // 診断結果 (簡易ロジック) - ローカライズキーを使用

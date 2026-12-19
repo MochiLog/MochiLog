@@ -57,23 +57,39 @@ enum LogReimportRepair {
       )
     }
 
-    // 正常ログの原本が再取り込みされた場合:
-    // 1. 同日に補助測定値欠落の異常サイクル巻き戻り記録、または同一 transportRecordID の補助値欠落記録が残っていれば除去し、
-    //    呼び出し元の通常保存経路で正しい実測値に差し替える。
-    if parseResult.hasAuxiliaryMetrics {
+    // 旧版の片セル記録と補助値欠落の異常記録は、通常の保存経路で差し替える。
+    let isMultiCell = parseResult.batteryCells.count >= 2
+    if isMultiCell || parseResult.hasAuxiliaryMetrics {
+      // 同名端末が複数ある場合は、機種名だけで別個体の片セル記録を削除しない。
+      let ambiguousModel = isMultiCell && deviceName != nil
+        && Set(existingRecords.compactMap { $0.deviceName == deviceName ? $0.physicalDeviceID : nil })
+          .count > 1
       let brokenSameDay = existingRecords.filter { existing in
-        let isSameTransportBroken =
-          transportRecordID != nil && existing.id == transportRecordID
-          && !hasAuxiliaryMetrics(existing)
-          && !matchesCoreMeasurements(
-            existing, cycleCount: cycleCount,
-            nominalCapacity: nominalCapacity, rawCapacity: rawCapacity)
-        let isSameDeviceBroken =
+        guard existing.batteryCells.isEmpty else { return false }
+        let sameTransport = existing.id == transportRecordID
+        let sameDeviceDay =
           matchesDevice(existing, deviceName: deviceName, physicalDeviceID: physicalDeviceID)
           && calendar.isDate(existing.logDate, inSameDayAs: resolvedLogDate)
-          && !hasAuxiliaryMetrics(existing)
-          && cycleCount - existing.cycleCount >= 5
-        return isSameTransportBroken || isSameDeviceBroken
+        guard sameTransport || sameDeviceDay else { return false }
+        if isMultiCell {
+          if ambiguousModel && !sameTransport && (physicalDeviceID == nil || existing.physicalDeviceID == nil) {
+            return false
+          }
+          // 旧版でも温度や電圧は保存されているため、補助値の有無では判定しない。
+          return existing.nominalCapacity < Int(Double(nominalCapacity) * 0.75)
+            || parseResult.batteryCells.contains { cell in
+              matchesCoreMeasurements(
+                existing, cycleCount: cell.cycleCount,
+                nominalCapacity: cell.nominalCapacity, rawCapacity: cell.rawCapacity)
+            }
+        }
+        guard !hasAuxiliaryMetrics(existing) else { return false }
+        if sameTransport {
+          return !matchesCoreMeasurements(
+            existing, cycleCount: cycleCount,
+            nominalCapacity: nominalCapacity, rawCapacity: rawCapacity)
+        }
+        return cycleCount - existing.cycleCount >= 5
       }
       if !brokenSameDay.isEmpty {
         store.deleteBatch(brokenSameDay)
@@ -82,7 +98,7 @@ enum LogReimportRepair {
       }
     }
 
-    // 2. 既存レコードの欠落した初使用日（DOFU）を補完する
+    // 既存レコードの欠落した初使用日（DOFU）を補完する
     let target = findFreshTargetRecord(
       resolvedLogDate: resolvedLogDate,
       cycleCount: cycleCount,

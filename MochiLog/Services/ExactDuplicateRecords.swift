@@ -28,6 +28,7 @@ struct ExactRecordPayload: Hashable {
   let minVoltage: Double?
   let minSoC: Int?
   let maxSoC: Int?
+  let batteryCellsJSON: String?
 
   init(_ record: BatteryRecord) {
     logDate = record.logDate
@@ -55,6 +56,7 @@ struct ExactRecordPayload: Hashable {
     minVoltage = record.minVoltage
     minSoC = record.minSoC
     maxSoC = record.maxSoC
+    batteryCellsJSON = record.batteryCellsJSON
   }
 }
 

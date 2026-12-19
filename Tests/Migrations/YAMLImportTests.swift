@@ -35,6 +35,63 @@ final class YAMLImportTests: XCTestCase {
       url: url, dataStore: store, allowDuplicates: false)
   }
 
+  func testDuoCellsRoundTripAndLegacyYAML() async throws {
+    let duo = BatteryRecord(
+      logDate: Date(timeIntervalSince1970: 1_797_638_400), deviceName: "iPhone Duo",
+      deviceModelCode: "iPhone19,4", cycleCount: 22, designCapacity: 4883,
+      nominalCapacity: 4986, rawCapacity: 5031, lowRateCapacity: 5111,
+      batteryCells: [
+        BatteryCellMeasurement(
+          packID: 0, cycleCount: 23, nominalCapacity: 1953, rawCapacity: 1969,
+          lowRateCapacity: 2002, settingsDisplayPercent: 103, deflator: 99.2,
+          avgTemp: 29, maxTemp: 49.7, minTemp: 17.4, maxVoltage: 4517, minVoltage: 3453,
+          minSoC: 4, maxSoC: 50, firstUseDate: Date(timeIntervalSince1970: 1_795_651_200)),
+        BatteryCellMeasurement(
+          packID: 1, cycleCount: 22, designCapacity: 2962, nominalCapacity: 3033,
+          rawCapacity: 3062, lowRateCapacity: 3109, settingsDisplayPercent: 104),
+      ])
+    let store = TestStore([])
+    let result = try await importRecords([duo, record()], into: store)
+    XCTAssertEqual(result.importedRecords, 2)
+    XCTAssertTrue(result.errors.isEmpty)
+    let restored = try XCTUnwrap(store.recordsDescending.first { $0.deviceName == "iPhone Duo" })
+    XCTAssertEqual(restored.batteryCells, duo.batteryCells)
+    XCTAssertEqual(restored.batteryCellsJSON, duo.batteryCellsJSON)
+    XCTAssertEqual(restored.nominalCapacity, 4986)
+    let legacy = try XCTUnwrap(store.recordsDescending.first { $0.deviceName == "iPhone 17" })
+    XCTAssertTrue(legacy.batteryCells.isEmpty)
+    XCTAssertNil(legacy.batteryCellsJSON)
+    let yaml = try DataExportService.exportToYAML(records: [legacy])
+    XCTAssertFalse(yaml.split(separator: "\n").contains { !$0.hasPrefix("#") && $0.contains("batteryCells:") })
+    XCTAssertNil(DataExportService.ExportRecord(from: legacy).batteryCells)
+  }
+
+  func testInvalidCellMeasurementsDoNotCorruptTotals() async throws {
+    let source = record()
+    source.batteryCells = [
+      BatteryCellMeasurement(
+        packID: 0, cycleCount: 100, designCapacity: -1, nominalCapacity: 1490, rawCapacity: 1440,
+        lowRateCapacity: -2, avgTemp: 27, minSoC: -1, maxSoC: 101),
+      BatteryCellMeasurement(packID: 1, cycleCount: 100, nominalCapacity: 2000, rawCapacity: 2000),
+    ]
+    let store = TestStore([])
+    _ = try await importRecords([source], into: store)
+    let cell = try XCTUnwrap(store.recordsDescending.first?.batteryCells.first)
+    XCTAssertNil(cell.designCapacity)
+    XCTAssertNil(cell.lowRateCapacity)
+    XCTAssertNil(cell.minSoC)
+    XCTAssertNil(cell.maxSoC)
+    XCTAssertEqual(cell.avgTemp, 27)
+
+    source.batteryCells[0] = BatteryCellMeasurement(
+      packID: 0, cycleCount: -1, nominalCapacity: 0, rawCapacity: 0)
+    let invalidStore = TestStore([])
+    _ = try await importRecords([source], into: invalidStore)
+    let restored = try XCTUnwrap(invalidStore.recordsDescending.first)
+    XCTAssertTrue(restored.batteryCells.isEmpty)
+    XCTAssertEqual(restored.nominalCapacity, source.nominalCapacity)
+  }
+
   func testLegacyAndIdentifiedRecordsMatchInBothDirections() async throws {
     let identified = record(id: UUID())
     let legacy = record()

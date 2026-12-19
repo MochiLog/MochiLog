@@ -44,7 +44,48 @@ final class BatteryRecord: Identifiable, Hashable {
   var minSoC: Int?  // 最小充電%
   var maxSoC: Int?  // 最大充電%
 
+  var batteryCells: [BatteryCellMeasurement] = []
   var createdAt: Date = Date()
+
+  var batteryCellsJSON: String? { BatteryCellMeasurement.encodeJSON(batteryCells) }
+
+  private var isIPhoneDuo: Bool {
+    deviceName == "iPhone Duo" || deviceModelCode == "iPhone19,4"
+  }
+
+  /// 旧版で片方のセルだけが保存された可能性を、表示用に判定する。
+  var isLikelySingleCellPartialRecord: Bool {
+    guard isIPhoneDuo, batteryCells.isEmpty,
+      designCapacity > 0, nominalCapacity > 0, rawCapacity > 0
+    else { return false }
+    if let settingsDisplayPercent, settingsDisplayPercent < 75 { return false }
+    return Double(nominalCapacity) / Double(designCapacity) < 0.75
+      && Double(rawCapacity) / Double(designCapacity) < 0.75
+  }
+
+  /// ログの値を保持したまま、表示時だけ既知の設計容量を補い、大きいセルから並べる。
+  var resolvedBatteryCells: [BatteryCellMeasurement] {
+    var cells = batteryCells
+    if cells.count == 2, isIPhoneDuo {
+      // パック番号は機種や OS によって変わり得るため測定容量で大小を決める。
+      cells.sort {
+        if $0.nominalCapacity != $1.nominalCapacity { return $0.nominalCapacity > $1.nominalCapacity }
+        if $0.rawCapacity != $1.rawCapacity { return $0.rawCapacity > $1.rawCapacity }
+        return $0.packID < $1.packID
+      }
+      if cells[0].designCapacity == nil {
+        cells[0].designCapacity = cells[1].designCapacity == 2962 ? 1921 : 2962
+      }
+      if cells[1].designCapacity == nil {
+        cells[1].designCapacity = cells[0].designCapacity == 1921 ? 2962 : 1921
+      }
+    }
+    return cells.sorted {
+      let leftCapacity = $0.designCapacity ?? $0.nominalCapacity
+      let rightCapacity = $1.designCapacity ?? $1.nominalCapacity
+      return leftCapacity == rightCapacity ? $0.packID < $1.packID : leftCapacity > rightCapacity
+    }
+  }
 
   // MARK: - Hashable
   static func == (lhs: BatteryRecord, rhs: BatteryRecord) -> Bool {
@@ -81,6 +122,7 @@ final class BatteryRecord: Identifiable, Hashable {
     minVoltage: Double? = nil,
     minSoC: Int? = nil,
     maxSoC: Int? = nil,
+    batteryCells: [BatteryCellMeasurement] = [],
     createdAt: Date = Date()
   ) {
     self.id = id
@@ -109,6 +151,7 @@ final class BatteryRecord: Identifiable, Hashable {
     self.minVoltage = minVoltage
     self.minSoC = minSoC
     self.maxSoC = maxSoC
+    self.batteryCells = batteryCells
     self.createdAt = createdAt
   }
 
@@ -255,15 +298,12 @@ final class BatteryRecord: Identifiable, Hashable {
       return nil
     }
     let s = raw.replacingOccurrences(of: " ", with: "")
-    // e.g. "6GB" -> "6 GB"
-    var formatted = s.replacingOccurrences(of: "gb", with: " GB", options: .caseInsensitive)
-
-    if formatted == "7.5 GB" || formatted == "7 GB" {
-      formatted = "8 GB"
-    } else if formatted == "15 GB" {
-      formatted = "16 GB"
+    let formatted = s.replacingOccurrences(of: "gb", with: " GB", options: .caseInsensitive)
+    if formatted.hasSuffix(" GB"), let reported = Double(formatted.dropLast(3)) {
+      for capacity in [8, 12, 16, 24] where (Double(capacity - 1)..<Double(capacity)).contains(reported) {
+        return "\(capacity) GB"
+      }
     }
-
     return formatted
   }
   var cachedDiagnostic: String {

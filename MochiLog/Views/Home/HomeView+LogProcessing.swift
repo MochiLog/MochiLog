@@ -853,10 +853,21 @@ extension HomeView {
     deviceName: String?,
     physicalDeviceID: UUID?
   ) -> BatteryRecord? {
+    // 手動確認を経た転送ログも、同じ原本の片セル記録を差し替えられるようにする。
+    let reviewID: UUID? = pendingBatchReview.flatMap { review in
+      guard parseResult.batteryCells.count >= 2,
+        review.signature.physicalDeviceID == physicalDeviceID,
+        review.signature.logDate == parseResult.logDate,
+        review.signature.cycleCount == parseResult.cycleCount,
+        review.signature.nominalCapacity == parseResult.nominalCapacity,
+        review.signature.rawCapacity == parseResult.rawCapacity
+      else { return nil }
+      return review.expectedRecordID
+    }
     guard
       let outcome = try? LogReimportRepair.attemptRepair(
         parseResult: parseResult,
-        transportRecordID: transportRecordID,
+        transportRecordID: transportRecordID ?? reviewID,
         deviceName: deviceName,
         physicalDeviceID: physicalDeviceID,
         in: dataStore)
@@ -888,8 +899,10 @@ extension HomeView {
         deviceName: nil, rawText: nil, status: .error,
         errorMessage: L10n.string("cloud_sharing_unavailable", table: "Settings"))
     }
+    // 片セル記録の削除は、容量検証と機種選択が完了した後の修復処理まで待つ。
     if let transportRecordID,
-      dataStore.recordsDescending.contains(where: { $0.id == transportRecordID })
+      let existing = dataStore.recordsDescending.first(where: { $0.id == transportRecordID }),
+      parseResult.batteryCells.count < 2 || !existing.batteryCells.isEmpty
     {
       do {
         let outcome = try LogReimportRepair.attemptRepair(

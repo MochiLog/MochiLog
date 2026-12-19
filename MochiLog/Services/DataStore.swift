@@ -134,6 +134,7 @@ class DataStore: ObservableObject {
     let minVoltage: Double?
     let minSoC: Int?
     let maxSoC: Int?
+    let batteryCellsJSON: String?
     let createdAt: Date
 
     init(_ r: BatteryRecord) {
@@ -163,6 +164,7 @@ class DataStore: ObservableObject {
       minVoltage = r.minVoltage
       minSoC = r.minSoC
       maxSoC = r.maxSoC
+      batteryCellsJSON = r.batteryCellsJSON
       createdAt = r.createdAt
     }
   }

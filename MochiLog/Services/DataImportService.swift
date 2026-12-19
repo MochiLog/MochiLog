@@ -78,6 +78,7 @@ struct DataImportService {
     let nominalCapacity: Int
     let rawCapacity: Int
     let lowRateCapacity: Int?
+    let batteryCells: [BatteryCellMeasurement]
     let deflator: Double?
     let settingsDisplayPercent: Int?
     let diagnosticResult: String?
@@ -192,6 +193,7 @@ struct DataImportService {
               nominalCapacity: exportRecord.nominalCapacity,
               rawCapacity: exportRecord.rawCapacity,
               lowRateCapacity: exportRecord.lowRateCapacity,
+              batteryCells: sanitizedCells(exportRecord.batteryCells),
               deflator: exportRecord.deflator.flatMap { $0.isFinite ? $0 : nil },
               settingsDisplayPercent: exportRecord.settingsDisplayPercent,
               diagnosticResult: exportRecord.diagnosticResult,
@@ -318,6 +320,7 @@ struct DataImportService {
             minVoltage: converted.minVoltage,
             minSoC: converted.minSoC,
             maxSoC: converted.maxSoC,
+            batteryCells: converted.batteryCells,
             createdAt: converted.createdAt ?? Date()
           )
           dataStore.insert(record)
@@ -362,6 +365,32 @@ struct DataImportService {
     } catch {
       throw ImportError.fileReadError
     }
+  }
+
+  /// 必須値の破損で内訳が不完全になる場合も、正常な端末合計は残す。
+  private nonisolated static func sanitizedCells(
+    _ cells: [BatteryCellMeasurement]?
+  ) -> [BatteryCellMeasurement] {
+    guard let cells, cells.count >= 2 else { return [] }
+    var seen = Set<Int>()
+    var measurements: [BatteryCellMeasurement] = []
+    for var cell in cells {
+      guard cell.packID != 255, seen.insert(cell.packID).inserted,
+        cell.cycleCount >= 0, cell.nominalCapacity > 0, cell.rawCapacity > 0
+      else { return [] }
+      cell.designCapacity = cell.designCapacity.flatMap { $0 >= 0 ? $0 : nil }
+      cell.lowRateCapacity = cell.lowRateCapacity.flatMap { $0 >= 0 ? $0 : nil }
+      cell.minSoC = cell.minSoC.flatMap { (0...100).contains($0) ? $0 : nil }
+      cell.maxSoC = cell.maxSoC.flatMap { (0...100).contains($0) ? $0 : nil }
+      cell.deflator = cell.deflator.flatMap { $0.isFinite ? $0 : nil }
+      cell.avgTemp = cell.avgTemp.flatMap { $0.isFinite ? $0 : nil }
+      cell.maxTemp = cell.maxTemp.flatMap { $0.isFinite ? $0 : nil }
+      cell.minTemp = cell.minTemp.flatMap { $0.isFinite ? $0 : nil }
+      cell.maxVoltage = cell.maxVoltage.flatMap { $0.isFinite ? $0 : nil }
+      cell.minVoltage = cell.minVoltage.flatMap { $0.isFinite ? $0 : nil }
+      measurements.append(cell)
+    }
+    return measurements.sorted { $0.packID < $1.packID }
   }
 
   private nonisolated static func validMeasurements(_ record: DataExportService.ExportRecord) -> Bool {

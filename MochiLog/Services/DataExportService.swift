@@ -50,6 +50,7 @@ struct DataExportService {
     let nominalCapacity: Int
     let rawCapacity: Int
     let lowRateCapacity: Int?
+    let batteryCells: [BatteryCellMeasurement]?
 
     // 補正/計算値
     let deflator: Double?
@@ -93,6 +94,7 @@ struct DataExportService {
       self.nominalCapacity = record.nominalCapacity
       self.rawCapacity = record.rawCapacity
       self.lowRateCapacity = record.lowRateCapacity
+      self.batteryCells = record.batteryCells.count >= 2 ? record.batteryCells : nil
 
       self.deflator = record.deflator
       self.settingsDisplayPercent = record.settingsDisplayPercent
@@ -178,6 +180,7 @@ struct DataExportService {
       #   nominalCapacity: Int (必須) - 公称容量
       #   rawCapacity: Int (必須) - 実測容量
       #   lowRateCapacity: Int? (任意) - 低レート容量
+      #   batteryCells: [BatteryCellMeasurement]? (任意) - 複数セルの内訳（各セルの packID、充放電回数、容量、温度、電圧など）
       #
       #   【補正/計算値】
       #   deflator: Double? (任意) - デフレーター係数

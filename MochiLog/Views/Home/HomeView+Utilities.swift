@@ -78,7 +78,8 @@ extension HomeView {
       maxVoltage: result.maxVoltage,
       minVoltage: result.minVoltage,
       minSoC: result.dailyMinSoC,
-      maxSoC: result.dailyMaxSoC
+      maxSoC: result.dailyMaxSoC,
+      batteryCells: result.batteryCells
     )
 
     // 診断結果が未設定、または手動機種選択等で設計容量が上書きされた場合は選択機種の設計容量で再計算する

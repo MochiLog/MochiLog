@@ -274,6 +274,19 @@ struct RecordRowView: View {
     .accessibilityElement(children: .combine)
   }
 
+  @ViewBuilder
+  private var singleCellBadge: some View {
+    if record.isLikelySingleCellPartialRecord {
+      Label(L10n.string("single_cell_badge", table: "Records"), systemImage: "exclamationmark.circle")
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.orange)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(Color.orange.opacity(0.12), in: Capsule())
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
   private var phoneRecordLabel: some View {
     VStack(alignment: .leading, spacing: 5) {
       Text(record.localizedDeviceName)
@@ -298,6 +311,7 @@ struct RecordRowView: View {
           .monospacedDigit()
           .foregroundStyle(.secondary)
       }
+      singleCellBadge
     }
     .fixedSize(horizontal: false, vertical: true)
   }
@@ -352,6 +366,7 @@ struct RecordRowView: View {
       )
       .font(.caption)
       .foregroundStyle(.secondary)
+      singleCellBadge
     }
   }
 
@@ -469,26 +484,139 @@ struct RecordDetailView: View {
   }
 
   @ViewBuilder
-  private var temperatureRows: some View {
+  private func temperatureRows(average: Double?, maximum: Double?, minimum: Double?) -> some View {
     let hint = String(
       format: L10n.string("hint_temperature", table: "Records"),
       temperatureUnit.format(celsius: 0, fractionDigits: 0),
       temperatureUnit.format(celsius: 35, fractionDigits: 0)
     )
-    if let average = record.avgTemp {
+    if let average {
       InfoLabeledContent(
         L10n.string("average", table: "Analytics"), hint: hint,
         value: temperatureUnit.format(celsius: average))
     }
-    if let maximum = record.maxTemp {
+    if let maximum {
       InfoLabeledContent(
         L10n.string("maximum", table: "Analytics"), hint: hint,
         value: temperatureUnit.format(celsius: maximum))
     }
-    if let minimum = record.minTemp {
+    if let minimum {
       InfoLabeledContent(
         L10n.string("minimum", table: "Analytics"), hint: hint,
         value: temperatureUnit.format(celsius: minimum))
+    }
+  }
+
+  @ViewBuilder
+  private func voltageRows(maximum: Double?, minimum: Double?) -> some View {
+    if let maximum {
+      InfoLabeledContent(
+        L10n.string("maximum", table: "Analytics"),
+        hint: L10n.string("hint_voltage", table: "Records"),
+        value: String(format: "%.0f mV", maximum))
+    }
+    if let minimum {
+      InfoLabeledContent(
+        L10n.string("minimum", table: "Analytics"),
+        hint: L10n.string("hint_voltage", table: "Records"),
+        value: String(format: "%.0f mV", minimum))
+    }
+  }
+
+  private var singleCellNotice: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      Image(systemName: "exclamationmark.triangle.fill")
+        .foregroundStyle(.orange)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 6) {
+        Text(L10n.string("single_cell_notice_title", table: "Records"))
+          .font(.headline)
+        Text(L10n.string("single_cell_notice_description", table: "Records"))
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(16)
+    .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 16))
+    .accessibilityElement(children: .combine)
+  }
+
+  private func cellCapacity(_ capacity: Int, design: Int?) -> some View {
+    HStack(spacing: 8) {
+      Text("\(capacity) mAh")
+      if let design, design > 0 {
+        let percent = Double(capacity) / Double(design) * 100
+        Text("(\(String(format: "%.1f%%", percent)))")
+          .foregroundStyle(healthColorLocal(percent))
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func cellRows(_ cell: BatteryCellMeasurement) -> some View {
+    InfoLabeledContent(
+      L10n.string("cycle_count", table: "Analytics"),
+      hint: L10n.string("hint_cycle_count", table: "Records"),
+      value: String(format: L10n.string("cycle_count_format", table: "Analytics"), cell.cycleCount))
+    if let design = cell.designCapacity, design > 0 {
+      InfoLabeledContent(
+        L10n.string("design_capacity", table: "Analytics"),
+        hint: L10n.string("hint_design_capacity", table: "Records"),
+        value: "\(design) mAh")
+    }
+    InfoLabeledContent(
+      L10n.string("nominal_capacity", table: "Analytics"),
+      hint: L10n.string("hint_nominal_capacity", table: "Records")
+    ) {
+      cellCapacity(cell.nominalCapacity, design: cell.designCapacity)
+    }
+    InfoLabeledContent(
+      L10n.string("raw_capacity", table: "Analytics"),
+      hint: L10n.string("hint_raw_capacity", table: "Records")
+    ) {
+      cellCapacity(cell.rawCapacity, design: cell.designCapacity)
+    }
+    if let lowRate = cell.lowRateCapacity {
+      InfoLabeledContent(
+        L10n.string("low_rate_capacity", table: "Records"),
+        hint: L10n.string("hint_low_rate_capacity", table: "Records"),
+        value: "\(lowRate) mAh")
+    }
+    if let display = cell.settingsDisplayPercent {
+      InfoLabeledContent(
+        L10n.string("os_display", table: "Records"),
+        hint: L10n.string("hint_os_display", table: "Records"),
+        value: "\(min(display, 100))%")
+    }
+    if cell.avgTemp != nil || cell.maxTemp != nil || cell.minTemp != nil {
+      Text(L10n.string("temperature_daily", table: "Records")).font(.subheadline.bold())
+      temperatureRows(average: cell.avgTemp, maximum: cell.maxTemp, minimum: cell.minTemp)
+    }
+    if cell.maxVoltage != nil || cell.minVoltage != nil {
+      Text(L10n.string("voltage", table: "Records")).font(.subheadline.bold())
+      voltageRows(maximum: cell.maxVoltage, minimum: cell.minVoltage)
+    }
+  }
+
+  @ViewBuilder
+  private func batteryCellSections(regular: Bool) -> some View {
+    if record.batteryCells.count >= 2 {
+      ForEach(Array(record.resolvedBatteryCells.enumerated()), id: \.element.packID) { index, cell in
+        let title = String(format: L10n.string("battery_cell_format", table: "Records"), index + 1)
+        if regular {
+          DetailCard(title: title, systemImage: "battery.100") {
+            VStack(alignment: .leading, spacing: 8) {
+              cellRows(cell)
+            }
+          }
+        } else {
+          Section(title) {
+            cellRows(cell)
+          }
+        }
+      }
     }
   }
 
@@ -658,7 +786,11 @@ struct RecordDetailView: View {
                 .padding(.vertical, 4)
               }
 
-              // Battery capacity spans full width to avoid cut-off
+              if record.isLikelySingleCellPartialRecord {
+                singleCellNotice
+              }
+
+              // 容量の表示が途切れないように横幅全体を使う。
               DetailCard(
                 title: L10n.string("battery_capacity", table: "Analytics"),
                 systemImage: "battery.100"
@@ -758,6 +890,8 @@ struct RecordDetailView: View {
                 .padding(.vertical, 4)
               }
 
+              batteryCellSections(regular: true)
+
               // Remaining cards in grid
               LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 280, maximum: 500), spacing: 20)],
@@ -771,7 +905,7 @@ struct RecordDetailView: View {
                     systemImage: "thermometer"
                   ) {
                     VStack(alignment: .leading, spacing: 8) {
-                      temperatureRows
+                      temperatureRows(average: record.avgTemp, maximum: record.maxTemp, minimum: record.minTemp)
                     }
                     .padding(.vertical, 4)
                   }
@@ -783,18 +917,7 @@ struct RecordDetailView: View {
                     title: L10n.string("voltage", table: "Records"), systemImage: "bolt.fill"
                   ) {
                     VStack(alignment: .leading, spacing: 8) {
-                      if let max = record.maxVoltage {
-                        InfoLabeledContent(
-                          L10n.string("maximum", table: "Analytics"),
-                          hint: L10n.string("hint_voltage", table: "Records"),
-                          value: String(format: "%.0f mV", max))
-                      }
-                      if let min = record.minVoltage {
-                        InfoLabeledContent(
-                          L10n.string("minimum", table: "Analytics"),
-                          hint: L10n.string("hint_voltage", table: "Records"),
-                          value: String(format: "%.0f mV", min))
-                      }
+                      voltageRows(maximum: record.maxVoltage, minimum: record.minVoltage)
                     }
                     .padding(.vertical, 4)
                   }
@@ -895,6 +1018,10 @@ struct RecordDetailView: View {
             }
 
             Section(L10n.string("battery_capacity", table: "Analytics")) {
+              if record.isLikelySingleCellPartialRecord {
+                singleCellNotice
+                  .listRowInsets(EdgeInsets())
+              }
               InfoLabeledContent(
                 L10n.string("cycle_count", table: "Analytics"),
                 hint: L10n.string("hint_cycle_count", table: "Records"),
@@ -983,26 +1110,17 @@ struct RecordDetailView: View {
                 .foregroundStyle(.secondary)
             }
 
+            batteryCellSections(regular: false)
+
             if hasTemperature {
               Section(L10n.string("temperature_daily", table: "Records")) {
-                temperatureRows
+                temperatureRows(average: record.avgTemp, maximum: record.maxTemp, minimum: record.minTemp)
               }
             }
 
             if record.maxVoltage != nil || record.minVoltage != nil {
               Section(L10n.string("voltage", table: "Records")) {
-                if let max = record.maxVoltage {
-                  InfoLabeledContent(
-                    L10n.string("maximum", table: "Analytics"),
-                    hint: L10n.string("hint_voltage", table: "Records"),
-                    value: String(format: "%.0f mV", max))
-                }
-                if let min = record.minVoltage {
-                  InfoLabeledContent(
-                    L10n.string("minimum", table: "Analytics"),
-                    hint: L10n.string("hint_voltage", table: "Records"),
-                    value: String(format: "%.0f mV", min))
-                }
+                voltageRows(maximum: record.maxVoltage, minimum: record.minVoltage)
               }
             }
 

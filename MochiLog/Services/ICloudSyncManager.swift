@@ -658,6 +658,7 @@ final class ICloudSyncManager: ObservableObject {
       minVoltage: dict["minVoltage"] as? Double,
       minSoC: dict["minSoC"] as? Int,
       maxSoC: dict["maxSoC"] as? Int,
+      batteryCells: BatteryCellMeasurement.decodeJSON(dict["batteryCellsJSON"] as? String),
       createdAt: (dict["createdAt"] as? Date) ?? Date()
     )
   }

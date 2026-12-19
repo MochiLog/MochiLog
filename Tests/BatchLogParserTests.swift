@@ -7,8 +7,10 @@ struct FileImportResult {}
 }
 enum L10n { static func string(_ key: String, table: String) -> String { key } }
 enum DeviceLibrary {
-  static func getDeviceName(for identifier: String) -> String? { "Test Device" }
-  static func getCapacity(for name: String) -> Int? { 4000 }
+  static func getDeviceName(for identifier: String) -> String? {
+    identifier == "iPhone19,4" ? "iPhone Duo" : "Test Device"
+  }
+  static func getCapacity(for name: String) -> Int? { name == "iPhone Duo" ? 4883 : 4000 }
 }
 enum DeviceProfileStore {
   static let shared = DeviceProfileStoreStub()
@@ -24,7 +26,93 @@ final class ErrorLogStore {
 
 @main
 struct BatchLogParserTests {
+  @MainActor static func testBatteryPacks() {
+    // 2026年12月19日のログと同じ測定値。機種識別子なしでも物理パックを識別する。
+    let header = """
+      {"timestamp":"2026-12-19 09:00:00.00 +0900","os_version":"iPhone OS 27.3"}
+      {"startTimestamp":"2026-12-18T00:00:00Z","deviceCapacity":256,"dramSize":11.5}
+      """
+    let small = """
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"BatteryPackID":0,"Count":4,"last_value_CycleCount":23,"last_value_NominalChargeCapacity":1953,"last_value_AppleRawMaxCapacity":1969,"last_value_MinimumQmax":2002,"last_value_MaximumCapacityPercent":103,"last_value_AverageTemperature":29,"last_value_MaximumTemperature":497,"last_value_MinimumTemperature":174,"last_value_MaximumPackVoltage":4517,"last_value_MinimumPackVoltage":3453,"last_value_DailyMinSoc":4,"last_value_DailyMaxSoc":50,"last_value_DOFU":1795651200.0,"last_value_UpdateTime":1797616108}}
+      """
+    let large = """
+      {"name":"BatteryConfigValueHistogramFinal_V2","message":{"BatteryPackID":1,"Count":4,"last_value_CycleCount":22,"last_value_NominalChargeCapacity":3033,"last_value_AppleRawMaxCapacity":3062,"last_value_MinimumQmax":3109,"last_value_MaximumCapacityPercent":104,"last_value_AverageTemperature":28,"last_value_MaximumTemperature":444,"last_value_MinimumTemperature":172,"last_value_MaximumPackVoltage":4516,"last_value_MinimumPackVoltage":3494,"last_value_DailyMinSoc":4,"last_value_DailyMaxSoc":50,"last_value_DOFU":1795651200.0,"last_value_UpdateTime":1797616108}}
+      """
+    let cached = large.replacingOccurrences(of: #""BatteryPackID":1,"Count":4"#,
+      with: #""BatteryPackID":255,"Count":4459"#)
+    func parse(_ rows: String...) -> LogParser.ParseResult {
+      LogParser.parse(text: ([header] + rows).joined(separator: "\n"))
+    }
+
+    let result = parse(large, small, cached)
+    assert(result.failureDescription == nil && !result.isStaleCachedMeasurement)
+    assert(result.deviceModelCode == nil && result.ram == "11.5 GB")
+    assert(result.nominalCapacity == 4986 && result.rawCapacity == 5031)
+    assert(result.lowRateCapacity == 5111 && result.designCapacity == nil)
+    assert(result.cycleCount == 22 && result.settingsDisplayPercent == 104)
+    assert(result.deflator == 4986.0 / 5031.0 * 100)
+    assert(result.maxTemp == 49.7 && result.minTemp == 17.2 && result.avgTemp == 28.5)
+    assert(result.maxVoltage == 4517 && result.minVoltage == 3453)
+    assert(result.dailyMinSoC == 4 && result.dailyMaxSoC == 50)
+    assert(result.firstUseDate == Date(timeIntervalSince1970: 1_795_651_200))
+    assert(result.measurementUpdateDate == Date(timeIntervalSince1970: 1_797_616_108))
+    let cells = result.batteryCells
+    assert(cells.map(\.packID) == [0, 1] && cells.map(\.cycleCount) == [23, 22])
+    assert(cells.map(\.nominalCapacity) == [1953, 3033] && cells.map(\.rawCapacity) == [1969, 3062])
+    assert(cells.map(\.lowRateCapacity) == [2002, 3109])
+    assert(cells[0].maxTemp == 49.7 && cells[1].minTemp == 17.2)
+    assert(cells[0].maxVoltage == 4517 && cells[1].minVoltage == 3494)
+    let json = BatteryCellMeasurement.encodeJSON(cells)
+    assert(json != nil && json == BatteryCellMeasurement.encodeJSON(cells.reversed()))
+    assert(BatteryCellMeasurement.decodeJSON(json) == cells)
+    assert(BatteryCellMeasurement.encodeJSON([cells[0]]) == nil)
+    assert(BatteryCellMeasurement.decodeJSON(nil).isEmpty)
+    assert(BatteryCellMeasurement.decodeJSON("invalid").isEmpty)
+
+    let single = parse(small, cached)
+    assert(single.batteryCells.isEmpty && single.nominalCapacity == 1953 && single.rawCapacity == 1969)
+    assert(parse(small, small, cached).batteryCells.isEmpty)
+    let withoutUpdate = large.replacingOccurrences(of: "1797616108", with: "null")
+    let nextDay = large.replacingOccurrences(of: "1797616108", with: "1797702508")
+    let stale = large.replacingOccurrences(of: "1797616108", with: "1797529708")
+    let noise = large.replacingOccurrences(of: "BatteryConfigValueHistogramFinal_V2", with: "BatteryShutdownHistogram")
+    for excluded in [withoutUpdate, nextDay, stale, noise] {
+      assert(parse(small, excluded).batteryCells.isEmpty)
+    }
+    let staleSmall = small.replacingOccurrences(of: "1797616108", with: "1797529708")
+    assert(parse(staleSmall, stale).batteryCells.isEmpty)
+    let olderEvent = "BatteryConfigValueHistogramFinal_V1"
+    let physicalRows = [small, large].map {
+      $0.replacingOccurrences(of: "BatteryConfigValueHistogramFinal_V2", with: olderEvent)
+    }
+    assert(parse(physicalRows[0], physicalRows[1], cached).batteryCells.isEmpty)
+    let smallWithoutUpdate = small.replacingOccurrences(of: "1797616108", with: "null")
+    let undated = parse(smallWithoutUpdate, withoutUpdate)
+    assert(undated.batteryCells.count == 2 && undated.measurementUpdateDate == nil)
+    let known = small.replacingOccurrences(of: #""name":"#, with: #""hardwareModel":"iPhone19,4","name":"#)
+    let partial = large.replacingOccurrences(of: "3109", with: "0")
+      .replacingOccurrences(of: "104", with: "null")
+      .replacingOccurrences(of: "1797616108", with: "1797616110")
+      .replacingOccurrences(of: "1795651200", with: "1795651100")
+    let identified = parse(known, partial, stale, cached)
+    assert(identified.designCapacity == 4883 && !identified.isCapacityMismatch)
+    assert(identified.nominalRatio == 4986.0 / 4883.0 * 100)
+    assert(identified.lowRateCapacity == nil && identified.lowRateRatio == nil)
+    assert(identified.settingsDisplayPercent == 103)
+    assert(identified.firstUseDate == Date(timeIntervalSince1970: 1_795_651_100))
+    assert(identified.measurementUpdateDate == Date(timeIntervalSince1970: 1_797_616_110))
+
+    let first = small.replacingOccurrences(of: #""Count":4"#, with: #""last_value_DesignCapacity":1921"#)
+    let second = large.replacingOccurrences(of: #""Count":4"#, with: #""last_value_DesignCapacity":2962"#)
+    assert(parse(first, second).designCapacity == 4883 && parse(first, large).designCapacity == nil)
+    let third = first.replacingOccurrences(of: #""BatteryPackID":0"#, with: #""BatteryPackID":3"#)
+    let triple = parse(third, first, second, cached)
+    assert(triple.batteryCells.map(\.packID) == [0, 1, 3] && triple.nominalCapacity == 6939)
+    print("PASS: 複数セルの合算、単セルとキャッシュの分離、鮮度判定、内訳の JSON 往復")
+  }
+
   @MainActor static func main() throws {
+    testBatteryPacks()
     for (value, expectedRAM) in [
       ("8", "8 GB"), ("7.5", "7.5 GB"), ("0", "0 GB"), ("-1", nil),
       ("1e100", nil), ("9223372036854775808", nil),

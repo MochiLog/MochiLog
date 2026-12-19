@@ -75,7 +75,155 @@ struct SelectedRecordDeletionTests {
       nominalCapacity: 3800, rawCapacity: 3800)
   }
 
+  static func testBatteryCellRecords() throws {
+    let date = Date(timeIntervalSince1970: 1_797_638_400)
+    let deviceID = UUID()
+    let small = BatteryCellMeasurement(
+      packID: 0, cycleCount: 23, nominalCapacity: 1953, rawCapacity: 1969)
+    let large = BatteryCellMeasurement(
+      packID: 1, cycleCount: 22, nominalCapacity: 3033, rawCapacity: 3062)
+    let duo = BatteryRecord(
+      logDate: date, deviceName: "iPhone Duo", physicalDeviceID: deviceID, cycleCount: 22,
+      designCapacity: 4883, nominalCapacity: 4986, rawCapacity: 5031, batteryCells: [small, large])
+    assert(!duo.isLikelySingleCellPartialRecord)
+    let cells = duo.resolvedBatteryCells
+    assert(cells.map(\.packID) == [1, 0] && cells.map(\.designCapacity) == [2962, 1921])
+    assert(duo.batteryCells.allSatisfy { $0.designCapacity == nil })
+    let payload = ExactRecordPayload(duo)
+    duo.batteryCells.reverse()
+    assert(ExactRecordPayload(duo) == payload)
+    duo.batteryCells[0].maxTemp = 44.4
+    assert(ExactRecordPayload(duo) != payload)
+    duo.batteryCells = [small, large]
+
+    let reversed = record()
+    reversed.deviceModelCode = "iPhone19,4"
+    reversed.batteryCells = [
+      BatteryCellMeasurement(packID: 0, cycleCount: 22, nominalCapacity: 3033, rawCapacity: 3062),
+      BatteryCellMeasurement(packID: 1, cycleCount: 23, nominalCapacity: 1953, rawCapacity: 1969),
+    ]
+    assert(reversed.resolvedBatteryCells.map(\.packID) == [0, 1])
+    assert(reversed.resolvedBatteryCells.map(\.designCapacity) == [2962, 1921])
+    reversed.batteryCells[0] = BatteryCellMeasurement(
+      packID: 0, cycleCount: 22, nominalCapacity: 1953, rawCapacity: 1900)
+    assert(reversed.resolvedBatteryCells.map(\.packID) == [1, 0])
+    reversed.deviceModelCode = nil
+    assert(reversed.resolvedBatteryCells.allSatisfy { $0.designCapacity == nil })
+
+    var parsed = LogParser.ParseResult()
+    parsed.logDate = date
+    parsed.cycleCount = duo.cycleCount
+    parsed.nominalCapacity = duo.nominalCapacity
+    parsed.rawCapacity = duo.rawCapacity
+    parsed.batteryCells = [small, large]
+    parsed.avgTemp = 28.5
+    func oldRecord() -> BatteryRecord {
+      BatteryRecord(
+        logDate: date, deviceName: "iPhone Duo", physicalDeviceID: deviceID, cycleCount: 23,
+        designCapacity: 4883, nominalCapacity: 1953, rawCapacity: 1969, avgTemp: 29)
+    }
+    let old = oldRecord()
+    let otherDevice = oldRecord()
+    otherDevice.physicalDeviceID = UUID()
+    let previous = oldRecord()
+    previous.logDate = date.addingTimeInterval(-86_400)
+    let store = DataStore([old, otherDevice, previous])
+    _ = try LogReimportRepair.attemptRepair(
+      parseResult: parsed, transportRecordID: nil, deviceName: duo.deviceName,
+      physicalDeviceID: nil, in: store)
+    assert(store.saveCount == 0, "個体を特定できない同名端末の記録を削除しないこと")
+    let outcome = try LogReimportRepair.attemptRepair(
+      parseResult: parsed, transportRecordID: nil, deviceName: duo.deviceName,
+      physicalDeviceID: deviceID, in: store)
+    guard case .removedBrokenRecordForReimport(let deletedIDs) = outcome else {
+      fatalError("片セルだけを保存した旧記録が差し替え対象になっていない")
+    }
+    assert(deletedIDs == [old.id] && store.persisted == [otherDevice, previous])
+    store.persisted.append(duo)
+    store.refreshRecords()
+    let repeated = try LogReimportRepair.attemptRepair(
+      parseResult: parsed, transportRecordID: nil, deviceName: duo.deviceName,
+      physicalDeviceID: deviceID, in: store)
+    guard case .alreadyUpToDate(let kept) = repeated else { fatalError("合算済みの記録が変更された") }
+    assert(kept.id == duo.id && store.saveCount == 1)
+
+    let transported = oldRecord()
+    transported.nominalCapacity = 3100
+    let remoteStore = DataStore([transported])
+    parsed.avgTemp = nil
+    let remote = try LogReimportRepair.attemptRepair(
+      parseResult: parsed, transportRecordID: transported.id, deviceName: nil,
+      physicalDeviceID: nil, in: remoteStore)
+    guard case .removedBrokenRecordForReimport = remote else { fatalError("転送元の旧記録が残った") }
+    assert(remoteStore.persisted.isEmpty)
+
+    let singleStore = DataStore([old])
+    parsed.batteryCells = []
+    _ = try LogReimportRepair.attemptRepair(
+      parseResult: parsed, transportRecordID: nil, deviceName: duo.deviceName,
+      physicalDeviceID: deviceID, in: singleStore)
+    assert(singleStore.persisted == [old] && old.batteryCellsJSON == nil)
+    print("PASS: セル別設計容量、重複判定、旧片セル記録の再取り込みと誤削除防止")
+  }
+
+  static func testSingleCellPartialRecords() {
+    func sample(
+      day: Int = 19, deviceName: String = "iPhone Duo", design: Int = 4883,
+      nominal: Int = 1953, raw: Int = 1969, display: Int? = 103
+    ) -> BatteryRecord {
+      let date = DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: day)
+      return BatteryRecord(
+        logDate: date.date!, deviceName: deviceName, cycleCount: 23, designCapacity: design,
+        nominalCapacity: nominal, rawCapacity: raw, settingsDisplayPercent: display)
+    }
+
+    let december12 = sample(day: 12, nominal: 3031, raw: 3070, display: 104)
+    let december19 = sample(day: 19, nominal: 1953, raw: 1969, display: 103)
+    assert(december12.isLikelySingleCellPartialRecord)
+    assert(december19.isLikelySingleCellPartialRecord)
+    assert(!sample(nominal: 3400, raw: 3350, display: 70).isLikelySingleCellPartialRecord)
+    assert(!sample(deviceName: "iPhone 17", design: 3692).isLikelySingleCellPartialRecord)
+
+    // 内訳があれば、合計容量が低い場合でも片セル扱いにしない。
+    let modelOnly = sample(deviceName: "Unknown", display: nil)
+    modelOnly.deviceModelCode = "iPhone19,4"
+    assert(modelOnly.isLikelySingleCellPartialRecord)
+    modelOnly.batteryCells = [
+      BatteryCellMeasurement(packID: 0, cycleCount: 23, nominalCapacity: 1953, rawCapacity: 1969)
+    ]
+    assert(!modelOnly.isLikelySingleCellPartialRecord)
+
+    // 設定表示は75%以上を含み、公称容量と実測容量はどちらも75%未満に限る。
+    assert(sample(display: 75).isLikelySingleCellPartialRecord)
+    assert(!sample(display: 74).isLikelySingleCellPartialRecord)
+    assert(!sample(design: 4000, nominal: 3000).isLikelySingleCellPartialRecord)
+    assert(!sample(design: 4000, raw: 3000).isLikelySingleCellPartialRecord)
+    for invalid in [0, -1] {
+      assert(!sample(design: invalid).isLikelySingleCellPartialRecord)
+      assert(!sample(nominal: invalid).isLikelySingleCellPartialRecord)
+      assert(!sample(raw: invalid).isLikelySingleCellPartialRecord)
+    }
+    print("PASS: 旧版の片セル記録と劣化した記録の区別、機種・セル内訳・容量の境界条件")
+  }
+
+  static func testFormattedRAM() {
+    let sample = record()
+    for (reported, expected) in [
+      ("7 GB", "8 GB"), ("7.5 GB", "8 GB"), ("11 GB", "12 GB"), ("11.5 GB", "12 GB"),
+      ("15 GB", "16 GB"), ("15.5 GB", "16 GB"), ("23 GB", "24 GB"), ("23.5 GB", "24 GB"),
+      ("1.5 GB", "1.5 GB"), ("3 GB", "3 GB"), ("4 GB", "4 GB"), ("6 GB", "6 GB"),
+      ("11.75gb", "12 GB"), ("12.5 GB", "12.5 GB"),
+    ] {
+      sample.ram = reported
+      assert(sample.formattedRAM == expected, "RAM 表示が一致しない: \(reported)")
+    }
+    print("PASS: RAM の容量帯別の丸めと小容量端末の表示維持")
+  }
+
   static func main() throws {
+    testFormattedRAM()
+    try testBatteryCellRecords()
+    testSingleCellPartialRecords()
     let a = record(), b = record(), c = record()
     let store = DataStore([a, b, c])
     let plan = SelectedRecordDeletion.Plan(ids: [a.id, c.id], records: store.recordsDescending)
