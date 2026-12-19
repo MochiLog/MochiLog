@@ -1,15 +1,5 @@
-4.3.0
+4.4.0
 
-In addition to dual-cell battery support for iPhone Duo, this beta adds ultra-compact, 100% lossless local archiving of raw analytics logs on your device.
+This 4.4.0 beta has the same features as 4.3.0 (1090), including iPhone Duo dual-cell battery support and lossless compressed raw analytics log archiving with reanalysis, selective deletion, and ZIP export.
 
-What's New
-- Added lossless compressed archiving (LZMA + monthly solid packs) for imported analytics logs without stripping any data (enabled by default with unlimited retention and capacity; configurable in Settings → Data Management).
-- Added on-device reanalysis and repair from archived logs, per-day / multi-select deletion to manage storage, and standard ZIP export of original logs.
-- Added full dual-cell battery support for devices such as iPhone Duo, with combined totals and per-cell "Battery 1" / "Battery 2" breakdown cards in record details.
-- Added a notice for past single-cell records and automatic repair when paired with MochiLog Mac / Windows 1.0.10 or later.
-- Improved RAM capacity display in device information (for example, displaying 11.5 GB as 12 GB).
-
-What to Test
-- After importing a log, check Settings → Data Management → Compressed Analytics Log Archive to test viewing, reanalysis/repair, deleting specific days, and ZIP export.
-- Verify that returning to the Home Screen or closing the app right after importing does not lose records or archived logs.
-- Check that existing records, charts, iCloud sync, and PC Transfer continue to work normally.
+After updating, please check that your existing records are visible and that importing logs, compressed archiving, charts, Apple Watch sync, iCloud sync, and PC Transfer work as usual.
