@@ -18,7 +18,7 @@ module WidgetRegistration
     end
     abort "登録結果の Bundle ID が一致しません。" unless bundle.dig("attributes", "identifier") == IDENTIFIER
     id = bundle.fetch("id")
-    capabilities = api.get("/bundleIds/#{id}/bundleIdCapabilities", "limit" => 200).fetch("data")
+    capabilities = api.get("/bundleIds/#{id}/bundleIdCapabilities").fetch("data")
     unless capabilities.any? { |item| item.dig("attributes", "capabilityType") == "APP_GROUPS" }
       api.post("/bundleIdCapabilities", data: {
         type: "bundleIdCapabilities",
