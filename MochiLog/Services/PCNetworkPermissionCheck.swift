@@ -28,7 +28,7 @@ final class PCNetworkPermissionCheck: ObservableObject {
     let browserID = ObjectIdentifier(browser)
     NetworkAccessDiagnostics.shared.record(component: "pairing-permission-check", state: "checking")
     browser.stateUpdateHandler = { [weak self] state in
-      Task { @MainActor in
+      Task { @MainActor [weak self] in
         guard let self, let active = self.browser, ObjectIdentifier(active) == browserID else {
           return
         }

@@ -3,7 +3,7 @@ import ZIPFoundation
 
 /// Compress only bounded, already prepared snapshots. Never archive a live log
 /// directory or invoke a shell/Python process to create an attachment.
-enum SupportArchive {
+nonisolated enum SupportArchive {
   static func create(
     files: [URL], directory: URL, maximumBytes: Int = 16 * 1024 * 1024
   ) throws -> URL {

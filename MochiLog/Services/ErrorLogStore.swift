@@ -11,10 +11,11 @@ nonisolated final class ErrorLogStore: Sendable {
   static let shared = ErrorLogStore()
 
   private let folderURL: URL
-  private let fileManager = FileManager.default
+  private var fileManager: FileManager { .default }
   private let lock = NSLock()
 
   private init() {
+    let fileManager = FileManager.default
     let appSupport: URL
     do {
       appSupport = try fileManager.url(

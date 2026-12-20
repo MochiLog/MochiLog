@@ -7,7 +7,8 @@ type("development") # The default type, can be: appstore, adhoc, enterprise or d
 app_identifier([
   "net.ryuya-dev.MochiLog",
   "net.ryuya-dev.MochiLog.watchkitapp",
-  "net.ryuya-dev.MochiLog.share"
+  "net.ryuya-dev.MochiLog.share",
+  "net.ryuya-dev.MochiLog.widget"
 ])
 
 # app_identifier(["tools.fastlane.app", "tools.fastlane.app2"])

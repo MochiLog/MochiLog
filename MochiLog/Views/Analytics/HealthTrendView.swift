@@ -12,6 +12,11 @@ struct HealthTrendView: View {
   let canMovePrevious: Bool
   let shiftWindow: (Bool) -> Void
   let allDeviceNames: [String]  // 色の安定割り当て用（全デバイス名ソート済み）
+  var allFilteredRecords: [BatteryRecord]? = nil
+  @AppStorage("healthChartXAxisMode") private var xAxisModeRaw: String = HealthChartXAxisMode.date
+    .rawValue
+  @AppStorage("showOSUpdateMarkers") private var showOSUpdateMarkers: Bool = true
+  @State private var plotWidth: CGFloat = 0
   @State private var isChartReady: Bool = false  // 遅延レンダリング用
 
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -47,37 +52,20 @@ struct HealthTrendView: View {
         .font(.headline)
       }
 
-      if visibleRecords.isEmpty {
-        Text(L10n.string("no_records_for_device", table: "Analytics"))
-          .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, alignment: .center)
-          .padding()
+      chartControls
+      if !isChartReady {
+        Color.clear.frame(height: chartHeight)
+      } else if axisMode == .cycles {
+        cycleComparison
+      } else if visibleRecords.isEmpty {
+        emptyMessage
       } else {
-        // チャートコントロール：範囲のみ（表示単位は親が決定）
-        ChartRangeSelector(
-          selectedRange: $selectedRange,
-          canMoveNext: canMoveNext,
-          canMovePrevious: canMovePrevious,
-          shiftWindow: shiftWindow,
-          startDay: startDay,
-          endDay: endDay
-        )
-
-        if isChartReady {
-          let chartRecords = ChartAxisHelper.downsampledRecords(
-            visibleRecords, startDay: startDay, endDay: endDay)
-          let series = resolveVisibleSeries(for: chartRecords, allNames: allDeviceNames)
-
-          healthChartView(
-            chartRecords: chartRecords, visibleDeviceNames: series.names,
-            visibleDeviceColors: series.colors
-          )
-          AccessibleChartLegend(names: series.names, colors: series.colors)
-        } else {
-          Color.clear
-            .frame(height: chartHeight)
-        }
-
+        let chartRecords = ChartAxisHelper.downsampledRecords(
+          visibleRecords, startDay: startDay, endDay: endDay)
+        let series = TrendChartSeries(
+          visibleNames: Set(chartRecords.map(\.deviceName)), allNames: allDeviceNames)
+        healthChartView(chartRecords: chartRecords, series: series)
+        AccessibleChartLegend(names: series.names, colors: series.colors)
       }
     }
     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -103,72 +91,156 @@ struct HealthTrendView: View {
     }
   }
 
-  /// 表示対象デバイス名とその固定配色を O(D) で計算する
-  private func resolveVisibleSeries(
-    for chartRecords: [BatteryRecord], allNames: [String]
-  ) -> (names: [String], colors: [Color]) {
-    var deviceNameIndex: [String: Int] = [:]
-    deviceNameIndex.reserveCapacity(allNames.count)
-    for (index, name) in allNames.enumerated() where deviceNameIndex[name] == nil {
-      deviceNameIndex[name] = index
-    }
-    var visibleNameSet = Set<String>()
-    for record in chartRecords { visibleNameSet.insert(record.deviceName) }
-    let visibleDeviceNames = visibleNameSet.sorted()
-    let palette = ChartAxisHelper.deviceColorPalette
-    let visibleDeviceColors = visibleDeviceNames.map { deviceName -> Color in
-      if let index = deviceNameIndex[deviceName] {
-        return palette[index % palette.count]
-      }
-      // フォールバック: allDeviceNamesにない場合はデバイス名のハッシュから色を選択
-      #if DEBUG
-        print("[Warning] Device '\(deviceName)' not found in allDeviceNames, using fallback color")
-      #endif
-      let fallbackIndex = Int(UInt(bitPattern: deviceName.hashValue) % UInt(palette.count))
-      return palette[fallbackIndex]
-    }
-    return (visibleDeviceNames, visibleDeviceColors)
+  private var axisMode: HealthChartXAxisMode {
+    HealthChartXAxisMode(rawValue: xAxisModeRaw) ?? .date
   }
 
-  private var healthDomain: ClosedRange<Double> {
-    let useNominal = analysisDataSource == .nominal
-    var minVal: Double?
-    var maxVal: Double?
-    for record in visibleRecords {
-      let value = useNominal ? record.nominalHealthPercent : record.healthPercent
-      guard value.isFinite else { continue }
-      if let curMin = minVal {
-        if value < curMin { minVal = value }
-      } else {
-        minVal = value
+  private var chartControls: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 8) {
+        Picker(L10n.string("health_axis_mode", table: "Analytics"), selection: $xAxisModeRaw) {
+          Text(L10n.string("date", table: "Common")).tag(HealthChartXAxisMode.date.rawValue)
+          Text(L10n.string("health_axis_cycles", table: "Analytics"))
+            .tag(HealthChartXAxisMode.cycles.rawValue)
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("analytics.health.axisMode")
+
+        if axisMode == .date {
+          OSUpdateToggle(isOn: $showOSUpdateMarkers)
+            .accessibilityIdentifier("analytics.health.osMarkers")
+        }
       }
-      if let curMax = maxVal {
-        if value > curMax { maxVal = value }
+
+      if axisMode == .date {
+        ChartRangeSelector(
+          selectedRange: $selectedRange,
+          canMoveNext: canMoveNext,
+          canMovePrevious: canMovePrevious,
+          shiftWindow: shiftWindow,
+          startDay: startDay,
+          endDay: endDay)
       } else {
-        maxVal = value
+        Text(L10n.string("cycle_comparison_caption", table: "Analytics"))
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
-    return min(68, (minVal ?? 68) - 3)...max(107, (maxVal ?? 107) + 3)
+  }
+
+  private var emptyMessage: some View {
+    Text(L10n.string("no_records_for_device", table: "Analytics"))
+      .foregroundStyle(.secondary)
+      .frame(maxWidth: .infinity, alignment: .center)
+      .padding()
+  }
+
+  private func healthDomain(_ values: some Sequence<Double>) -> ClosedRange<Double> {
+    var lower = 68.0
+    var upper = 107.0
+    for value in values where value.isFinite {
+      lower = min(lower, value - 3)
+      upper = max(upper, value + 3)
+    }
+    return lower...upper
+  }
+
+  @ViewBuilder
+  private var cycleComparison: some View {
+    let useNominal = analysisDataSource == .nominal
+    let points = ChartAnalyticsEnhancements.cycleComparisonPoints(
+      from: (allFilteredRecords ?? visibleRecords).map { record in
+        let health = useNominal ? record.nominalHealthPercent : record.healthPercent
+        return (record.logDate, record.deviceName, record.cycleCount, health)
+      })
+    if points.isEmpty {
+      emptyMessage
+    } else {
+      let series = TrendChartSeries(
+        visibleNames: Set(points.map(\.deviceName)), allNames: allDeviceNames)
+      comparisonChart(points: points, series: series)
+      AccessibleChartLegend(names: series.names, colors: series.colors)
+    }
+  }
+
+  private func comparisonChart(points: [CycleComparisonPoint], series: TrendChartSeries)
+    -> some View
+  {
+    let cycleLabel = L10n.string("cycle_count", table: "Analytics")
+    let capacityLabel = L10n.string(
+      analysisDataSource == .nominal ? "nominal_capacity" : "real_capacity", table: "Analytics")
+    let deviceLabel = L10n.string("device_name", table: "Common")
+    let symbols = series.symbolPoints(points, by: \.deviceName)
+
+    return Chart {
+      ForEach(points) { point in
+        LineMark(
+          x: .value(cycleLabel, point.cycleCount),
+          y: .value(capacityLabel, point.healthPercent)
+        )
+        .foregroundStyle(by: .value(deviceLabel, point.deviceName))
+        .interpolationMethod(.linear)
+        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+      }
+      ForEach(symbols) { point in
+        PointMark(
+          x: .value(cycleLabel, point.cycleCount),
+          y: .value(capacityLabel, point.healthPercent)
+        )
+        .foregroundStyle(by: .value(deviceLabel, point.deviceName))
+        .symbolSize(34)
+      }
+    }
+    .chartForegroundStyleScale(domain: series.names, range: series.colors)
+    .chartLegend(.hidden)
+    .chartXScale(domain: ChartAnalyticsEnhancements.cycleXDomain(for: points))
+    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) }
+    .chartYScale(domain: healthDomain(points.lazy.map(\.healthPercent)))
+    .chartYAxis { healthAxis }
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    .mochiChartRendering()
+    .frame(height: chartHeight)
+  }
+
+  private var healthAxis: some AxisContent {
+    AxisMarks(values: .automatic(desiredCount: 5)) { value in
+      AxisGridLine()
+        .foregroundStyle(Color.primary.opacity(0.06))
+      AxisValueLabel {
+        if let percent = value.as(Double.self) {
+          Text(percent / 100, format: .percent.precision(.fractionLength(0)))
+        }
+      }
+    }
   }
 
   // MARK: - チャートビュー（bodyから分離してコンパイラの型チェック負荷を軽減）
   @ViewBuilder
   private func healthChartView(
-    chartRecords: [BatteryRecord], visibleDeviceNames: [String], visibleDeviceColors: [Color]
+    chartRecords: [BatteryRecord], series: TrendChartSeries
   ) -> some View {
     let dateLabel = L10n.string("date", table: "Common")
-    let capacityLabel = L10n.string("real_capacity", table: "Analytics")
+    let capacityLabel = L10n.string(
+      analysisDataSource == .nominal ? "nominal_capacity" : "real_capacity", table: "Analytics")
     let deviceNameLabel = L10n.string("device_name", table: "Common")
     let useNominal = analysisDataSource == .nominal
-    let domain = healthDomain
+    let domain = healthDomain(
+      visibleRecords.lazy.map { useNominal ? $0.nominalHealthPercent : $0.healthPercent })
     let finiteRecords = chartRecords.filter {
       (useNominal ? $0.nominalHealthPercent : $0.healthPercent).isFinite
     }
+    let symbols = series.symbolPoints(finiteRecords, by: \.deviceName)
     let singleDeviceColor =
-      (visibleDeviceNames.count == 1 && finiteRecords.count >= 2)
-      ? visibleDeviceColors.first : nil
+      (series.names.count == 1 && finiteRecords.count >= 2)
+      ? series.colors.first : nil
+
+    let updates = OSUpdateMarks(
+      records: allFilteredRecords ?? visibleRecords, startDay: startDay, endDay: endDay,
+      isEnabled: showOSUpdateMarkers, plotWidth: plotWidth)
 
     Chart {
+      updates
       if let areaColor = singleDeviceColor {
         ForEach(finiteRecords) { record in
           AreaMark(
@@ -203,38 +275,19 @@ struct HealthTrendView: View {
         .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
       }
 
-      if !finiteRecords.isEmpty {
-        let deviceGroups = Dictionary(grouping: finiteRecords) { $0.deviceName }
-
-        ForEach(visibleDeviceNames, id: \.self) { deviceName in
-          let deviceRecords = deviceGroups[deviceName] ?? []
-          let thinningFactor = max(1, deviceRecords.count / 10)
-
-          ForEach(
-            Array(
-              deviceRecords.enumerated().filter {
-                $0.offset % thinningFactor == 0 || $0.offset == deviceRecords.count - 1
-              }),
-            id: \.element.id
-          ) { _, pointRecord in
-            PointMark(
-              x: .value(dateLabel, pointRecord.logDate),
-              y: .value(
-                capacityLabel,
-                useNominal ? pointRecord.nominalHealthPercent : pointRecord.healthPercent)
-            )
-            .foregroundStyle(
-              by: .value(deviceNameLabel, pointRecord.deviceName)
-            )
-            .symbol(.circle)
-            .symbolSize(34)
-          }
-        }
+      ForEach(symbols) { record in
+        PointMark(
+          x: .value(dateLabel, record.logDate),
+          y: .value(capacityLabel, useNominal ? record.nominalHealthPercent : record.healthPercent)
+        )
+        .foregroundStyle(by: .value(deviceNameLabel, record.deviceName))
+        .symbol(.circle)
+        .symbolSize(34)
       }
     }
     .chartForegroundStyleScale(
-      domain: visibleDeviceNames,
-      range: visibleDeviceColors
+      domain: series.names,
+      range: series.colors
     )
     .chartLegend(.hidden)
     .chartYScale(domain: domain)
@@ -264,24 +317,9 @@ struct HealthTrendView: View {
     .chartXScale(
       domain: startDay...(Calendar.current.date(byAdding: .day, value: 1, to: endDay) ?? endDay)
     )
-    .chartYAxis {
-      AxisMarks(values: .automatic(desiredCount: 5)) { value in
-        AxisGridLine()
-          .foregroundStyle(Color.primary.opacity(0.06))
-        AxisValueLabel {
-          if let intValue = value.as(Double.self) {
-            Text(intValue / 100, format: .percent.precision(.fractionLength(0)))
-          }
-        }
-      }
-    }
-    .chartPlotStyle { plotArea in
-      plotArea
-        .clipped()
-        .padding(.trailing, 24)
-    }
-    // Keep numeric axes legible without letting them consume the entire plot.
-    // The external legend and the surrounding statistics retain the user's text size.
+    .chartYAxis { healthAxis }
+    .trendPlotStyle(width: $plotWidth, hasMarkers: !updates.isEmpty)
+    // 数値軸だけ文字サイズの上限を設け、凡例と統計には利用者の設定を反映する。
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     .mochiChartRendering()
     .frame(height: chartHeight)

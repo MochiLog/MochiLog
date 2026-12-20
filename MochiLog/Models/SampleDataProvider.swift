@@ -16,6 +16,16 @@ enum SampleDataProvider {
         ("Apple Watch Series 9", "Watch7,3", 308, 100.0, 86.0, 580),
       ]
 
+  /// 約1年ごとに更新し、端末ごとに導入時期を少しずらす。
+  private static func sampleOSVersion(modelCode: String, monthOffset: Int) -> String {
+    let isWatch = modelCode.hasPrefix("Watch")
+    let delay = isWatch ? 1 : (modelCode == "iPhone14,7" ? 2 : 0)
+    let versions = isWatch ? [10, 11, 26, 27] : [17, 18, 26, 27]
+    let platform = isWatch ? "watchOS" : (modelCode.hasPrefix("iPad") ? "iPadOS" : "iOS")
+    let index = (39 - monthOffset - delay) / 12
+    return "\(platform) \(versions[index]).0"
+  }
+
   /// 3年分のサンプルレコードを生成（非線形な変動を含む）
   static func generateSampleRecords() -> [BatteryRecord] {
     var records: [BatteryRecord] = []
@@ -25,7 +35,7 @@ enum SampleDataProvider {
     for sampleDevice in sampleDevices {
       var device = sampleDevice
       #if DEBUG
-        // Exercise a name whose localized display value differs from its stored chart key.
+        // グラフ内部のキーと翻訳後の表示名が異なる端末を使う。
         if ProcessInfo.processInfo.environment["MOCHI_CHART_LOCALIZATION_TEST"] == "1",
           device.name == "iPhone 15 Pro"
         {
@@ -109,7 +119,7 @@ enum SampleDataProvider {
           logDate: logDate,
           deviceName: device.name,
           deviceModelCode: device.modelCode,
-          osVersion: device.name.contains("Watch") ? "watchOS 11.0" : "iOS 18.0",
+          osVersion: sampleOSVersion(modelCode: device.modelCode, monthOffset: monthOffset),
           storage: nil,
           ram: nil,
           manufactureDate: nil,

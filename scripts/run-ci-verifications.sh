@@ -42,6 +42,8 @@ run_group "diagnostic-archive-chunks" bash scripts/test-diagnostic-archive-chunk
 run_group "diagnostic-log-viewer" bash scripts/test-diagnostic-log-viewer.sh
 run_group "local-pairing" bash scripts/test-local-pairing.sh
 run_group "live-battery-comparison" bash scripts/test-live-battery-comparison.sh
+run_group "chart-analytics-enhancements" bash scripts/test-chart-analytics-enhancements.sh
+run_group "widget-snapshot" bash scripts/test-widget-snapshot.sh
 run_group "pairing-support" bash scripts/test-pairing-support.sh
 
 FAILED=0

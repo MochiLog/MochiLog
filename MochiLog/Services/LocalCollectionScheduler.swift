@@ -4,8 +4,8 @@ import UIKit
 @available(iOS 17, *)
 @MainActor
 enum LocalCollectionScheduler {
-  static let identifier = "net.ryuya-dev.MochiLog.local-scheduled-collection"
-  static let refreshIdentifier = "net.ryuya-dev.MochiLog.local-scheduled-refresh"
+  nonisolated static let identifier = "net.ryuya-dev.MochiLog.local-scheduled-collection"
+  nonisolated static let refreshIdentifier = "net.ryuya-dev.MochiLog.local-scheduled-refresh"
   private static let identifiers = [identifier, refreshIdentifier]
   private static var revision = 0
 

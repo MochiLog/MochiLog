@@ -146,7 +146,7 @@ enum SharedLogInbox {
   }
 
   /// 中断された古い .pending ディレクトリおよび保持期限を超えた Review 退避バッチを掃除する
-  static func cleanupStaleItems(
+  nonisolated static func cleanupStaleItems(
     at root: URL,
     now: Date = Date(),
     pendingMaxAge: TimeInterval = 3_600,

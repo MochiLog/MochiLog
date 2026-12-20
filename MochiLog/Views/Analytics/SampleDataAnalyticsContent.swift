@@ -159,7 +159,8 @@ struct SampleDataAnalyticsContent: View {
             canMoveNext: canNext,
             canMovePrevious: canPrev,
             shiftWindow: shiftWindow,
-            allDeviceNames: sortedAllDeviceNames
+            allDeviceNames: sortedAllDeviceNames,
+            allFilteredRecords: currentFiltered
           )
 
           // サイクル推移グラフ

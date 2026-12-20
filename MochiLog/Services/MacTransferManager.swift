@@ -403,8 +403,9 @@ final class MacTransferManager: ObservableObject {
   /// 通常の修復が完了済みでも、iPhone Duo では2セル修復の対応状況をPCごとに確認する。
   private func shouldBypassDailyHoldForArchiveRepair(
     for pairing: MacTransferPairing,
-    day: String = DailyLogCollectionPolicy.dayKey()
+    day: String? = nil
   ) -> Bool {
+    let day = day ?? DailyLogCollectionPolicy.dayKey()
     let key = pairing.hostID.uuidString
     if !repairV1CompletedHosts.contains(key) && repairV1ProbedDayByHost[key] != day {
       return true
@@ -1053,7 +1054,7 @@ final class MacTransferManager: ObservableObject {
       guard let monitor else { return }
       let signature =
         "\(path.status)|\(path.usesInterfaceType(.wifi))|\(path.usesInterfaceType(.cellular))|\(path.usesInterfaceType(.wiredEthernet))|\(path.availableInterfaces.map(\.name).sorted())"
-      Task { @MainActor in
+      Task { @MainActor [weak self] in
         guard let self, self.pathMonitor === monitor, self.isRunning else { return }
         let previous = self.pathSignature
         self.pathSignature = signature
@@ -1444,7 +1445,7 @@ final class MacTransferManager: ObservableObject {
     }
     var framedPayload = payload
     framedPayload.append(10)
-    connection.stateUpdateHandler = { state in
+    connection.stateUpdateHandler = { [framedPayload] state in
       switch state {
       case .ready:
         connection.send(
@@ -1831,7 +1832,7 @@ final class MacTransferManager: ObservableObject {
     activeReceiveBuffer = nil
     connection.pathUpdateHandler = { [weak self, weak connection] path in
       NetworkAccessDiagnostics.shared.recordPath(path, component: "pc-transfer")
-      Task { @MainActor in
+      Task { @MainActor [weak self, weak connection] in
         if let self, let connection, self.connection === connection {
           self.transferNetworkDenied = path.unsatisfiedReason == .localNetworkDenied
         }
@@ -1851,7 +1852,7 @@ final class MacTransferManager: ObservableObject {
       case .preparing:
         Task { @MainActor in Self.appendDebugEvent("Connection: preparing") }
       case .ready:
-        Task { @MainActor in
+        Task { @MainActor [self, connection] in
           guard self.isRunning, self.connection === connection else { return }
           self.responseDeadline?.progress()
           Self.appendDebugEvent("Connection: ready")
@@ -1860,7 +1861,7 @@ final class MacTransferManager: ObservableObject {
           connection.send(
             content: framedPayload,
             completion: .contentProcessed { [weak self, weak connection] error in
-              Task { @MainActor in
+              Task { @MainActor [weak self, weak connection] in
                 guard let self, let connection, self.isRunning, self.connection === connection
                 else { return }
                 if let error {
@@ -1922,7 +1923,7 @@ final class MacTransferManager: ObservableObject {
     responseDeadline = ProgressDeadline(
       interval: 25, queue: deadlineQueue
     ) { [weak self, weak connection] in
-      Task { @MainActor in
+      Task { @MainActor [weak self, weak connection] in
         guard let self, let connection, self.isRunning, self.connection === connection else {
           return
         }

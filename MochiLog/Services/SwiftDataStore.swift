@@ -195,7 +195,7 @@ final class SwiftDataStore: DataStore {
     }
     modelContext = modelContainer.mainContext
     modelContext.autosaveEnabled = false
-    super.init(isICloudEnabled: false)
+    super.init(isICloudEnabled: false, persistsWidgetSnapshot: false)
   }
 
   /// アプリ再起動なしで CloudKit 同期設定（.private / .none）を切り替えて ModelContainer を再構成する

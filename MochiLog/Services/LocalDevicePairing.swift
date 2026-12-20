@@ -176,7 +176,7 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
           start(requestNotifications: false)
           try? await Task.sleep(for: .seconds(3))
           let published = service != nil && statusKey == "local_pair_waiting"
-          weak var oldWorker = worker
+          let workerReleased = { [weak oldWorker = self.worker] in oldWorker == nil }
           cancel()
           try? await Task.sleep(for: .seconds(2))
           let saved = LocalDiagnosticsManager.shared.debugCredentialSnapshot
@@ -185,7 +185,7 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
             && original?.physicalDeviceID == saved?.physicalDeviceID
           let cleaned =
             !active && pin.isEmpty && service == nil && worker == nil && timeout == nil
-            && processing == nil && background == .invalid && oldWorker == nil
+            && processing == nil && background == .invalid && workerReleased()
             && !LocalDiagnosticsManager.shared.pairingActive
           MacTransferManager.appendDebugEvent(
             "Local pairing probe: attempt=\(attempt), published=\(published), cancelledAndReleased=\(cleaned), credentialPreserved=\(preserved); OS approval not tested, no PIN or credentials logged"
@@ -222,8 +222,9 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
   }
 
   nonisolated func netServiceDidPublish(_ sender: NetService) {
+    let senderID = ObjectIdentifier(sender)
     Task { @MainActor in
-      guard self.service === sender, self.active else { return }
+      guard self.service.map(ObjectIdentifier.init) == senderID, self.active else { return }
       self.statusKey = "local_pair_waiting"
       self.processing?.progress.completedUnitCount = 10
       MacTransferManager.appendDebugEvent(
@@ -231,8 +232,9 @@ final class LocalDevicePairing: NSObject, ObservableObject, NetServiceDelegate {
     }
   }
   nonisolated func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) {
+    let senderID = ObjectIdentifier(sender)
     Task { @MainActor in
-      guard self.service === sender else { return }
+      guard self.service.map(ObjectIdentifier.init) == senderID else { return }
       MacTransferManager.appendDebugEvent(
         "Local pairing: Bonjour publication failed; code=\(errorDict["NSNetServicesErrorCode"]?.intValue ?? 0)"
       )

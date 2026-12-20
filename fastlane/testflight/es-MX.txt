@@ -1,5 +1,9 @@
 4.4.0
 
+• Consulta la salud de la batería con los nuevos widgets de la pantalla de inicio y la pantalla bloqueada.
+• Usa Atajos o Siri para consultar los últimos datos de la batería o abrir una sección de MochiLog.
+• Las gráficas ahora indican cuándo se actualizó el sistema operativo.
+• Cambia el eje horizontal al número de ciclos para comparar la salud de la batería entre modelos.
 • Agregamos portugués de Brasil, vietnamita, tailandés y turco. MochiLog ya está disponible en 12 idiomas.
 • La actualización automática de la lista de dispositivos primero consulta la copia del sitio oficial y, si no se puede conectar, recurre a GitHub.
 • Agregamos enlaces a la guía oficial y al soporte en Ajustes.

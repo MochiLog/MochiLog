@@ -38,6 +38,7 @@ paths = (
     sorted(root.glob("MochiLog/Resources/strings/*.xcstrings"))
     + sorted(root.glob("MochiLog/Resources/InfoPlist.xcstrings"))
     + sorted(root.glob("MochiLog Watch App/*.xcstrings"))
+    + sorted(root.glob("MochiLogWidget/*.xcstrings"))
     + sorted(root.glob("Shared/*.xcstrings"))
 )
 catalogs = {path: json.loads(path.read_text(encoding="utf-8"))["strings"] for path in paths}
@@ -64,9 +65,22 @@ for path, strings in catalogs.items():
 
 # 翻訳の有無だけでは見つからない、アプリ側の参照キーの誤記を検出する。
 checked_calls = 0
-for directory in ["MochiLog", "MochiLog Watch App", "Shared"]:
+for directory in ["MochiLog", "MochiLog Watch App", "MochiLogWidget", "Shared"]:
     for swift in (root / directory).rglob("*.swift"):
         source = swift.read_text(encoding="utf-8")
+        if directory == "MochiLogWidget":
+            # 拡張にはアプリ本体や Shared の翻訳テーブルは同梱されない。
+            lookups = (
+                r'(?:\bl10n\.string\(|@Parameter\(title:\s*|'
+                r'(?:TypeDisplayRepresentation|LocalizedStringResource)\s*=\s*)"([^"]+)"'
+            )
+            for match in re.finditer(lookups, source):
+                key = match[1]
+                checked_calls += 1
+                if key not in catalogs.get(root / directory / "Localizable.xcstrings", {}):
+                    line = source.count("\n", 0, match.start()) + 1
+                    errors.append(f"{swift.relative_to(root)}:{line}: missing lookup Localizable/{key}")
+            continue
         for match in re.finditer(r"L10n\.(?:string|text)\(", source):
             start = match.end()
             depth, quoted, escaped = 1, False, False
@@ -95,7 +109,7 @@ for directory in ["MochiLog", "MochiLog Watch App", "Shared"]:
             table_match = re.search(r'\btable:\s*"([^"]+)"', arguments)
             table = table_match.group(1) if table_match else "Localizable"
             if directory == "Shared":
-                candidates = paths
+                candidates = [path for path in paths if path.parent.name != "MochiLogWidget"]
             else:
                 candidates = [
                     path

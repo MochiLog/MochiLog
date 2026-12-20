@@ -1,5 +1,9 @@
 4.4.0
 
+• Consultez l’état de la batterie grâce aux nouveaux widgets de l’écran d’accueil et de l’écran verrouillé.
+• Avec Raccourcis ou Siri, consultez les dernières données de la batterie ou ouvrez une rubrique de MochiLog.
+• Des repères indiquent désormais les mises à jour du système sur les graphiques.
+• Affichez le nombre de cycles sur l’axe horizontal pour comparer l’évolution de la batterie entre différents modèles.
 • Avec l’ajout du portugais du Brésil, du vietnamien, du thaï et du turc, MochiLog est désormais disponible en 12 langues.
 • Lors de la mise à jour automatique de la liste des appareils, l’app consulte d’abord le miroir du site officiel puis passe à GitHub si le miroir est inaccessible.
 • Les réglages proposent désormais des liens vers le guide officiel et l’assistance.

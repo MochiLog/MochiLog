@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A61118202600000000000001 /* SceneLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A61118202600000000000002 /* SceneLifecycleTests.swift */; };
 		0A6A2C78B16444A1327B1454 /* MochiLogShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 203587808C3FC8825D39A12D /* MochiLogShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B61220260000000000000001 /* MochiLogWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B61220260000000000000002 /* MochiLogWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		127EAC3B627051340D274793 /* LanguageAndLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28577E54F8F793BF56F606D7 /* LanguageAndLayoutTests.swift */; };
 		2B72203E33BF09F62F1AC558 /* WatchLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CBF473DDFC0446BB61C4CE9 /* WatchLayoutTests.swift */; };
 		421CD325C94FD06F30D0F2C0 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FB77B6B1AD1AB85D5C9A4320 /* Foundation.framework */; };
@@ -22,6 +23,7 @@
 		A51212202600000000000001 /* YAMLImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51212202600000000000002 /* YAMLImportTests.swift */; };
 		A51025202600000000000001 /* IPadCapacityMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51025202600000000000002 /* IPadCapacityMigrationTests.swift */; };
 		5FFA23F6F4D59D08E21C8753 /* SharedLogInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30D8C814CBAFF65585952FD2 /* SharedLogInbox.swift */; };
+		B6122026000000000000000E /* WidgetBatterySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6122026000000000000000F /* WidgetBatterySnapshot.swift */; };
 		88CBFD3AFCCF64C53B6C6E83 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3CBE4A6AE2BE55404293C347 /* Foundation.framework */; };
 		A10000000000000000000001 /* idevice.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* idevice.xcframework */; };
 		B2BB2236F959178D04D12387 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 129EAD9F001E904356A4AC73 /* Foundation.framework */; };
@@ -34,6 +36,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A5918E8A36F977E807E66D34;
 			remoteInfo = MochiLogShareExtension;
+		};
+		B61220260000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E0CF1372EF9542800307800 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B61220260000000000000004;
+			remoteInfo = MochiLogWidget;
 		};
 		4EFB42BC2F2CF461001F2930 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -73,6 +82,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				0A6A2C78B16444A1327B1454 /* MochiLogShareExtension.appex in Embed Foundation Extensions */,
+				B61220260000000000000001 /* MochiLogWidget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -94,9 +104,11 @@
 		A61118202600000000000002 /* SceneLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneLifecycleTests.swift; sourceTree = "<group>"; };
 		129EAD9F001E904356A4AC73 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		203587808C3FC8825D39A12D /* MochiLogShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = MochiLogShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B61220260000000000000002 /* MochiLogWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = MochiLogWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		28577E54F8F793BF56F606D7 /* LanguageAndLayoutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LanguageAndLayoutTests.swift; sourceTree = "<group>"; };
 		2CBF473DDFC0446BB61C4CE9 /* WatchLayoutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchLayoutTests.swift; sourceTree = "<group>"; };
 		30D8C814CBAFF65585952FD2 /* SharedLogInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/SharedLogInbox.swift; sourceTree = SOURCE_ROOT; };
+		B6122026000000000000000F /* WidgetBatterySnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/WidgetBatterySnapshot.swift; sourceTree = SOURCE_ROOT; };
 		3CBE4A6AE2BE55404293C347 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		4E0537A93051706B00EC12CE /* MochiLog.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = MochiLog.xcodeproj; sourceTree = SOURCE_ROOT; };
 		4E0CF13F2EF9542800307800 /* MochiLog.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MochiLog.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -129,6 +141,13 @@
 			);
 			target = A5918E8A36F977E807E66D34 /* MochiLogShareExtension */;
 		};
+		B61220260000000000000005 /* Exceptions for "MochiLogWidget" folder in "MochiLogWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B61220260000000000000004 /* MochiLogWidget */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -160,6 +179,14 @@
 				8BF8B99B38BE787777BDF8B5 /* Exceptions for "MochiLogShareExtension" folder in "MochiLogShareExtension" target */,
 			);
 			path = MochiLogShareExtension;
+			sourceTree = "<group>";
+		};
+		B61220260000000000000006 /* MochiLogWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B61220260000000000000005 /* Exceptions for "MochiLogWidget" folder in "MochiLogWidget" target */,
+			);
+			path = MochiLogWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -214,6 +241,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B61220260000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -249,7 +283,9 @@
 			isa = PBXGroup;
 			children = (
 				DD5881846D1CC29CC197951E /* MochiLogShareExtension */,
+				B61220260000000000000006 /* MochiLogWidget */,
 				30D8C814CBAFF65585952FD2 /* SharedLogInbox.swift */,
+				B6122026000000000000000F /* WidgetBatterySnapshot.swift */,
 				4E0537A93051706B00EC12CE /* MochiLog.xcodeproj */,
 				4E0CF1412EF9542800307800 /* MochiLog */,
 				A02700000000000000000001 /* Shared */,
@@ -267,6 +303,7 @@
 			isa = PBXGroup;
 			children = (
 				203587808C3FC8825D39A12D /* MochiLogShareExtension.appex */,
+				B61220260000000000000002 /* MochiLogWidget.appex */,
 				4E0CF13F2EF9542800307800 /* MochiLog.app */,
 				4EFB3AB82F2CD92B001F2930 /* MochiLog Watch App.app */,
 				D8E24672B82B6C4854EA9BCE /* MochiLogUITests.xctest */,
@@ -328,6 +365,7 @@
 			);
 			dependencies = (
 				26B9118E56065C6686B0EF7F /* PBXTargetDependency */,
+				B6122026000000000000000B /* PBXTargetDependency */,
 				4EFB42BD2F2CF461001F2930 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
@@ -420,6 +458,26 @@
 			productReference = 203587808C3FC8825D39A12D /* MochiLogShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		B61220260000000000000004 /* MochiLogWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B61220260000000000000008 /* Build configuration list for PBXNativeTarget "MochiLogWidget" */;
+			buildPhases = (
+				B61220260000000000000009 /* Sources */,
+				B61220260000000000000007 /* Frameworks */,
+				B6122026000000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B61220260000000000000006 /* MochiLogWidget */,
+			);
+			name = MochiLogWidget;
+			productName = MochiLogWidget;
+			productReference = B61220260000000000000002 /* MochiLogWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		C819A3180A9451A2CD7D5371 /* MochiLogUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 0F6586BD18A4936EE0A7B818 /* Build configuration list for PBXNativeTarget "MochiLogUITests" */;
@@ -492,6 +550,7 @@
 			projectRoot = "";
 			targets = (
 				A5918E8A36F977E807E66D34 /* MochiLogShareExtension */,
+				B61220260000000000000004 /* MochiLogWidget */,
 				4E0CF13E2EF9542800307800 /* MochiLog */,
 				4EFB3AB72F2CD92B001F2930 /* MochiLog Watch App */,
 				C819A3180A9451A2CD7D5371 /* MochiLogUITests */,
@@ -532,6 +591,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		71BCDF1759F50E717351AB34 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B6122026000000000000000A /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -598,6 +664,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B61220260000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B6122026000000000000000E /* WidgetBatterySnapshot.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -611,6 +685,11 @@
 			isa = PBXTargetDependency;
 			target = A5918E8A36F977E807E66D34 /* MochiLogShareExtension */;
 			targetProxy = 3D8F46B8B48C6A29354D5A93 /* PBXContainerItemProxy */;
+		};
+		B6122026000000000000000B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B61220260000000000000004 /* MochiLogWidget */;
+			targetProxy = B61220260000000000000003 /* PBXContainerItemProxy */;
 		};
 		4BEB244D37B3E7FE6446AED1 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -636,6 +715,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGNING_ALLOWED = NO;
+				CURRENT_PROJECT_VERSION = 1096;
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = "net.ryuya-dev.MochiLog.WatchUITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -656,7 +736,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1095;
+				CURRENT_PROJECT_VERSION = 1096;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = FZ35ZF3CZV;
@@ -725,7 +805,7 @@
 				CODE_SIGN_ENTITLEMENTS = MochiLog/Resources/MochiLog.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution: ryuya watanabe (FZ35ZF3CZV)";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1095;
+				CURRENT_PROJECT_VERSION = 1096;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=iphoneos*]" = FZ35ZF3CZV;
@@ -915,7 +995,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=watchos*]" = "iPhone Developer";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1095;
+				CURRENT_PROJECT_VERSION = 1096;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=watchos*]" = FZ35ZF3CZV;
 				ENABLE_PREVIEWS = YES;
@@ -954,7 +1034,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=watchos*]" = "iPhone Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1095;
+				CURRENT_PROJECT_VERSION = 1096;
 				DEVELOPMENT_TEAM = "";
 				"DEVELOPMENT_TEAM[sdk=watchos*]" = FZ35ZF3CZV;
 				ENABLE_PREVIEWS = YES;
@@ -993,7 +1073,7 @@
 				CODE_SIGN_ENTITLEMENTS = MochiLogShareExtension/Share.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 1095;
+				CURRENT_PROJECT_VERSION = 1096;
 				DEVELOPMENT_TEAM = FZ35ZF3CZV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MochiLogShareExtension/Info.plist;
@@ -1016,12 +1096,43 @@
 			};
 			name = Release;
 		};
+		B6122026000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = MochiLogWidget/MochiLogWidget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1096;
+				DEVELOPMENT_TEAM = FZ35ZF3CZV;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MochiLogWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 4.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "net.ryuya-dev.MochiLog.widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "match AppStore net.ryuya-dev.MochiLog.widget";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		A0D1C9AD77C80D3619E81BD0 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1096;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "net.ryuya-dev.MochiLog.MigrationTests";
@@ -1037,6 +1148,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGNING_ALLOWED = NO;
+				CURRENT_PROJECT_VERSION = 1096;
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = "net.ryuya-dev.MochiLog.WatchUITests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1054,6 +1166,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1096;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "net.ryuya-dev.MochiLog.MigrationTests";
@@ -1072,7 +1185,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = MochiLogShareExtension/Share.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1095;
+				CURRENT_PROJECT_VERSION = 1096;
 				DEVELOPMENT_TEAM = FZ35ZF3CZV;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = MochiLogShareExtension/Info.plist;
@@ -1094,11 +1207,40 @@
 			};
 			name = Debug;
 		};
+		B6122026000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = MochiLogWidget/MochiLogWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1096;
+				DEVELOPMENT_TEAM = FZ35ZF3CZV;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = MochiLogWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 4.4.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "net.ryuya-dev.MochiLog.widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		EACA4EEE2134B6D7E8559E9F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGNING_ALLOWED = NO;
+				CURRENT_PROJECT_VERSION = 1096;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "net.ryuya-dev.MochiLog.UITests";
@@ -1115,6 +1257,7 @@
 			buildSettings = {
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGNING_ALLOWED = NO;
+				CURRENT_PROJECT_VERSION = 1096;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "net.ryuya-dev.MochiLog.UITests";
@@ -1144,6 +1287,15 @@
 			buildConfigurations = (
 				BE8E6E8B0DF101091E1C7EA5 /* Debug */,
 				8AA06B2191F491A80E53BB34 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B61220260000000000000008 /* Build configuration list for PBXNativeTarget "MochiLogWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B6122026000000000000000C /* Debug */,
+				B6122026000000000000000D /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

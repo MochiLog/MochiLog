@@ -1,5 +1,9 @@
 4.4.0
 
+• Mit den neuen Widgets für den Home- und Sperrbildschirm siehst du den Batteriezustand auf einen Blick.
+• Rufe mit Kurzbefehlen oder Siri die neuesten Batteriedaten ab oder öffne einen Bereich in MochiLog.
+• Markierungen in den Diagrammen zeigen, wann das Betriebssystem aktualisiert wurde.
+• Wähle die Ladezyklen für die horizontale Achse aus, um den Batteriezustand verschiedener Modelle zu vergleichen.
 • MochiLog ist jetzt in 12 Sprachen verfügbar. Neu sind brasilianisches Portugiesisch, Vietnamesisch, Thailändisch und Türkisch.
 • Beim automatischen Aktualisieren der Geräteliste greift MochiLog zuerst auf den Spiegelserver der offiziellen Website zu. Ist dieser nicht erreichbar, wechselt die App zu GitHub.
 • In den Einstellungen findest du jetzt Links zur offiziellen Anleitung und zum Support.

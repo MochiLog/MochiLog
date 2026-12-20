@@ -33,7 +33,10 @@ class DataStore: ObservableObject {
   /// レコードが空かどうか
   var isEmpty: Bool { recordsDescending.isEmpty }
 
-  init(isICloudEnabled: Bool = false) {
+  let persistsWidgetSnapshot: Bool
+
+  init(isICloudEnabled: Bool = false, persistsWidgetSnapshot: Bool = true) {
+    self.persistsWidgetSnapshot = persistsWidgetSnapshot
     self.isICloudEnabled = isICloudEnabled
   }
 
@@ -184,7 +187,7 @@ class DataStore: ObservableObject {
     let sorted = CloudSharedLogToken.coalesced(
       records, id: { $0.id },
       origin: { $0.physicalDeviceID }, date: { $0.logDate })
-    let snapshot = sorted.map(RecordCacheSnapshot.init)
+    let snapshot = sorted.map { RecordCacheSnapshot($0) }
     if let previous = lastCachedSnapshot, previous == snapshot {
       return
     }
@@ -202,6 +205,13 @@ class DataStore: ObservableObject {
     let names = nameSet.sorted()
     if deviceNames != names { deviceNames = names }
     revision &+= 1
+    syncWidgetSnapshot()
+  }
+
+  /// 記録更新と設定変更のどちらでも、インメモリストアは共有ファイルに触れない。
+  func syncWidgetSnapshot() {
+    guard persistsWidgetSnapshot else { return }
+    WidgetSnapshotWriter.sync(records: recordsDescending)
   }
 
   /// iCloud 有効状態フラグを更新する（サブクラスの再構成時に使用）

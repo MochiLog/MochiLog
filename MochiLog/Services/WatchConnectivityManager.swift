@@ -305,6 +305,7 @@ extension WatchConnectivityManager: WCSessionDelegate {
 
     let state = deliveryState
     deliveryQueue.async {
+      let session = WCSession.default
       do {
         guard let context = try state.snapshotContext(fallbackSession: session) else {
           replyHandler(["error": "No data available"])

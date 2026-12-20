@@ -8,16 +8,20 @@ platform :ios do
   KEYCHAIN_PASSWORD = "ci_keychain_password"
 
   # CI環境用の一時キーチェーンを作成
-  private_lane :setup_ci_keychain do
+  private_lane :setup_ci_keychain do |options|
     if is_ci
-      # 既存のキーチェーンを削除（存在する場合）
-      delete_keychain(name: KEYCHAIN_NAME) if File.exist?(File.expand_path("~/Library/Keychains/#{KEYCHAIN_NAME}-db"))
+      # ウィジェット登録では通常ビルドのキーチェーンを変更しない。
+      name = options[:temporary_name] || KEYCHAIN_NAME
+      if !options[:temporary_name] && File.exist?(File.expand_path("~/Library/Keychains/#{name}-db"))
+        delete_keychain(name: name)
+      end
       
       # 新しいキーチェーンを作成
       create_keychain(
-        name: KEYCHAIN_NAME,
+        name: name,
         password: KEYCHAIN_PASSWORD,
-        default_keychain: true,
+        default_keychain: !options[:temporary_name],
+        require_create: !!options[:temporary_name],
         unlock: true,
         timeout: 3600,
         lock_when_sleeps: false
@@ -41,6 +45,34 @@ platform :ios do
       keychain_name: is_ci ? KEYCHAIN_NAME : nil,
       keychain_password: is_ci ? KEYCHAIN_PASSWORD : nil
     )
+  end
+
+  desc "ウィジェット専用の App Store プロファイルを登録"
+  lane :register_widget_profile do
+    temporary_name = "mochilog_widget_#{Process.pid}_#{Time.now.to_i}" if is_ci
+    setup_ci_keychain(temporary_name: temporary_name)
+    begin
+      api_key = app_store_connect_api_key(
+        key_id: ENV.fetch("APP_STORE_CONNECT_API_KEY_ID"),
+        issuer_id: ENV.fetch("APP_STORE_CONNECT_API_ISSUER_ID"),
+        key_content: ENV.fetch("APP_STORE_CONNECT_API_KEY_CONTENT"),
+        is_key_content_base64: true
+      )
+      options = {
+        type: "appstore",
+        app_identifier: ["net.ryuya-dev.MochiLog.widget"],
+        renew_expired_certs: false,
+        api_key: api_key,
+        git_basic_authorization: ENV["MATCH_GIT_BASIC_AUTHORIZATION"],
+        keychain_name: temporary_name,
+        keychain_password: is_ci ? KEYCHAIN_PASSWORD : nil
+      }
+      # 既存の配布証明書と秘密鍵がない場合は書き込み前に停止する。
+      match(**options, readonly: true, skip_provisioning_profiles: true)
+      match(**options, readonly: false, force: ENV["FORCE_REGENERATE"] == "true")
+    ensure
+      delete_keychain(name: temporary_name) if temporary_name
+    end
   end
 
   # ============================================

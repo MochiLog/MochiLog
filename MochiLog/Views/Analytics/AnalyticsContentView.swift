@@ -148,7 +148,8 @@ struct AnalyticsContentView: View {
                   canMoveNext: cachedCanMoveNext,
                   canMovePrevious: cachedCanMovePrevious,
                   shiftWindow: shiftWindow,
-                  allDeviceNames: cachedAllDeviceNames
+                  allDeviceNames: cachedAllDeviceNames,
+                  allFilteredRecords: cachedFilteredRecords
                 )
 
                 // サイクル推移グラフ
@@ -356,7 +357,7 @@ struct AnalyticsContentView: View {
       #endif
 
       // MainActor に戻って UI 更新
-      await MainActor.run {
+      await MainActor.run { [visibleIndexes] in
         let latestHash = Self.makeParametersHash(
           records: cachedFilteredRecords,
           windowEnd: windowEnd, selectedRange: selectedRange, selectedDevice: selectedDevice,

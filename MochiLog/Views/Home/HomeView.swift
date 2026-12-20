@@ -290,7 +290,7 @@ struct MainTabView: View {
       Tab(AppTab.settings.title, systemImage: AppTab.settings.icon, value: .settings) {
         SettingsView()
       }
-      if #available(iOS 17, *), showsLiveBattery {
+      if showsLiveBattery {
         Tab(AppTab.liveBattery.title, systemImage: AppTab.liveBattery.icon, value: .liveBattery) {
           LiveBatteryView()
         }

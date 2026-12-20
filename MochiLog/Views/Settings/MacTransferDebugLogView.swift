@@ -185,7 +185,7 @@ private struct MacTransferLogDayView: View {
       }
     }
     .navigationTitle(
-      day.map(MacTransferDebugLogView.displayDate)
+      day.map { MacTransferDebugLogView.displayDate($0) }
         ?? L10n.text("mt_log_remote_title", table: "MacTransfer")
     )
     .navigationBarTitleDisplayMode(.inline)

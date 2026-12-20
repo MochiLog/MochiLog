@@ -1,5 +1,9 @@
 4.4.0
 
+• Confira a saúde da bateria com os novos widgets da Tela de Início e da Tela Bloqueada.
+• Use o app Atalhos ou a Siri para consultar os dados mais recentes da bateria ou abrir uma seção do MochiLog.
+• Os gráficos agora indicam quando o sistema operacional foi atualizado.
+• Altere o eixo horizontal para o número de ciclos e compare a saúde da bateria entre modelos.
 • Adicionamos português do Brasil, vietnamita, tailandês e turco. Agora o MochiLog está disponível em 12 idiomas.
 • Ao atualizar a lista de dispositivos automaticamente, o app tenta primeiro o espelho do site oficial. Se não conseguir acessá-lo, usa o GitHub.
 • Adicionamos links para o guia oficial e o suporte nos Ajustes.

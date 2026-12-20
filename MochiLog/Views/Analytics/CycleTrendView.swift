@@ -5,6 +5,10 @@ import SwiftUI
 struct CycleTrendView: View {
   let allRecords: [BatteryRecord]  // フィルタ前の全レコード（期間計算用）
   let unit: AppSettings.ChartUnit
+  @AppStorage("healthChartXAxisMode") private var xAxisModeRaw: String = HealthChartXAxisMode.date
+    .rawValue
+  @AppStorage("showOSUpdateMarkers") private var showOSUpdateMarkers: Bool = true
+  @State private var plotWidth: CGFloat = 0
   @State private var isChartReady: Bool = false  // 遅延レンダリング用
   var initialRange: RangePreset = .oneMonth  // 初期レンジ（サンプルモード用）
   var allDeviceNames: [String]?  // 全デバイス名（色固定用、nilの場合はallRecordsから計算）
@@ -217,6 +221,9 @@ struct CycleTrendView: View {
         )
         Text(L10n.string("cycle_trend", table: "Analytics"))
           .font(.headline)
+        Spacer(minLength: 0)
+        OSUpdateToggle(isOn: $showOSUpdateMarkers)
+          .accessibilityIdentifier("analytics.cycle.osMarkers")
       }
 
       if allRecords.isEmpty {
@@ -225,8 +232,10 @@ struct CycleTrendView: View {
           .frame(maxWidth: .infinity, alignment: .center)
           .padding()
       } else {
-        // iPad向け期間セレクター
-        if horizontalSizeClass == .regular || UIDevice.current.userInterfaceIdiom == .pad {
+        // ヘルス側がサイクル数表示のときは、iPhoneでもここで期間を変更できるようにする。
+        if horizontalSizeClass == .regular || UIDevice.current.userInterfaceIdiom == .pad
+          || xAxisModeRaw == HealthChartXAxisMode.cycles.rawValue
+        {
           ChartRangeSelector(
             selectedRange: Binding(
               get: { selectedRange },
@@ -259,13 +268,13 @@ struct CycleTrendView: View {
         }
 
         if isChartReady {
-          let series = resolveVisibleSeries(
-            for: resolvedChartRecords, allNames: sortedAllDeviceNames)
+          let series = TrendChartSeries(
+            visibleNames: Set(resolvedChartRecords.map(\.deviceName)),
+            allNames: sortedAllDeviceNames)
 
           cycleChartView(
             chartRecords: resolvedChartRecords,
-            visibleDeviceNames: series.names,
-            visibleDeviceColors: series.colors,
+            series: series,
             startDay: resolvedStartDay,
             endDay: resolvedEndDay,
             maxCycle: resolvedMaxCycle
@@ -333,41 +342,11 @@ struct CycleTrendView: View {
     }
   }
 
-  /// 表示対象デバイス名とその固定配色を O(D) で計算する
-  private func resolveVisibleSeries(
-    for chartRecords: [BatteryRecord], allNames: [String]
-  ) -> (names: [String], colors: [Color]) {
-    var deviceNameIndex: [String: Int] = [:]
-    deviceNameIndex.reserveCapacity(allNames.count)
-    for (index, name) in allNames.enumerated() where deviceNameIndex[name] == nil {
-      deviceNameIndex[name] = index
-    }
-    var visibleNameSet = Set<String>()
-    for record in chartRecords { visibleNameSet.insert(record.deviceName) }
-    let visibleDeviceNames = visibleNameSet.sorted()
-    let palette = ChartAxisHelper.deviceColorPalette
-    let visibleDeviceColors = visibleDeviceNames.map { deviceName -> Color in
-      if let index = deviceNameIndex[deviceName] {
-        return palette[index % palette.count]
-      }
-      // フォールバック: sortedAllDeviceNamesにない場合はデバイス名のハッシュから色を選択
-      #if DEBUG
-        print(
-          "[Warning] Device '\(deviceName)' not found in sortedAllDeviceNames, using fallback color"
-        )
-      #endif
-      let fallbackIndex = Int(UInt(bitPattern: deviceName.hashValue) % UInt(palette.count))
-      return palette[fallbackIndex]
-    }
-    return (visibleDeviceNames, visibleDeviceColors)
-  }
-
   // MARK: - チャートビュー（bodyから分離してコンパイラの型チェック負荷を軽減）
   @ViewBuilder
   private func cycleChartView(
     chartRecords: [BatteryRecord],
-    visibleDeviceNames: [String],
-    visibleDeviceColors: [Color],
+    series: TrendChartSeries,
     startDay: Date,
     endDay: Date,
     maxCycle: Int
@@ -375,11 +354,17 @@ struct CycleTrendView: View {
     let dateLabel = L10n.string("date", table: "Common")
     let cycleCountLabel = L10n.string("cycle_count", table: "Analytics")
     let deviceNameLabel = L10n.string("device_name", table: "Common")
+    let symbols = series.symbolPoints(chartRecords, by: \.deviceName, includeLast: false)
     let singleDeviceColor =
-      (visibleDeviceNames.count == 1 && chartRecords.count >= 2)
-      ? visibleDeviceColors.first : nil
+      (series.names.count == 1 && chartRecords.count >= 2)
+      ? series.colors.first : nil
+
+    let updates = OSUpdateMarks(
+      records: allRecords, startDay: startDay, endDay: endDay,
+      isEnabled: showOSUpdateMarkers, plotWidth: plotWidth)
 
     Chart {
+      updates
       if let areaColor = singleDeviceColor {
         ForEach(chartRecords) { record in
           AreaMark(
@@ -410,33 +395,19 @@ struct CycleTrendView: View {
         .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
       }
 
-      if !chartRecords.isEmpty {
-        let deviceGroups = Dictionary(grouping: chartRecords) { $0.deviceName }
-
-        ForEach(visibleDeviceNames, id: \.self) { deviceName in
-          let deviceRecords = deviceGroups[deviceName] ?? []
-          let thinningFactor = max(1, deviceRecords.count / 10)
-
-          ForEach(
-            Array(deviceRecords.enumerated().filter { $0.offset % thinningFactor == 0 }),
-            id: \.element.id
-          ) { _, pointRecord in
-            PointMark(
-              x: .value(dateLabel, pointRecord.logDate),
-              y: .value(cycleCountLabel, pointRecord.cycleCount)
-            )
-            .foregroundStyle(
-              by: .value(deviceNameLabel, pointRecord.deviceName)
-            )
-            .symbol(.circle)
-            .symbolSize(34)
-          }
-        }
+      ForEach(symbols) { record in
+        PointMark(
+          x: .value(dateLabel, record.logDate),
+          y: .value(cycleCountLabel, record.cycleCount)
+        )
+        .foregroundStyle(by: .value(deviceNameLabel, record.deviceName))
+        .symbol(.circle)
+        .symbolSize(34)
       }
     }
     .chartForegroundStyleScale(
-      domain: visibleDeviceNames,
-      range: visibleDeviceColors
+      domain: series.names,
+      range: series.colors
     )
     .chartLegend(.hidden)
     .chartXAxis {
@@ -475,13 +446,8 @@ struct CycleTrendView: View {
     .chartXScale(
       domain: startDay...(Calendar.current.date(byAdding: .day, value: 1, to: endDay) ?? endDay)
     )
-    .chartPlotStyle { plotArea in
-      plotArea
-        .clipped()
-        .padding(.trailing, 24)
-    }
-    // Keep numeric axes legible without letting them consume the entire plot.
-    // The external legend and the surrounding statistics retain the user's text size.
+    .trendPlotStyle(width: $plotWidth, hasMarkers: !updates.isEmpty)
+    // 数値軸だけ文字サイズの上限を設け、凡例と統計には利用者の設定を反映する。
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     .mochiChartRendering()
     .frame(height: chartHeight)

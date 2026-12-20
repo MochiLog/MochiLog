@@ -2,7 +2,7 @@ import Foundation
 
 /// A bounded file snapshot, shared with the Mac implementation. The compatibility
 /// stream is retained alongside feature files; source files are never rewritten.
-enum SupportLogExport {
+nonisolated enum SupportLogExport {
   struct Source: Sendable {
     let name: String
     let directory: URL

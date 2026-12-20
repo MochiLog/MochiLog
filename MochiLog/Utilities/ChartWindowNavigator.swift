@@ -4,13 +4,14 @@ import Foundation
 /// グラフの期間移動に関する共通ロジック
 struct ChartWindowNavigator {
 
-  /// IDs alone cannot detect CloudKit updates to an existing record's measurements.
+  /// 同じ記録の測定値やOSバージョンだけが同期で変わった場合も検出する。
   static func recordSignature(_ records: [BatteryRecord], selectedDevice: String?) -> Int {
     var hasher = Hasher()
     for record in records {
       hasher.combine(record.id)
       hasher.combine(record.deviceName)
       hasher.combine(record.logDate)
+      hasher.combine(record.osVersion)
       hasher.combine(record.cycleCount)
       hasher.combine(record.healthPercent)
       hasher.combine(record.nominalHealthPercent)

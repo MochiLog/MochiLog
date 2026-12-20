@@ -23,6 +23,23 @@ final class DonationManager: ObservableObject {
   private var distributionTask: Task<Bool?, Never>?
   private var updates: Task<Void, Never>? = nil
 
+  #if canImport(MarketplaceKit) && !targetEnvironment(macCatalyst)
+    // 配布元の判定を取得側で完結させ、メインアクターには判定結果だけを渡す。
+    @available(iOS 17.4, *)
+    @concurrent
+    private static func distributorAllowsPurchases() async -> Bool? {
+      do {
+        switch try await AppDistributor.current {
+        case .appStore, .testFlight, .other: return true
+        case .marketplace, .web: return false
+        @unknown default: return false
+        }
+      } catch {
+        return nil
+      }
+    }
+  #endif
+
   /// Resolve once per process, never persist across installation sources.
   func checkDistribution() async -> Bool {
     if let distributionTask { return await distributionTask.value ?? false }
@@ -38,17 +55,7 @@ final class DonationManager: ObservableObject {
         // The framework is weak-linked there, so calling it would jump to address 0.
         if ProcessInfo.processInfo.isiOSAppOnMac { return true }
         if #available(iOS 17.4, *) {
-          do {
-            switch try await AppDistributor.current {
-            case .appStore, .testFlight, .other: return true
-            case .marketplace: return false
-            case .web: return false
-            @unknown default: return false
-            }
-          } catch {
-            // Recheck transient failures without enabling purchases.
-            return nil
-          }
+          return await Self.distributorAllowsPurchases()
         }
       #endif
       return true

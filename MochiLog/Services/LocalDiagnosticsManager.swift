@@ -722,7 +722,7 @@ final class LocalDiagnosticsManager: ObservableObject {
         _ = try LocalDiagnosticsTransport.logs(
           credential, address: address,
           alreadyReceived: imported.union(skippedBases).union(existing), cancellation: cancellation,
-          progress: { value in
+          progress: { [weak owner] value in
             Task { @MainActor [weak owner] in
               guard let owner, owner.generation == epoch,
                 owner.collectionCancellation === cancellation, !cancellation.isCancelled

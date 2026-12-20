@@ -1,0 +1,47 @@
+name: Register Widget Provisioning Profile
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_regenerate:
+        description: 'ウィジェットのプロファイルだけを再生成する'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: register-widget-profile
+  cancel-in-progress: false
+
+jobs:
+  register:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ensure JWT
+        run: gem list -i jwt >/dev/null || gem install jwt --no-document
+      - name: Widget の Bundle ID と App Groups を登録
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: ruby scripts/register-widget-bundle-id.rb ensure
+      - name: Ensure fastlane
+        run: command -v fastlane >/dev/null || gem install fastlane --no-document
+      - name: Widget のプロファイルを登録
+        env:
+          FORCE_REGENERATE: ${{ inputs.force_regenerate }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+        run: fastlane register_widget_profile
+      - name: Widget の App Group を検証
+        run: ruby scripts/register-widget-bundle-id.rb verify-profile

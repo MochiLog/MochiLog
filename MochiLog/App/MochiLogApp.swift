@@ -106,6 +106,19 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
 
   private static func handleShortcutCallback(_ url: URL) {
     switch url.host {
+    case "open":
+      let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+      let tab: MainTabView.AppTab
+      switch components?.queryItems?.first(where: { $0.name == "tab" })?.value {
+      case "home": tab = .home
+      case "analytics": tab = .analytics
+      case "settings": tab = .settings
+      default: return
+      }
+      DispatchQueue.main.async {
+        AppSettings.shared.selectedTabIndex = tab.rawValue
+      }
+
     case "shortcut-success":
       // 注: 現在はx-successコールバックを使用していないため、このケースは呼ばれない
       // ショートカット成功時はアプリに戻らず、解析データ画面に留まるようにするため
@@ -373,6 +386,17 @@ struct MochiLogRootView: View {
         }
         .transition(.opacity.animation(.easeInOut(duration: 0.5)))
       }
+    }
+    // 起動時の初期値も受け取り、設定の代入が完了してから同期する。
+    .onReceive(
+      appSettings.$analysisDataSource.removeDuplicates()
+        .combineLatest(
+          appSettings.$accentColor.removeDuplicates(),
+          languageSettings.$selection.removeDuplicates()
+        )
+        .receive(on: RunLoop.main)
+    ) { _ in
+      dataStore.syncWidgetSnapshot()
     }
     .onReceive(languageSettings.$selection.removeDuplicates().dropFirst()) { _ in
       // @Published emits before didSet persists the new preference.

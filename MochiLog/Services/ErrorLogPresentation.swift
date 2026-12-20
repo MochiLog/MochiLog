@@ -6,7 +6,7 @@ struct ErrorLogDay: Identifiable {
   var id: Date { date }
 }
 
-enum ErrorLogPresentation {
+nonisolated enum ErrorLogPresentation {
   static func days(
     _ entries: [ErrorLogEntry], query: String = "",
     calendar: Calendar = .autoupdatingCurrent

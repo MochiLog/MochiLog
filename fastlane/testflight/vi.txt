@@ -1,5 +1,9 @@
 4.4.0
 
+• Xem tình trạng pin bằng các tiện ích mới trên Màn hình chính và Màn hình khóa.
+• Dùng Phím tắt hoặc Siri để xem thông tin pin mới nhất hoặc mở một mục trong MochiLog.
+• Biểu đồ nay có các dấu mốc cho biết thời điểm cập nhật hệ điều hành.
+• Chuyển trục ngang sang số chu kỳ sạc để so sánh tình trạng pin giữa các mẫu thiết bị.
 • MochiLog đã bổ sung tiếng Bồ Đào Nha (Brazil), tiếng Việt, tiếng Thái và tiếng Thổ Nhĩ Kỳ, nâng tổng số ngôn ngữ được hỗ trợ lên 12.
 • Khi tự động cập nhật danh sách thiết bị, ứng dụng ưu tiên bản sao trên trang web chính thức và chuyển sang GitHub nếu không thể kết nối.
 • Thêm liên kết đến hướng dẫn chính thức và trang hỗ trợ trong Cài đặt.

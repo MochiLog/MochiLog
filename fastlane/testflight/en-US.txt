@@ -1,5 +1,9 @@
 4.4.0
 
+• Check battery health with new Home Screen and Lock Screen widgets.
+• Use Shortcuts or Siri to check the latest battery stats or open a section of MochiLog.
+• Chart markers now show when the OS was updated.
+• Switch the horizontal axis to cycle count to compare battery health across models.
 • MochiLog is now available in 12 languages, with the addition of Brazilian Portuguese, Vietnamese, Thai, and Turkish.
 • Automatic device list updates now try the mirror on the official website first and switch to GitHub if the mirror is unreachable.
 • Added links to the official guide and support in Settings.

@@ -1,5 +1,9 @@
 4.4.0
 
+• Ana Ekran ve Kilitli Ekran için eklenen araç takımlarıyla pil sağlığını görün.
+• Kestirmeler veya Siri ile en son pil verilerini kontrol edin ya da MochiLog’da istediğiniz bölümü açın.
+• Grafiklerdeki işaretler artık işletim sisteminin ne zaman güncellendiğini gösteriyor.
+• Farklı modellerin pil sağlığını karşılaştırmak için yatay eksende döngü sayısını seçin.
 • Brezilya Portekizcesi, Vietnamca, Tayca ve Türkçe eklendi. MochiLog artık 12 dili destekliyor.
 • Aygıt listesi otomatik olarak güncellenirken önce resmî web sitesindeki kopya deneniyor. Bu kopyaya erişilemezse GitHub’a geçiliyor.
 • Ayarlar’a resmî kılavuz ve destek bağlantıları eklendi.

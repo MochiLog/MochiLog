@@ -337,7 +337,7 @@ final class LiveBatteryManager: ObservableObject {
     let parameters = NWParameters.tcp
     let browser = NWBrowser(for: .bonjour(type: "_mochilog._tcp", domain: nil), using: parameters)
     browser.browseResultsChangedHandler = { [weak self] results, _ in
-      Task { @MainActor in
+      Task { @MainActor [weak self] in
         guard let self, self.active else { return }
         var routes: [UUID: [NWEndpoint]] = [:]
         for result in results {
