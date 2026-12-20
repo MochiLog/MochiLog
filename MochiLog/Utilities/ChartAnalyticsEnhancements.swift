@@ -30,12 +30,15 @@ enum ChartAnalyticsEnhancements {
     return version.isEmpty ? nil : version
   }
 
-  static func shortOSLabel(from normalized: String) -> String {
-    for prefix in ["iOS ", "iPadOS ", "watchOS "] where normalized.hasPrefix(prefix) {
-      let number = normalized.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
-      return prefix == "watchOS " ? "w" + number : number
+  static func shortOSLabel(from raw: String) -> String {
+    guard let version = normalizeOSVersion(raw) else { return "" }
+    let lowercased = version.lowercased()
+    for prefix in ["watchos ", "watch os ", "iphone os ", "ios ", "ipad os ", "ipados "]
+    where lowercased.hasPrefix(prefix) {
+      let number = version.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+      return prefix.hasPrefix("watch") ? "w" + number : number
     }
-    return normalized
+    return version
   }
 
   static func osUpdateMarkers(

@@ -33,7 +33,7 @@ struct TrendView: View {
             Text(verbatim: l10n.date(device.logDate, year: true)).bold()
           }
           Spacer()
-          if let os = device.osVersion { Text(verbatim: os) }
+          if let os = device.displayOSVersion { Text(verbatim: os) }
         }.font(.caption)
       }
     }

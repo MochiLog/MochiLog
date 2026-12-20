@@ -4,34 +4,64 @@ import WidgetKit
 typealias WidgetDevice = WidgetBatterySnapshot.DeviceSummary
 
 struct WidgetL10n {
+  private static let supportedLanguages = [
+    "en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de", "pt-BR", "vi", "th", "tr",
+  ]
+  private static let englishBundle = localizedBundle(for: "en")
+
   let locale: Locale
-  private let bundle: Bundle
+  private let bundle: Bundle?
+
+  private static func localizedBundle(for language: String) -> Bundle? {
+    Bundle.main.url(forResource: language, withExtension: "lproj").flatMap(Bundle.init(url:))
+  }
+
+  private static func resolve(_ selection: String?) -> String {
+    if let selection, supportedLanguages.contains(selection) { return selection }
+    // 本体と同じ優先順で、ポルトガル語の各地域をブラジル版にまとめる。
+    let preferences = Locale.preferredLanguages.map { identifier in
+      Locale(identifier: identifier).language.languageCode?.identifier == "pt" ? "pt-BR" : identifier
+    }
+    return Bundle.preferredLocalizations(
+      from: supportedLanguages, forPreferences: preferences
+    ).first ?? "en"
+  }
 
   init(language: String? = nil) {
     let selected =
       language
       ?? UserDefaults(suiteName: WidgetBatterySnapshot.appGroupIdentifier)?
       .string(forKey: "appLanguage")
-    if let selected, selected != "system",
-      let url = Bundle.main.url(forResource: selected, withExtension: "lproj"),
-      let localized = Bundle(url: url)
-    {
-      bundle = localized
-      locale = Locale(identifier: selected)
-    } else {
-      bundle = .main
-      locale = .autoupdatingCurrent
-    }
+    let resolved = Self.resolve(selected)
+    bundle = Self.localizedBundle(for: resolved) ?? Self.englishBundle
+    locale = Locale(identifier: resolved)
   }
 
   func string(_ key: String) -> String {
-    bundle.localizedString(forKey: key, value: nil, table: nil)
+    if let text = bundle?.localizedString(forKey: key, value: nil, table: nil), text != key {
+      return text
+    }
+    if let text = Self.englishBundle?.localizedString(forKey: key, value: nil, table: nil),
+      text != key
+    {
+      return text
+    }
+    // 英語のリソースも読めない場合に初回の案内を残し、翻訳キーの露出を防ぐ。
+    switch key {
+    case "no_records": return "No records yet"
+    case "import_guide": return "Open MochiLog and import an analytics log."
+    default: return "—"
+    }
   }
 
   func percent(_ value: Double, signed: Bool = false) -> String {
     let style = FloatingPointFormatStyle<Double>.Percent()
       .precision(.fractionLength(1)).locale(locale)
-    return (value / 100).formatted(signed ? style.sign(strategy: .always()) : style)
+    guard signed else { return (value / 100).formatted(style) }
+    if abs(value) < 0.05 { return 0.0.formatted(style) }
+    // 境界の ±0.05% が偶数丸めで符号付きのゼロにならないようにする。
+    let signedStyle = style.rounded(rule: .toNearestOrAwayFromZero).sign(strategy: .always())
+    return (value / 100).formatted(signedStyle)
   }
 
   func date(_ date: Date, year: Bool = false) -> String {

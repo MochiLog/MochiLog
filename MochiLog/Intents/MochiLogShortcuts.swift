@@ -44,7 +44,7 @@ struct BatteryStatusEntity: AppEntity {
     capacityMAh = device.displayedCapacity(for: dataSource)
     designCapacityMAh = device.designCapacity
     cycleCount = device.cycleCount
-    osVersion = device.osVersion ?? L10n.string("unknown")
+    osVersion = device.displayOSVersion ?? L10n.string("unknown")
     recordedAt = device.logDate
   }
 

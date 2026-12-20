@@ -37,6 +37,22 @@ nonisolated struct WidgetBatterySnapshot: Codable, Equatable, Sendable {
     let recentNominalPoints: [TrendPoint]
     let recentActualPoints: [TrendPoint]
 
+    /// 保存したログの原文は残し、表示と読み上げにはビルド番号を含めない。
+    var displayOSVersion: String? {
+      guard let osVersion else { return nil }
+      let version = osVersion.prefix { $0 != "(" }.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !version.isEmpty else { return nil }
+      let lowercased = version.lowercased()
+      for prefix in ["iphone os ", "ipad os ", "watch os "] where lowercased.hasPrefix(prefix) {
+        let number = version.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+        if prefix == "watch os " { return "watchOS " + number }
+        let isPad = prefix == "ipad os " || modelCode?.lowercased().hasPrefix("ipad") == true
+          || deviceName.lowercased().contains("ipad")
+        return (isPad ? "iPadOS " : "iOS ") + number
+      }
+      return version
+    }
+
     func displayedHealthPercent(for dataSource: String) -> Double {
       dataSource == "actual" ? actualHealthPercent : nominalHealthPercent
     }

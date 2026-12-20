@@ -24,7 +24,11 @@ enum WidgetSnapshotWriter {
     // 既定値はメインアクター上で設定の最新値から取得する。
     let settings = settings ?? .shared
     let language = language ?? LanguageSettings.shared.selection.rawValue
-    let entries: [WidgetBatterySnapshot.Entry] = records.map {
+    // 分析画面と同じ異常記録を、前回値と推移の集計前に除く。
+    let anomalousIDs = StaleCarryoverRecords.anomalousRegressionRecordIDs(in: records)
+    let filtered = anomalousIDs.isEmpty ? records : records.filter { !anomalousIDs.contains($0.id) }
+    let eligible = filtered.isEmpty ? records : filtered
+    let entries: [WidgetBatterySnapshot.Entry] = eligible.map {
       (
         $0.deviceName, $0.deviceModelCode, $0.osVersion, $0.logDate, $0.cycleCount,
         $0.designCapacity, $0.nominalCapacity, $0.rawCapacity, $0.nominalHealthPercent,

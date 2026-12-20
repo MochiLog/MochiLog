@@ -26,6 +26,24 @@ func build(_ records: [Snapshot.Entry], limit: Int = 14) -> Snapshot {
     updatedAt: now, maxTrendPoints: limit)
 }
 
+func displayOS(_ os: String?, name: String = "iPhone", model: String? = nil) -> String? {
+  var record = entry(name, 0)
+  record.osVersion = os
+  record.modelCode = model
+  let device = build([record]).devices[0]
+  check(device.osVersion == os, "保存する原文は変更しない")
+  return device.displayOSVersion
+}
+let phoneOS = "iPhone OS 27.2.1 (24B156)"
+check(displayOS(phoneOS, model: "iPhone16,1") == "iOS 27.2.1", "電話の実ログ")
+check(displayOS(phoneOS, name: "端末", model: "iPad14,3") == "iPadOS 27.2.1", "型番から判定")
+check(displayOS(phoneOS, name: "iPad Air") == "iPadOS 27.2.1", "端末名から判定")
+check(displayOS("iPad OS 26.5 (23F77)") == "iPadOS 26.5", "タブレットの実ログ")
+check(displayOS("Watch OS 26.6.1 (23U95)") == "watchOS 26.6.1", "時計の実ログ")
+check(displayOS("iOS 18.5") == "iOS 18.5", "既存の表記を維持")
+check(displayOS(" watchOS 11.5 (22T572) ") == "watchOS 11.5", "空白とビルド番号を除去")
+check(displayOS(nil) == nil && displayOS(" (24B156)") == nil, "バージョンが欠損")
+
 let records = [entry("B", 2), entry("C", 4), entry("C", 1), entry("A", 2),
                entry("C", 3), entry("C", 2)]
 let snapshot = build(records, limit: 3)

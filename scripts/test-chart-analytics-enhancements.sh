@@ -23,10 +23,26 @@ check(Analytics.normalizeOSVersion("\niPadOS 27.2  ") == "iPadOS 27.2", "前後�
 check(Analytics.shortOSLabel(from: "iOS 27.2") == "27.2", "電話の短縮表示")
 check(Analytics.shortOSLabel(from: "iPadOS 27.2") == "27.2", "タブレットの短縮表示")
 check(Analytics.shortOSLabel(from: "watchOS 11.2") == "w11.2", "時計の短縮表示")
+check(Analytics.shortOSLabel(from: "iPhOnE oS 26.4.2") == "26.4.2", "電話の大文字小文字")
+check(Analytics.shortOSLabel(from: "WATCH OS 26.6.1") == "w26.6.1", "時計の大文字小文字")
+check(Analytics.shortOSLabel(from: "IPAD OS 26.5") == "26.5", "タブレットの大文字小文字")
+check(Analytics.shortOSLabel(from: "macOS 26.5") == "macOS 26.5", "その他の接頭辞は保持")
 
 let origin = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1))!
 func day(_ offset: Int) -> Date { origin.addingTimeInterval(Double(offset) * 86400) }
 typealias Log = (date: Date, deviceName: String, osVersion: String?)
+let ipsHistory: [Log] = [
+  (day(-1), "iPhone", "iPhone OS 26.4.1"), (day(-1), "Watch", "Watch OS 26.6"),
+  (day(-1), "iPad", "iPad OS 26.4"),
+  (day(0), "iPhone", "iPhone OS 26.4.2 (23E261)"),
+  (day(5), "iPhone", "iPhone OS 26.4.2 (23E262)"),
+  (day(10), "Watch", "Watch OS 26.6.1 (23U95)"),
+  (day(15), "iPad", "iPad OS 26.5 (23F77)"),
+]
+let ipsUpdates = Analytics.osUpdateMarkers(from: ipsHistory, startDay: day(0), endDay: day(19))
+check(ipsUpdates.map(\.shortLabel) == ["26.4.2", "w26.6.1", "26.5"], "実ログの短縮表示")
+check(ipsUpdates.map(\.date) == [0, 10, 15].map(day), "ビルド番号だけの変更は除外")
+
 let history: [Log] = [
   (day(100), "A", "iOS 28"), (day(0), "A", "iOS 18.0 (1)"),
   (day(-20), "A", "iOS 16"), (day(-10), "A", "iOS 17 (1)"),

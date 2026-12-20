@@ -101,7 +101,7 @@ private struct StatusView: View {
           ring
           VStack(alignment: .leading, spacing: 5) {
             DeviceLabel(device: device)
-            if let os = device.osVersion, !os.isEmpty {
+            if let os = device.displayOSVersion {
               Text(verbatim: os).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
