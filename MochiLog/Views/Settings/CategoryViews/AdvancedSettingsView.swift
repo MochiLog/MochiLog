@@ -174,10 +174,12 @@ struct AdvancedSettingsView: View {
       }
 
       // MARK: - iCloudストレージ設定
-      Section {
-        iCloudStorageCard
-          .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-          .listRowBackground(Color.clear)
+      if AppDistribution.supportsICloudSync {
+        Section {
+          iCloudStorageCard
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+            .listRowBackground(Color.clear)
+        }
       }
     }
     .listStyle(.insetGrouped)

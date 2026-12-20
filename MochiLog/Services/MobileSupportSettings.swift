@@ -80,7 +80,10 @@ import UserNotifications
         "pairedComputerCount": manager.pairings.count,
         "registeredWatchCount": settings.registeredWatches.count,
       ],
-      selections: ["deviceSelectionMode": settings.deviceSelectionMode.rawValue],
+      selections: [
+        "deviceSelectionMode": settings.deviceSelectionMode.rawValue,
+        "distribution": AppDistribution.supportReportValue,
+      ],
       permissions: [
         "camera": .init(camera, source: "AVCaptureDevice.authorizationStatus"),
         "cellularData": cachedCellular ?? .init(cellular, source: "CTCellularData.restrictedState"),

@@ -103,6 +103,7 @@ final class ICloudSyncManager: ObservableObject {
   }
 
   private init() {
+    guard AppDistribution.supportsICloudSync else { return }
     // NSPersistentCloudKitContainerの同期イベントを監視する
     NotificationCenter.default.addObserver(
       self,
@@ -422,7 +423,7 @@ final class ICloudSyncManager: ObservableObject {
   /// Direct CKRecord writes in that zone can create duplicate or malformed mirrored records.
   @MainActor
   func runDiagnosticSyncTest() async {
-    guard !isRunningDiagnostics else { return }
+    guard AppDistribution.supportsICloudSync, !isRunningDiagnostics else { return }
     isRunningDiagnostics = true
     defer { isRunningDiagnostics = false }
     let report: String

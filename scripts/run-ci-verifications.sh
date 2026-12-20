@@ -23,6 +23,7 @@ run_group() {
 }
 
 # ios.yml の全検証項目を漏れなく並列投入する
+run_group "app-distribution" bash scripts/test-app-distribution.sh
 run_group "cloud-sharing-and-identity" bash -c '
   set -euo pipefail
   bash scripts/test-cloud-sharing.sh

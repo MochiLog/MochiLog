@@ -29,7 +29,7 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
     if #available(iOS 27, *) { LocalDevicePairing.register() }
     WatchConnectivityManager.shared.startSession()
     // 承認待ち・中断された寄付トランザクションを起動直後から確実に監視する
-    _ = DonationManager.shared
+    if AppDistribution.supportsInAppPurchases { _ = DonationManager.shared }
     // Share Extension の中断残留 .pending / 古い Review ファイルを定期掃除する
     if let inboxRoot = SharedLogInbox.root {
       Task.detached(priority: .utility) {
@@ -274,6 +274,7 @@ struct MochiLogRootView: View {
   private static func makeInitialStore() -> DataStore {
     // ModelContainer 生成時の初期 setup / import 通知を取りこぼさないよう先に監視を開始する
     let syncManager = ICloudSyncManager.shared
+    let iCloudEnabled = AppDistribution.supportsICloudSync && AppSettings.shared.iCloudSyncEnabled
     let store: DataStore
     #if DEBUG
       if ProcessInfo.processInfo.environment["MOCHI_DUPLICATE_REVIEW_TEST"] == "1",
@@ -298,10 +299,10 @@ struct MochiLogRootView: View {
         testStore.save()
         store = testStore
       } else {
-        store = DataStore.create(iCloudEnabled: AppSettings.shared.iCloudSyncEnabled)
+        store = DataStore.create(iCloudEnabled: iCloudEnabled)
       }
     #else
-      store = DataStore.create(iCloudEnabled: AppSettings.shared.iCloudSyncEnabled)
+      store = DataStore.create(iCloudEnabled: iCloudEnabled)
     #endif
     // CloudKitのインポートイベント完了時に自動refreshできるよう登録
     syncManager.register(dataStore: store)
@@ -398,7 +399,7 @@ struct MochiLogRootView: View {
       try? await Task.sleep(nanoseconds: initialDelayNs)
       guard !Task.isCancelled else { return }
 
-      let isEnabled = appSettings.iCloudSyncEnabled
+      let isEnabled = AppDistribution.supportsICloudSync && appSettings.iCloudSyncEnabled
       print("DataStore再構成開始: iCloud \(isEnabled ? "有効" : "無効")")
 
       // iOS 17+ ではアプリ再起動なしで ModelContainer を新しい CloudKit 設定へ切り替える

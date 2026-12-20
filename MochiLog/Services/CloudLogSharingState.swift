@@ -20,6 +20,7 @@ final class CloudLogSharingState: ObservableObject {
   private var wasReachable = false
 
   private init() {
+    guard AppDistribution.supportsICloudSync else { return }
     AppSettings.shared.$iCloudSyncEnabled.removeDuplicates().dropFirst().sink { [weak self] _ in
       Task { @MainActor in self?.invalidate() }
     }.store(in: &subscriptions)
@@ -82,7 +83,9 @@ final class CloudLogSharingState: ObservableObject {
 
   @discardableResult
   func ensureScope() async -> String? {
-    guard AppSettings.shared.iCloudSyncEnabled, !ProcessInfo.processInfo.isiOSAppOnMac else {
+    guard AppDistribution.supportsICloudSync, AppSettings.shared.iCloudSyncEnabled,
+      !ProcessInfo.processInfo.isiOSAppOnMac
+    else {
       return nil
     }
     if let scope { return scope }

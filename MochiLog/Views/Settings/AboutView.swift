@@ -93,6 +93,16 @@ struct AboutView: View {
           }
         }
 
+        if AppDistribution.isSideloaded {
+          LabeledContent {
+            Text(L10n.string("distribution_channel_sideload", table: "Settings"))
+          } label: {
+            Label(
+              L10n.string("distribution_channel_title", table: "Settings"),
+              systemImage: "shippingbox")
+          }
+        }
+
         Link(destination: URL(string: "https://github.com/MochiLog/MochiLog")!) {
           Label {
             Text(L10n.string("view_on_github", table: "Support"))

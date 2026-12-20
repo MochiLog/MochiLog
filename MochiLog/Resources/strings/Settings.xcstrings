@@ -4480,6 +4480,160 @@
         }
       }
     },
+    "distribution_channel_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配布形態"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distribution"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertriebsweg"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distribución"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode de distribution"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "배포 방식"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distribuição"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ช่องทางการเผยแพร่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dağıtım yöntemi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hình thức phân phối"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分发方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發佈方式"
+          }
+        }
+      }
+    },
+    "distribution_channel_sideload" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未署名（サイドロード版）"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsigned (sideloaded)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsigniert (Sideloading)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin firmar (instalación externa)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version non signée (installation externe)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명되지 않은 버전(사이드로드)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem assinatura (instalação externa)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ได้ลงนาม (ติดตั้งแบบไซด์โหลด)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmzasız (dışarıdan yüklenen sürüm)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa ký (cài đặt ngoài App Store)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名（侧载版）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未簽署（側載版）"
+          }
+        }
+      }
+    },
     "donation_description" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7949,6 +8103,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 同步設定"
+          }
+        }
+      }
+    },
+    "icloud_unavailable_sideload" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未署名（サイドロード）配布版では iCloud 同期を利用できません。ローカル保存・PC連携・YAMLエクスポートをご利用ください。"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud sync is unavailable in the unsigned (sideloaded) version. You can save data locally, connect to a PC, or export to YAML."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der unsignierten Version (Sideloading) ist die iCloud-Synchronisierung nicht verfügbar. Sie können Ihre Daten lokal speichern, eine Verbindung mit einem PC herstellen oder die Daten als YAML exportieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sincronización con iCloud no está disponible en la versión sin firmar instalada de forma externa. Puedes guardar los datos en el dispositivo, conectarte a un PC o exportar los datos en formato YAML."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La synchronisation iCloud n’est pas disponible dans la version non signée installée manuellement. Vous pouvez enregistrer vos données sur l’appareil, vous connecter à un PC ou exporter vos données au format YAML."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명되지 않은 사이드로드 버전에서는 iCloud 동기화를 사용할 수 없습니다. 기기에 저장하거나 PC와 연동하거나 YAML로 내보내세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A sincronização com o iCloud não está disponível na versão sem assinatura instalada por fora da App Store. Você pode salvar os dados no dispositivo, conectar-se a um PC ou exportar os dados em YAML."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เวอร์ชันที่ไม่ได้ลงนามและติดตั้งแบบไซด์โหลดไม่รองรับการซิงค์กับ iCloud คุณสามารถบันทึกข้อมูลในอุปกรณ์ เชื่อมต่อกับพีซี หรือส่งออกข้อมูลเป็นไฟล์ YAML ได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dışarıdan yüklenen imzasız sürümde iCloud eşzamanlaması kullanılamaz. Verilerinizi aygıta kaydedebilir, bilgisayara bağlanabilir veya verilerinizi YAML biçiminde dışa aktarabilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản chưa ký được cài đặt ngoài App Store không hỗ trợ đồng bộ hóa iCloud. Bạn có thể lưu dữ liệu trên thiết bị, kết nối với máy tính hoặc xuất dữ liệu sang định dạng YAML."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名的侧载版不支持 iCloud 同步。你可以将数据保存在本机、连接电脑或将数据导出为 YAML 文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未簽署的側載版不支援 iCloud 同步。你可以將資料儲存在此裝置、連接電腦，或將資料輸出為 YAML 檔案。"
           }
         }
       }

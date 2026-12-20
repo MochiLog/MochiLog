@@ -219,7 +219,7 @@ final class AppSettings: ObservableObject {
   @Published var defaultChartUnit: ChartUnit
 
   /// iCloud同期を有効にするか（設定）
-  @Published var iCloudSyncEnabled: Bool
+  @Published private(set) var iCloudSyncEnabled: Bool
 
   /// iCloud同期を抑制するための容量閾値（MB）
   @Published var iCloudStorageThresholdMB: Double
@@ -395,10 +395,12 @@ final class AppSettings: ObservableObject {
       self.defaultChartUnit = .day
     }
 
-    if UserDefaults.standard.object(forKey: Keys.iCloudSyncEnabled) == nil {
-      self.iCloudSyncEnabled = false
-    } else {
+    if AppDistribution.supportsICloudSync {
       self.iCloudSyncEnabled = UserDefaults.standard.bool(forKey: Keys.iCloudSyncEnabled)
+      self.iCloudSyncBlockedReason = nil
+    } else {
+      self.iCloudSyncEnabled = false
+      self.iCloudSyncBlockedReason = ICloudError.unavailableInSideload.errorDescription
     }
 
     let storageThreshold = UserDefaults.standard.double(forKey: Keys.iCloudStorageThresholdMB)
@@ -429,9 +431,6 @@ final class AppSettings: ObservableObject {
     } else {
       self.accentColor = .green
     }
-
-    // ブロック理由は起動時には空
-    self.iCloudSyncBlockedReason = nil
 
     // デバイス並び順の読み込み
     self.deviceSortOrder = UserDefaults.standard.stringArray(forKey: Keys.deviceSortOrder) ?? []
@@ -757,10 +756,14 @@ final class AppSettings: ObservableObject {
     let modelIdentifier = DeviceLibrary.localModelIdentifier() ?? "Unknown"
     let modelName = DeviceLibrary.getDeviceName(for: modelIdentifier) ?? modelIdentifier
 
+    var distribution = ""
+    if AppDistribution.isSideloaded {
+      distribution = "\n配布 / Distribution: Unsigned (Sideload)"
+    }
     return """
       ---
       デバイス情報 / Device Info:
-      アプリバージョン / App Version: \(appVersion) (\(buildNumber))
+      アプリバージョン / App Version: \(appVersion) (\(buildNumber))\(distribution)
       iOS バージョン / iOS Version: \(systemVersion)
       デバイス / Device: \(modelName) (\(modelIdentifier))
       言語 / Language: \(Locale.current.language.languageCode?.identifier ?? "Unknown")
@@ -785,6 +788,7 @@ final class AppSettings: ObservableObject {
 
   /// iCloud 有効化時の失敗理由
   enum ICloudError: LocalizedError {
+    case unavailableInSideload
     case lowSpace(requiredMB: Int)
     case accountNotSignedIn
     case accountRestricted
@@ -793,6 +797,8 @@ final class AppSettings: ObservableObject {
 
     var errorDescription: String? {
       switch self {
+      case .unavailableInSideload:
+        return L10n.string("icloud_unavailable_sideload", table: "Settings")
       case .lowSpace(let requiredMB):
         return String(
           format: L10n.string("icloud_sync_blocked_low_space", table: "Settings"), requiredMB)
@@ -835,6 +841,7 @@ final class AppSettings: ObservableObject {
 
   /// iCloud 同期を有効化する前に容量を評価する。
   func canEnableICloudSync() -> Result<Void, ICloudError> {
+    guard AppDistribution.supportsICloudSync else { return .failure(.unavailableInSideload) }
     let freeMB = deviceFreeSpaceMB()
     if freeMB < iCloudStorageThresholdMB {
       return .failure(.lowSpace(requiredMB: Int(iCloudStorageThresholdMB)))
@@ -842,8 +849,14 @@ final class AppSettings: ObservableObject {
     return .success(())
   }
 
+  private func blockSideloadSync() {
+    iCloudSyncEnabled = false
+    iCloudSyncBlockedReason = ICloudError.unavailableInSideload.errorDescription
+  }
+
   /// 起動時や設定変更時に空き容量を直接評価し、条件を満たさない場合は iCloud 同期を無効化する
   private func evaluateStorageAndMaybeBlockSync() {
+    guard AppDistribution.supportsICloudSync else { return blockSideloadSync() }
     switch canEnableICloudSync() {
     case .success:
       iCloudSyncBlockedReason = nil
@@ -855,6 +868,10 @@ final class AppSettings: ObservableObject {
 
   /// ユーザーが iCloud 同期を切り替えようとしたときに呼ぶ（非同期版）
   func attemptSetICloudSyncAsync(_ enabled: Bool) async -> Result<Void, ICloudError> {
+    guard AppDistribution.supportsICloudSync else {
+      await MainActor.run { blockSideloadSync() }
+      return enabled ? .failure(.unavailableInSideload) : .success(())
+    }
     // 既に同じ状態なら何もしない
     if iCloudSyncEnabled == enabled { return .success(()) }
 
@@ -899,6 +916,10 @@ final class AppSettings: ObservableObject {
   /// ユーザーが iCloud 同期を切り替えようとしたときに呼ぶ。失敗時はエラーを返す（UI側でアラート等を表示する）
   /// - Note: 互換性のための同期版。新しいコードではattemptSetICloudSyncAsyncを使用してください。
   func attemptSetICloudSync(_ enabled: Bool) -> Result<Void, ICloudError> {
+    guard AppDistribution.supportsICloudSync else {
+      blockSideloadSync()
+      return enabled ? .failure(.unavailableInSideload) : .success(())
+    }
     // Short-circuit if state is already the desired one to avoid unnecessary sinks and re-entry
     if iCloudSyncEnabled == enabled { return .success(()) }
 

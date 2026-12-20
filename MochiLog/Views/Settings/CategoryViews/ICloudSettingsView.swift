@@ -2,6 +2,57 @@ import SwiftUI
 
 struct ICloudSettingsContentView: View {
   @ObservedObject var appSettings: AppSettings
+
+  var body: some View {
+    if AppDistribution.supportsICloudSync {
+      AvailableICloudSettingsView(appSettings: appSettings)
+    } else {
+      GroupBox {
+        VStack(alignment: .leading, spacing: 12) {
+          ICloudSyncToggle(appSettings: appSettings)
+          Label(
+            L10n.string("icloud_unavailable_sideload", table: "Settings"),
+            systemImage: "info.circle.fill"
+          )
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+        }
+        .padding(8)
+      }
+    }
+  }
+}
+
+private struct ICloudSyncToggle: View {
+  @ObservedObject var appSettings: AppSettings
+
+  var body: some View {
+    Toggle(
+      isOn: Binding(
+        get: { appSettings.iCloudSyncEnabled },
+        set: { newValue in
+          Task {
+            _ = await appSettings.attemptSetICloudSyncAsync(newValue)
+          }
+        }
+      )
+    ) {
+      HStack(spacing: 12) {
+        Image(systemName: "icloud.fill")
+          .foregroundColor(appSettings.accentColor.color)
+        Text(
+          L10n.string("enable_icloud_sync", defaultValue: "iCloud同期を有効にする", table: "Settings")
+        )
+      }
+    }
+    .font(.headline)
+    .disabled(!AppDistribution.supportsICloudSync)
+  }
+}
+
+// 同期を利用できる場合だけアカウント状態を取得し、診断や競合解決の操作を表示する。
+private struct AvailableICloudSettingsView: View {
+  @ObservedObject var appSettings: AppSettings
   @EnvironmentObject var dataStore: DataStore
   @ObservedObject var syncManager = ICloudSyncManager.shared
 
@@ -15,25 +66,7 @@ struct ICloudSettingsContentView: View {
     VStack(spacing: 16) {
       GroupBox {
         VStack(alignment: .leading, spacing: 12) {
-          Toggle(
-            isOn: Binding(
-              get: { appSettings.iCloudSyncEnabled },
-              set: { newValue in
-                Task {
-                  _ = await appSettings.attemptSetICloudSyncAsync(newValue)
-                }
-              }
-            )
-          ) {
-            HStack(spacing: 12) {
-              Image(systemName: "icloud.fill")
-                .foregroundColor(appSettings.accentColor.color)
-              Text(
-                L10n.string("enable_icloud_sync", defaultValue: "iCloud同期を有効にする", table: "Settings")
-              )
-            }
-          }
-          .font(.headline)
+          ICloudSyncToggle(appSettings: appSettings)
 
           if appSettings.iCloudSyncEnabled != dataStore.isICloudEnabled {
             HStack(alignment: .top, spacing: 6) {

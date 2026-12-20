@@ -205,25 +205,27 @@ struct AdvancedSettingsDetailView: View {
       }
 
       // MARK: - iCloud ストレージ設定
-      Section {
-        HStack {
-          Text(L10n.string("threshold_label", table: "Settings"))
-          Spacer()
-          Text(String(format: "%.0f MB", appSettings.iCloudStorageThresholdMB))
-            .foregroundStyle(.secondary)
-        }
+      if AppDistribution.supportsICloudSync {
+        Section {
+          HStack {
+            Text(L10n.string("threshold_label", table: "Settings"))
+            Spacer()
+            Text(String(format: "%.0f MB", appSettings.iCloudStorageThresholdMB))
+              .foregroundStyle(.secondary)
+          }
 
-        Slider(value: $appSettings.iCloudStorageThresholdMB, in: 10...1024, step: 10)
+          Slider(value: $appSettings.iCloudStorageThresholdMB, in: 10...1024, step: 10)
 
-        if let blocked = appSettings.iCloudSyncBlockedReason {
-          Label(blocked, systemImage: "exclamationmark.triangle.fill")
-            .font(.caption)
-            .foregroundColor(.red)
+          if let blocked = appSettings.iCloudSyncBlockedReason {
+            Label(blocked, systemImage: "exclamationmark.triangle.fill")
+              .font(.caption)
+              .foregroundColor(.red)
+          }
+        } header: {
+          Text(L10n.string("icloud_storage_threshold", table: "Settings"))
+        } footer: {
+          Text(L10n.string("icloud_storage_description", table: "Settings"))
         }
-      } header: {
-        Text(L10n.string("icloud_storage_threshold", table: "Settings"))
-      } footer: {
-        Text(L10n.string("icloud_storage_description", table: "Settings"))
       }
     }
     .scrollContentBackground(.hidden)

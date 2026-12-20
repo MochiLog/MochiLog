@@ -27,6 +27,7 @@ final class DonationManager: ObservableObject {
   func checkDistribution() async -> Bool {
     if let distributionTask { return await distributionTask.value ?? false }
     let task = Task<Bool?, Never> {
+      guard AppDistribution.supportsInAppPurchases else { return false }
       #if DEBUG && targetEnvironment(simulator)
         if let source = ProcessInfo.processInfo.environment["MOCHI_TEST_DISTRIBUTOR"] {
           return source == "appStore" || source == "testFlight"
@@ -62,6 +63,7 @@ final class DonationManager: ObservableObject {
   }
 
   init() {
+    guard AppDistribution.supportsInAppPurchases else { return }
     updates = Task { [weak self] in
       guard let self, await self.checkDistribution() else { return }
       for await update in Transaction.updates {

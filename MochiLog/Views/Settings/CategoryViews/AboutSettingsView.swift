@@ -41,6 +41,14 @@ struct AboutSettingsView: View {
               Text(appVersion)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+
+              if AppDistribution.isSideloaded {
+                LabeledContent(L10n.string("distribution_channel_title", table: "Settings")) {
+                  Text(L10n.string("distribution_channel_sideload", table: "Settings"))
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+              }
             }
 
             Spacer()
