@@ -32,8 +32,14 @@ final class DeviceCatalogUpdater: ObservableObject {
   private let sources: [URL]
   private let download: (URL, String?) async throws -> DeviceCatalogDownload.Result
   private var current: DeviceCatalog?
-  private var requestTask: Task<Bool, Never>?
+  private var request: Request?
   private var lastUnknownAttempt: Date?
+
+  @MainActor
+  private final class Request {
+    var task: Task<Void, Never>?
+    var waiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
+  }
 
   init(
     defaults: UserDefaults = .standard, store: DeviceProfileStore? = nil,
@@ -88,16 +94,12 @@ final class DeviceCatalogUpdater: ObservableObject {
   }
 
   func checkForUnknownModel(_ identifier: String) async -> Bool {
-    guard automaticUpdates,
+    guard !Task.isCancelled, automaticUpdates,
       Self.modelIdentifierRegex.firstMatch(
         in: identifier, range: NSRange(identifier.startIndex..., in: identifier)) != nil,
       store.name(for: identifier) == nil
     else { return false }
-    if let requestTask {
-      markUnknownAttempt()
-      return await requestTask.value
-    }
-    guard lastUnknownAttempt.map({ Date().timeIntervalSince($0) >= 3600 }) ?? true else {
+    if request == nil, let lastUnknownAttempt, Date().timeIntervalSince(lastUnknownAttempt) < 3600 {
       return false
     }
     markUnknownAttempt()
@@ -112,26 +114,60 @@ final class DeviceCatalogUpdater: ObservableObject {
 
   @discardableResult
   func check() async -> Bool {
-    if let requestTask { return await requestTask.value }
-    isChecking = true
-    messageKey = nil
-    let task = Task { await self.fetch() }
-    requestTask = task
-    let result = await task.value
-    requestTask = nil
-    isChecking = false
-    return result
+    guard !Task.isCancelled else { return false }
+    let id = UUID()
+    let result = await withTaskCancellationHandler {
+      await withCheckedContinuation { (waiter: CheckedContinuation<Bool, Never>) in
+        guard !Task.isCancelled else {
+          waiter.resume(returning: false)
+          return
+        }
+        if let request {
+          request.waiters[id] = waiter
+          return
+        }
+        let pending = Request()
+        pending.waiters[id] = waiter
+        request = pending
+        isChecking = true
+        messageKey = nil
+        pending.task = Task {
+          let updated = await fetch()
+          // 中断後に届いた古い応答で次のリクエストの状態を変えない。
+          guard request === pending else { return }
+          request = nil
+          isChecking = false
+          for continuation in pending.waiters.values {
+            continuation.resume(returning: updated)
+          }
+        }
+      }
+    } onCancel: {
+      Task { @MainActor in self.cancelWaiter(id) }
+    }
+    return !Task.isCancelled && result
+  }
+
+  /// 待機を個別に解除し、利用者がいなくなった場合だけ共有の通信を中断する。
+  private func cancelWaiter(_ id: UUID) {
+    guard let pending = request, let waiter = pending.waiters.removeValue(forKey: id) else { return }
+    if pending.waiters.isEmpty {
+      request = nil
+      pending.task?.cancel()
+      isChecking = false
+    }
+    waiter.resume(returning: false)
   }
 
   private func fetch() async -> Bool {
     let attempt = Date()
-    defaults.set(attempt, forKey: "deviceCatalog.lastAttempt")
     Self.logger.info("Check started, revision=\(self.dataRevision)")
     let previous = current
     for url in sources {
       if Task.isCancelled { return false }
       do {
         try await update(from: url)
+        defaults.set(attempt, forKey: "deviceCatalog.lastAttempt")
         lastChecked = attempt
         defaults.set(attempt, forKey: "deviceCatalog.lastChecked")
         let updated = current != previous && dataRevision > DeviceCatalog.bundledRevision
@@ -139,13 +175,16 @@ final class DeviceCatalogUpdater: ObservableObject {
         Self.logger.info("Check succeeded, revision=\(self.dataRevision), changed=\(updated)")
         return updated
       } catch {
-        if Task.isCancelled || error is CancellationError { return false }
+        if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
+          return false
+        }
         Self.logger.error(
           "Catalog unavailable at \(url.host ?? "", privacy: .public): \(String(describing: error), privacy: .public)"
         )
       }
     }
     guard !Task.isCancelled else { return false }
+    defaults.set(attempt, forKey: "deviceCatalog.lastAttempt")
     Self.logger.error("Catalog check failed, retained revision=\(self.dataRevision)")
     messageKey = "catalog_failed"
     return false
@@ -158,6 +197,7 @@ final class DeviceCatalogUpdater: ObservableObject {
       && defaults.string(forKey: "deviceCatalog.etagEndpoint") == url.absoluteString
     let etag = matchesCache ? defaults.string(forKey: "deviceCatalog.etag") : nil
     let result = try await download(url, etag)
+    try Task.checkCancellation()
     guard let bytes = result.bytes else {
       guard etag != nil else { throw URLError(.badServerResponse) }
       return

@@ -2,6 +2,8 @@ MochiLog te permite registrar los cambios en la batería a partir de los archivo
 
 Consulta la capacidad, el número de ciclos, la temperatura y otros datos disponibles en el historial y las gráficas de cada dispositivo. Puedes importar varios archivos, seleccionar y eliminar registros en grupo, y exportar o importar tus datos. Si activas la sincronización con iCloud, tus registros se comparten entre dispositivos que usan la misma cuenta de Apple.
 
+Consulta la salud de la batería en los widgets de las pantallas de inicio y de bloqueo, o usa Siri y Atajos para obtener los últimos datos. Las gráficas indican cuándo se actualizó el sistema y te permiten comparar distintos modelos con el mismo número de ciclos.
+
 Recopilación automática de archivos desde la versión 4.0.0
 Enlaza tu dispositivo con la app complementaria para Mac o Windows y recibe de forma cifrada los archivos de análisis que recopila tu computadora cada día. El análisis y la creación de registros se realizan en tu dispositivo móvil. También puedes usar los archivos del Apple Watch guardados en tu iPhone. La importación manual sigue disponible sin computadora.
 
@@ -16,4 +18,4 @@ Requisitos
 • Recopilación en el dispositivo: versión 17 o posterior. Para realizar el enlace inicial sin computadora se requiere la versión 27 o posterior y el modo de desarrollador
 • Para la recopilación diaria, el dispositivo debe estar desbloqueado y tener datos de análisis generados
 
-Disponible en español, japonés, inglés, chino simplificado y tradicional, coreano, francés y alemán. Las propinas son opcionales. Las lecturas son informativas y no sustituyen el diagnóstico de Apple ni sus indicaciones sobre reparaciones y garantías.
+MochiLog está disponible en 12 idiomas, entre ellos japonés, inglés, chino simplificado, chino tradicional, coreano, español, francés, alemán, portugués de Brasil, vietnamita, tailandés y turco. Las propinas son opcionales. Las lecturas son informativas y no sustituyen el diagnóstico de Apple ni sus indicaciones sobre reparaciones y garantías.

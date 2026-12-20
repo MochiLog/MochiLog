@@ -2,6 +2,8 @@ MochiLog, iPhone, iPad ve Apple Watch analiz dosyalarını kullanarak pilinizdek
 
 Her aygıtın geçmişinde ve grafiklerinde kapasiteyi, devir sayısını, sıcaklığı ve günlükteki diğer verileri inceleyin. Birden fazla dosyayı içe aktarabilir, kayıtları topluca seçip silebilir, verilerinizi dışa veya içe aktarabilirsiniz. İsteğe bağlı iCloud eşzamanlamayı açtığınızda kayıtlarınız aynı Apple Hesabını kullanan aygıtlar arasında paylaşılır.
 
+Ana Ekran ve Kilitli Ekran araç takımlarından pil sağlığını kontrol edin veya Siri ve Kestirmeler ile son ölçümleri alın. Grafiklerde işletim sisteminin ne zaman güncellendiğini görebilir ve farklı modelleri aynı şarj döngüsü sayısında karşılaştırabilirsiniz.
+
 4.0.0 sürümüyle gelen otomatik günlük toplama
 Mac veya Windows yardımcı uygulamasıyla eşleyerek bilgisayarınızın her gün topladığı analiz dosyalarını şifreli olarak alın. Analiz ve kayıt oluşturma işlemleri mobil aygıtınızda yapılır. iPhone’da saklanan Apple Watch günlükleri de desteklenir. Bilgisayar olmadan elle içe aktarmaya devam edebilirsiniz.
 
@@ -16,4 +18,4 @@ Gereksinimler
 • Aygıtta veri toplama: sürüm 17 veya sonrası. İlk eşlemeyi yalnızca aygıtta yapmak için sürüm 27 veya sonrası ve Geliştirici Modu gerekir
 • Günlüklerin her gün toplanabilmesi için aygıtın kilidi açık olmalı ve analiz verileri oluşturulmuş olmalıdır
 
-Japonca, İngilizce, Basitleştirilmiş Çince, Geleneksel Çince, Korece, İspanyolca, Fransızca ve Almanca desteklenir. Bahşiş vermek isteğe bağlıdır. Ölçümler bilgi amaçlıdır ve Apple’ın tanılarının veya onarım ve garanti konusundaki yönlendirmelerinin yerini tutmaz.
+MochiLog Japonca, İngilizce, Basitleştirilmiş Çince, Geleneksel Çince, Korece, İspanyolca, Fransızca, Almanca, Brezilya Portekizcesi, Vietnamca, Tayca ve Türkçe olmak üzere 12 dili destekler. Bahşiş vermek isteğe bağlıdır. Ölçümler bilgi amaçlıdır ve Apple’ın tanılarının veya onarım ve garanti konusundaki yönlendirmelerinin yerini tutmaz.

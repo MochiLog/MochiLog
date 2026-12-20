@@ -377,9 +377,10 @@ struct CycleTrendView: View {
     let dateLabel = L10n.string("date", table: "Common")
     let cycleCountLabel = L10n.string("cycle_count", table: "Analytics")
     let deviceNameLabel = L10n.string("device_name", table: "Common")
-    let symbols = series.symbolPoints(chartRecords, by: \.deviceName, includeLast: true)
+    let symbols = series.symbolPoints(chartRecords, by: \.chartTimelineKey, includeLast: true)
     let singleDeviceColor =
-      (series.names.count == 1 && chartRecords.count >= 2)
+      (series.names.count == 1 && chartRecords.count >= 2
+        && chartRecords.allSatisfy { $0.physicalDeviceID == chartRecords.first?.physicalDeviceID })
       ? series.colors.first : nil
 
     let updates = OSUpdateMarks(
@@ -410,7 +411,8 @@ struct CycleTrendView: View {
       ForEach(chartRecords) { record in
         LineMark(
           x: .value(dateLabel, record.logDate),
-          y: .value(cycleCountLabel, record.cycleCount)
+          y: .value(cycleCountLabel, record.cycleCount),
+          series: .value(deviceNameLabel, record.chartTimelineKey)
         )
         .foregroundStyle(
           by: .value(deviceNameLabel, record.deviceName)

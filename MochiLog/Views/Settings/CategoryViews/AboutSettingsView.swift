@@ -83,11 +83,11 @@ struct AboutSettingsView: View {
                 .frame(width: 60)
 
               VStack(alignment: .leading, spacing: 4) {
-                Text("開発者オプション")
+                Text(L10n.string("developer_options"))
                   .font(.headline)
                   .foregroundStyle(.primary)
 
-                Text("デバッグ用の設定とツール")
+                Text(L10n.string("developer_options_description"))
                   .font(.subheadline)
                   .foregroundStyle(.secondary)
               }
@@ -228,6 +228,8 @@ struct AboutSettingsView: View {
       }
     }
     .padding(.horizontal)
+    .dismissSheetsOnExternalNavigation(
+      $showingPrivacyPolicy, $showingTermsOfUse, $showingLicenses, $showingDeveloperOptions)
     .sheet(isPresented: $showingPrivacyPolicy) {
       PrivacyPolicyView()
     }

@@ -52,8 +52,8 @@ struct ConflictDetailView: View {
               // 比較行
               buildComparisonRow(
                 title: L10n.string("device_name", table: "Common"),
-                localValue: conflict.localDevice,
-                serverValue: conflict.serverDevice
+                localValue: DeviceLibrary.localizedName(for: conflict.localDevice),
+                serverValue: DeviceLibrary.localizedName(for: conflict.serverDevice)
               )
 
               buildComparisonRow(
@@ -187,7 +187,7 @@ struct ConflictDetailView: View {
 
   private func format(date: Date?) -> String {
     guard let date = date else { return "-" }
-    return date.formatted(date: .numeric, time: .shortened)
+    return date.formatted(Date.FormatStyle(date: .numeric, time: .shortened, locale: L10n.locale))
   }
 
   private func format(int: Int?) -> String {

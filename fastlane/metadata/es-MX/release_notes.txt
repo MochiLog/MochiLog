@@ -1,8 +1,12 @@
-4.3.0
+4.4.0
 
-• Ahora puedes archivar los archivos de análisis originales en el dispositivo con una alta compresión sin pérdida. En Ajustes → Administración de datos puedes activar o desactivar el archivo, ajustar el plazo de conservación y el límite de espacio, eliminar archivos por día, volver a analizarlos para reparar registros y exportarlos en formato ZIP.
-• Agregamos compatibilidad con baterías de dos celdas, como la del iPhone Duo. Se combinan los datos de ambas celdas para calcular con precisión la capacidad nominal, la capacidad sin procesar, el número de ciclos y otras métricas.
-• Los detalles de cada registro ahora muestran el desglose por celda en “Batería 1” y “Batería 2”.
-• Agregamos un aviso a los registros anteriores que solo incluyen una celda. Si usas MochiLog Mac 1.0.10 o posterior o MochiLog Windows 1.0.10 o posterior, la computadora enlazada reenvía automáticamente los archivos guardados una sola vez para reparar los registros afectados.
+• Agregamos widgets para la pantalla de inicio y la pantalla bloqueada. Puedes ver el estado de la batería, una gráfica de su evolución o una lista de varios dispositivos. Funcionan en iOS 16. A partir de iOS 17, puedes editar los widgets individuales para elegir qué dispositivo mostrar.
+• Con Siri y Atajos puedes consultar el último estado de la batería y el número de ciclos de cada dispositivo u obtener la lista de dispositivos registrados. También puedes abrir directamente Inicio para ver los registros de cada dispositivo o ir a Análisis.
+• Las gráficas de tendencias ahora marcan las actualizaciones del sistema operativo. Selecciona Ciclos en el eje horizontal para comparar la salud de la batería entre modelos con el mismo número de ciclos.
+• Agregamos portugués de Brasil, vietnamita, tailandés y turco. MochiLog ya está disponible en 12 idiomas.
+• Guarda los archivos de análisis originales en el dispositivo con un alto grado de compresión y sin perder un solo carácter. En Ajustes → Gestión de datos puedes activar o desactivar esta función, definir el plazo y el espacio máximo de almacenamiento, borrar los archivos de un día, volver a analizarlos para reparar registros o exportarlos en formato ZIP.
+• En equipos de dos celdas como el iPhone Duo, la capacidad nominal y la medida se obtienen sumando los valores de ambas celdas. El número de ciclos también se calcula con los datos de las dos. Consulta los valores de cada celda en Batería 1 y Batería 2, en los detalles del registro.
+• Un aviso identifica los registros anteriores que solo incluyen una celda. Al enlazar tu dispositivo con MochiLog Mac o MochiLog Windows 1.0.10 o posterior, se reparan automáticamente si aún se conservan los archivos originales.
 • Mejoramos la forma de mostrar la RAM en la información del dispositivo. Por ejemplo, 11.5 GB se muestran como 12 GB.
-• Corregimos otros errores.
+• La actualización automática de la lista de dispositivos primero consulta la copia del sitio oficial y, si no se puede conectar, recurre a GitHub.
+• Corregimos errores de importación y sincronización y mejoramos la estabilidad en iPhone, iPad y Apple Watch.

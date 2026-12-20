@@ -150,6 +150,56 @@ struct RawLogArchiveTests {
   }
 
   @MainActor
+  static func checkConcurrentDeletion(_ engine: RawLogArchiveEngine) async throws {
+    let first = try add(engine, 1, data: Data("first".utf8))
+    let removed = try add(engine, 2, data: Data("removed".utf8))
+    let next = try add(engine, 32, data: Data("next".utf8))
+    let last = try add(engine, 62, data: Data("last".utf8))
+    try engine.compactEligibleBuckets(forceAllMultiEntry: true)
+    var progress: [Int] = []
+    let report = try await RawLogArchiveReanalyzer.run(in: DataStore([])) { done, total in
+      check(total == 4)
+      progress.append(done)
+      // 一覧の取得直後にパックの一部、次のバケットを読む直前にその全件を削除する。
+      if done == 0 { try! engine.deleteEntries(ids: [removed.id]) }
+      if done == 2 { try! engine.deleteEntries(ids: [next.id]) }
+    }
+    check(progress == [0, 1, 2, 3, 4])
+    check(report.completed == 2 && report.skipped == 2 && report.failed == 2)
+    let ids: Set<String> = [first.id, removed.id, next.id, last.id]
+    fails { try engine.forEachEntryByBucket(ids: ids) { _, _ in } }
+    fails { _ = try engine.exportToZIP(entryIDs: ids, to: root.appendingPathComponent("missing.zip")) }
+    var visited: [String] = []
+    try engine.forEachEntryByBucket(ids: ids, allowMissing: true) { entry, _ in
+      visited.append(entry.id)
+    }
+    check(visited == [first.id, last.id])
+    try engine.deleteAll()
+    print("PASS: 再解析中の削除、進捗の完了、通常読み出しと書き出しの欠損検出")
+  }
+
+  static func checkRecompression(_ engine: RawLogArchiveEngine, random: Data) throws {
+    let limit = 1_048_576
+    // 長く圧縮しやすい原本に大きな按分値を持たせ、削除後の実サイズとの差を作る。
+    let oldest = try add(engine, 0, data: Data(repeating: 0, count: limit * 2))
+    try add(engine, 1, data: random)
+    let newest = try add(engine, 2, data: Data(random.reversed()))
+    try engine.compactEligibleBuckets(forceAllMultiEntry: true)
+    let estimate = engine.entries.first { $0.id == oldest.id }!.compressedBytes
+    let before = engine.storageSummary().compressedBytes
+    check(before > limit && before - estimate <= limit)
+    var commits = 0
+    engine.checkpoint = { if $0 == "index" { commits += 1 } }
+    try engine.prune(retentionMonths: 0, limitMB: 1)
+    engine.checkpoint = nil
+    check(commits == 2 && engine.storageSummary().compressedBytes <= limit)
+    check(engine.entries.map(\.id) == [newest.id])
+    try check(try engine.readRawData(for: newest.id) == Data(random.reversed()))
+    try engine.deleteAll()
+    print("PASS: 按分値で不足する場合だけ再圧縮後に追加削除し、最新の原本を保持")
+  }
+
+  @MainActor
   static func checkRecovery() async throws {
     let directory = root.appendingPathComponent("RawLogArchive")
     let index = directory.appendingPathComponent("index.json")
@@ -192,6 +242,7 @@ struct RawLogArchiveTests {
     try await store.deleteAll()
     try await pending?.value
     try check(try store.engine().entries.isEmpty)
+    try await checkConcurrentDeletion(store.engine())
     print("PASS: 索引破損からの全削除と再作成、原本保存の順序、解析不能ログの試行済み記録")
   }
 
@@ -282,6 +333,8 @@ struct RawLogArchiveTests {
     bad[bad.count / 2] ^= 1
     try bad.write(to: pack)
     fails { _ = try engine.readRawData(for: one.id) }
+    // 再解析で読み飛ばすのは索引から消えた ID だけで、壊れた原本は失敗させる。
+    fails { try engine.forEachEntryByBucket(ids: [one.id], allowMissing: true) { _, _ in } }
     try good.write(to: pack)
     let zip = root.appendingPathComponent("test.zip")
     try check(try engine.exportToZIP(entryIDs: [one.id, two.id, three.id], to: zip) == 3)
@@ -343,6 +396,12 @@ struct RawLogArchiveTests {
     print("PASS: 容量制限で古い原本を複数削除しても月別パックの置換は一度だけ")
     try engine.deleteAll()
     check(engine.storageSummary().count == 0)
+    try checkRecompression(engine, random: random)
+    let missing = try add(engine, 0)
+    let stagingURL = root.appendingPathComponent("staging/\(missing.id).mlog.lzma")
+    try files.removeItem(at: stagingURL)
+    try engine.deleteEntries(ids: [missing.id])
+    check(engine.entries.isEmpty)
     let current = Date()
     for n in 0..<3 {
       try engine.archive(

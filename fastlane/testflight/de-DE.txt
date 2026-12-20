@@ -1,12 +1,15 @@
 4.4.0
 
-• Mit den neuen Widgets für den Home- und Sperrbildschirm siehst du den Batteriezustand auf einen Blick.
-• Rufe mit Kurzbefehlen oder Siri die neuesten Batteriedaten ab oder öffne einen Bereich in MochiLog.
-• Markierungen in den Diagrammen zeigen, wann das Betriebssystem aktualisiert wurde.
-• Wähle die Ladezyklen für die horizontale Achse aus, um den Batteriezustand verschiedener Modelle zu vergleichen.
+• Neue Widgets für den Home- und Sperrbildschirm zeigen den Batteriezustand, ein Verlaufsdiagramm oder eine Übersicht mehrerer Geräte. Die Widgets funktionieren ab iOS 16. Ab iOS 17 kannst du Widgets für ein einzelnes Gerät bearbeiten und das angezeigte Gerät auswählen.
+• Mit Siri und Kurzbefehlen kannst du den letzten Batteriezustand und die Anzahl der Ladezyklen pro Gerät oder eine Liste deiner registrierten Geräte abrufen. Neue Aktionen öffnen direkt den Tab „Start“ mit den Einträgen pro Gerät oder den Tab „Analyse“.
+• Markierungen im Verlaufsdiagramm zeigen, wann das Betriebssystem aktualisiert wurde. Wähle „Zyklen“ für die horizontale Achse, um den Batteriezustand verschiedener Modelle bei gleicher Anzahl an Ladezyklen zu vergleichen.
 • MochiLog ist jetzt in 12 Sprachen verfügbar. Neu sind brasilianisches Portugiesisch, Vietnamesisch, Thailändisch und Türkisch.
 • Beim automatischen Aktualisieren der Geräteliste greift MochiLog zuerst auf den Spiegelserver der offiziellen Website zu. Ist dieser nicht erreichbar, wechselt die App zu GitHub.
 • In den Einstellungen findest du jetzt Links zur offiziellen Anleitung und zum Support.
 • Die Unterstützung für vereinfachtes und traditionelles Chinesisch wurde verbessert.
+• Wir haben doppelte Einträge bei der Migration und erneuten Analyse behoben. Widgets werden zuverlässiger aktualisiert und auch lange Verläufe besser mit der Apple Watch synchronisiert.
 
-Probiere auch die Neuerungen aus Version 4.3.0 aus. MochiLog unterstützt beide Batteriezellen des iPhone Duo und archiviert die ursprünglichen Analyseprotokolle mit hoher, verlustfreier Komprimierung. Du kannst die Protokolle erneut analysieren, einzeln löschen oder als ZIP-Datei exportieren.
+Bitte teste die Korrekturen in dieser Version
+• Wechsle direkt nach dem Import in eine andere App und prüfe, ob Widgets und Siri den neuesten Eintrag anzeigen. Teste bei einem langen Verlauf die manuelle Synchronisierung auf der Apple Watch.
+• Wenn du mehrere Geräte desselben Modells hast, prüfe, ob die Kurven und die Markierungen für Systemupdates pro Gerät getrennt bleiben. Achte nach einem Upgrade von iOS 16 auf fehlende oder doppelte Einträge.
+• Prüfe auf dem iPhone Duo die Werte beider Zellen. Teste die erneute Analyse der lokal und verlustfrei komprimierten Protokolle, das Löschen nach Tagen, das Speicherlimit und den ZIP-Export.

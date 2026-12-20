@@ -21,6 +21,7 @@ struct StaleRecordsReviewView: View {
 
   var body: some View {
     let currentSelectedCount = selectedRemovableCount
+    let dateStyle = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: L10n.locale)
     List {
       Section {
         Text(L10n.string("stale_carryover_explanation", table: "ExactDuplicates"))
@@ -83,7 +84,7 @@ struct StaleRecordsReviewView: View {
                       String(
                         format: L10n.string(
                           "stale_carryover_origin_date", table: "ExactDuplicates"),
-                        group.originRecord.logDate.formatted(date: .abbreviated, time: .omitted))
+                        group.originRecord.logDate.formatted(dateStyle))
                     )
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -93,7 +94,7 @@ struct StaleRecordsReviewView: View {
                       format: L10n.string(
                         "stale_carryover_affected_dates", table: "ExactDuplicates"),
                       group.carryoverRecords
-                        .map { $0.logDate.formatted(date: .abbreviated, time: .omitted) }
+                        .map { $0.logDate.formatted(dateStyle) }
                         .joined(separator: ", "))
                   )
                   .font(.subheadline)

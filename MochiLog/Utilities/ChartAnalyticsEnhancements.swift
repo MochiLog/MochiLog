@@ -18,6 +18,7 @@ struct OSUpdateMarker: Identifiable, Equatable {
 struct CycleComparisonPoint: Identifiable, Equatable {
   let id: String
   let deviceName: String
+  let timelineKey: String
   let cycleCount: Int
   let healthPercent: Double
   let logDate: Date
@@ -28,7 +29,7 @@ enum ChartAnalyticsEnhancements {
     (aliases: ["iphone os ", "ios "], prefix: "iOS ", short: ""),
     (aliases: ["ipad os ", "ipados "], prefix: "iPadOS ", short: ""),
     (aliases: ["watch os ", "watchos "], prefix: "watchOS ", short: "w"),
-    (aliases: ["mac os ", "macos "], prefix: "macOS ", short: "m"),
+    (aliases: ["mac os x ", "mac os ", "macos "], prefix: "macOS ", short: "m"),
     (aliases: ["vision os ", "visionos "], prefix: "visionOS ", short: "v"),
   ]
 
@@ -60,6 +61,7 @@ enum ChartAnalyticsEnhancements {
   private struct OSReading {
     let date: Date
     let deviceName: String
+    let timelineKey: String
     let version: String
     let build: Substring?
 
@@ -70,17 +72,33 @@ enum ChartAnalyticsEnhancements {
     var isBeta: Bool {
       version.lowercased().contains("beta") || build?.lowercased().contains("beta") == true
     }
+
+    func isOlder(than other: OSReading) -> Bool {
+      !number.isEmpty && !other.number.isEmpty
+        && number.compare(other.number, options: .numeric) == .orderedAscending
+    }
   }
 
   private static func priority(of marker: OSUpdateMarker) -> Int {
     if marker.osVersion.hasPrefix("watchOS ") { return 0 }
     let number = marker.shortLabel.drop(while: { !$0.isNumber })
     let parts = number.split(separator: ".", omittingEmptySubsequences: false)
-    return parts.count == 2 && Int(parts[0]) != nil && parts[1] == "0" ? 2 : 1
+    guard let major = parts.first, Int(major) != nil else { return 1 }
+    return parts.dropFirst().allSatisfy { $0 == "0" } ? 2 : 1
   }
 
   static func osUpdateMarkers(
     from records: [(date: Date, deviceName: String, osVersion: String?)],
+    startDay: Date, endDay: Date, maxMarkers: Int = 5,
+    badgesOverlap: ((Date, Date) -> Bool)? = nil
+  ) -> [OSUpdateMarker] {
+    osUpdateMarkers(
+      from: records.map { ($0.date, $0.deviceName, $0.deviceName, $0.osVersion) },
+      startDay: startDay, endDay: endDay, maxMarkers: maxMarkers, badgesOverlap: badgesOverlap)
+  }
+
+  static func osUpdateMarkers(
+    from records: [(date: Date, deviceName: String, timelineKey: String, osVersion: String?)],
     startDay: Date, endDay: Date, maxMarkers: Int = 5,
     badgesOverlap: ((Date, Date) -> Bool)? = nil
   ) -> [OSUpdateMarker] {
@@ -98,14 +116,16 @@ enum ChartAnalyticsEnhancements {
       else { return nil }
       let build = raw.firstIndex(of: "(").map { raw[$0...].prefix { $0 != ")" } }
       return OSReading(
-        date: record.date, deviceName: record.deviceName, version: version, build: build)
+        date: record.date, deviceName: record.deviceName, timelineKey: record.timelineKey,
+        version: version, build: build)
     }.sorted { left, right in
       if left.date != right.date { return left.date < right.date }
-      if left.deviceName != right.deviceName { return left.deviceName < right.deviceName }
+      if left.timelineKey != right.timelineKey { return left.timelineKey < right.timelineKey }
       let order = left.version.compare(right.version, options: .numeric)
       if order != .orderedSame { return order == .orderedAscending }
       if left.version != right.version { return left.version < right.version }
-      return (left.build ?? "") < (right.build ?? "")
+      if left.build != right.build { return (left.build ?? "") < (right.build ?? "") }
+      return left.deviceName < right.deviceName
     }
 
     // 表示開始前の履歴も調べ、期間内の最初の記録での更新を拾う。
@@ -113,20 +133,20 @@ enum ChartAnalyticsEnhancements {
     var pendingRollback: [String: OSReading] = [:]
     var candidates: [OSUpdateMarker] = []
     for (index, reading) in readings.enumerated() {
-      let name = reading.deviceName
+      let key = reading.timelineKey
       if index + 1 < readings.count, readings[index + 1].date == reading.date,
-        readings[index + 1].deviceName == name
+        readings[index + 1].timelineKey == key
       {
         continue
       }
-      guard var last = previous[name] else {
-        previous[name] = reading
+      guard var last = previous[key] else {
+        previous[key] = reading
         continue
       }
 
-      // 単発の古いログは保留する。旧版の再観測や、別ビルドでの復帰で巻き戻しを確定する。
-      if let pending = pendingRollback.removeValue(forKey: name) {
-        if reading.version == pending.version
+      // 旧版が続けば巻き戻しを確定し、その間の小さな更新も直前の旧版と比較する。
+      if let pending = pendingRollback.removeValue(forKey: key) {
+        if reading.isOlder(than: last)
           || (reading.version == last.version && last.build != nil && reading.build != nil
             && reading.build != last.build)
         {
@@ -134,25 +154,23 @@ enum ChartAnalyticsEnhancements {
         }
       }
       if reading.version == last.version {
-        previous[name] = reading
+        previous[key] = reading
         continue
       }
-      if !reading.number.isEmpty, !last.number.isEmpty,
-        reading.number.compare(last.number, options: .numeric) == .orderedAscending
-      {
+      if reading.isOlder(than: last) {
         if last.isBeta {
-          previous[name] = reading
+          previous[key] = reading
         } else {
-          pendingRollback[name] = reading
+          pendingRollback[key] = reading
         }
         continue
       }
-      previous[name] = reading
+      previous[key] = reading
       guard reading.date >= start else { continue }
       candidates.append(
         OSUpdateMarker(
-          id: "\(name):\(reading.date.timeIntervalSinceReferenceDate)",
-          date: reading.date, deviceName: name, osVersion: reading.version,
+          id: "\(key):\(reading.date.timeIntervalSinceReferenceDate)",
+          date: reading.date, deviceName: reading.deviceName, osVersion: reading.version,
           shortLabel: shortLabel(for: reading.version), previousVersion: last.version))
     }
 
@@ -166,9 +184,11 @@ enum ChartAnalyticsEnhancements {
     var selected: [OSUpdateMarker] = []
     while let newest = candidates.popLast() {
       var winner = newest
-      while let other = candidates.last, overlaps(winner, other) {
+      // 勝者が古い更新に変わっても、重なりの基準は最新日時から動かさない。
+      var seenNames: Set<String> = [newest.deviceName]
+      while let other = candidates.last, overlaps(newest, other) {
         candidates.removeLast()
-        if previous.count > 1 && priority(of: other) > priority(of: winner) {
+        if seenNames.insert(other.deviceName).inserted && priority(of: other) > priority(of: winner) {
           winner = other
         }
       }
@@ -178,29 +198,40 @@ enum ChartAnalyticsEnhancements {
     return selected.reversed()
   }
 
-  private typealias Reading = (
-    date: Date, deviceName: String, cycleCount: Int, healthPercent: Double
+  typealias CycleReading = (
+    date: Date, deviceName: String, timelineKey: String, cycleCount: Int, healthPercent: Double
   )
 
-  private static func latestBatteryPoints(_ records: [Reading]) -> [CycleComparisonPoint] {
+  private static func latestBatteryPoints(_ records: [CycleReading]) -> [CycleComparisonPoint] {
     let sorted = records.sorted { left, right in
       if left.date != right.date { return left.date < right.date }
       if left.cycleCount != right.cycleCount { return left.cycleCount < right.cycleCount }
-      return left.healthPercent < right.healthPercent
+      if left.healthPercent != right.healthPercent { return left.healthPercent < right.healthPercent }
+      return left.deviceName < right.deviceName
     }
-    var latest: [Int: Reading] = [:]
+    // 後続の最大値を一度だけ求め、異常値が何件続いても回復の確認を線形時間に抑える。
+    var suffixMaximum = Array(repeating: 0, count: sorted.count + 1)
+    for index in sorted.indices.reversed() {
+      suffixMaximum[index] = max(sorted[index].cycleCount, suffixMaximum[index + 1])
+    }
+    let calendar = Calendar.current
+    var latest: [Int: CycleReading] = [:]
     var maximum = 0
     var previous = 0
-    var pendingReset: Reading?
-    for record in sorted {
+    var pendingReset: CycleReading?
+    for (index, record) in sorted.enumerated() {
       let count = record.cycleCount
-      // 同時刻の重複は確認に使わず、次の記録でも低下幅の半分以上が残れば交換とみなす。
-      if let pending = pendingReset, record.date > pending.date,
-        count <= previous - (previous - pending.cycleCount) / 2
-      {
-        latest = [pending.cycleCount: pending]
-        maximum = pending.cycleCount
-        previous = pending.cycleCount
+      if let pending = pendingReset {
+        let threshold = previous - (previous - pending.cycleCount) / 2
+        if count <= threshold {
+          // 同日の再計測や後で元の帯域へ回復する低値は、過去の履歴を消す根拠にしない。
+          guard !calendar.isDate(record.date, inSameDayAs: pending.date),
+            suffixMaximum[index + 1] <= threshold
+          else { continue }
+          latest = [pending.cycleCount: pending]
+          maximum = pending.cycleCount
+          previous = pending.cycleCount
+        }
       }
       let drop = previous - count
       if maximum >= 50, drop >= 20, Double(drop) / Double(previous) >= 0.3 {
@@ -214,8 +245,8 @@ enum ChartAnalyticsEnhancements {
     }
     return latest.values.sorted { $0.cycleCount < $1.cycleCount }.map { record in
       CycleComparisonPoint(
-        id: "\(record.deviceName):\(record.cycleCount)", deviceName: record.deviceName,
-        cycleCount: record.cycleCount,
+        id: "\(record.timelineKey):\(record.cycleCount)", deviceName: record.deviceName,
+        timelineKey: record.timelineKey, cycleCount: record.cycleCount,
         healthPercent: record.healthPercent, logDate: record.date)
     }
   }
@@ -224,13 +255,21 @@ enum ChartAnalyticsEnhancements {
     from records: [(date: Date, deviceName: String, cycleCount: Int, healthPercent: Double)],
     maxPointsPerDevice: Int = 120
   ) -> [CycleComparisonPoint] {
+    cycleComparisonPoints(
+      from: records.map { ($0.date, $0.deviceName, $0.deviceName, $0.cycleCount, $0.healthPercent) },
+      maxPointsPerDevice: maxPointsPerDevice)
+  }
+
+  static func cycleComparisonPoints(
+    from records: [CycleReading], maxPointsPerDevice: Int = 120
+  ) -> [CycleComparisonPoint] {
     guard maxPointsPerDevice > 0 else { return [] }
     let groups = Dictionary(
       grouping: records.filter { $0.cycleCount >= 0 && $0.healthPercent.isFinite },
-      by: \.deviceName)
+      by: \.timelineKey)
     var result: [CycleComparisonPoint] = []
-    for name in groups.keys.sorted() {
-      let points = latestBatteryPoints(groups[name] ?? [])
+    for key in groups.keys.sorted() {
+      let points = latestBatteryPoints(groups[key] ?? [])
       if points.count <= maxPointsPerDevice {
         result.append(contentsOf: points)
       } else if maxPointsPerDevice == 1 {

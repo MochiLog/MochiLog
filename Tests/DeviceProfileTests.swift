@@ -80,6 +80,10 @@ struct DeviceProfileTests {
     ]
     let beforeSave = store.capacityResolver()
     try store.save(simDevice)
+    precondition(simDevice.capacity(for: "ZP/A") == 4056 && simDevice.capacity(for: "CH/A") == 4056)
+    precondition(simDevice.capacity(for: "J/A") == 4288 && baseline.capacity(for: "CH/A") == 4000)
+    precondition(store.selectedCapacity(for: simDevice.name, productSku: "CH/A", override: nil) == 4056)
+    precondition(store.selectedCapacity(for: simDevice.name, productSku: "CH/A", override: 3999) == 3999)
     let resolveCapacity = store.capacityResolver()
     precondition(beforeSave("iPhone97,1", "ZP/A", "Unknown") == nil)
     precondition(resolveCapacity("iPhone97,1", "ZP/A", "Unknown") == 4056)

@@ -34,22 +34,12 @@ extension HomeView {
     var updatedModelCode = modelCode
     var needsManualSelection = false
 
-    if deviceName == "iPhone Air" {
-      let isMagSafe =
-        result.firstUseDate == nil
-        && result.deflator == nil
-        && result.lowRateCapacity == 0
-        && result.rawCapacity == 0
-
-      if isMagSafe {
-        if AppSettings.shared.autoSelectMagSafeBattery {
-          updatedDeviceName = "iPhone Air MagSafeバッテリー"
-          updatedModelCode = "A3385"
-        } else {
-          if !silent {
-            needsManualSelection = true
-          }
-        }
+    if deviceName == "iPhone Air", result.isMagSafeBatteryCandidate {
+      if AppSettings.shared.autoSelectMagSafeBattery {
+        updatedDeviceName = "iPhone Air MagSafeバッテリー"
+        updatedModelCode = "A3385"
+      } else if !silent {
+        needsManualSelection = true
       }
     }
 
@@ -226,12 +216,10 @@ extension HomeView {
         == true
       let registeredModelCode =
         DeviceLibrary.getIdentifierForDeviceName(registeredWatch) ?? modelCode
-      let registeredDesignCap = DeviceLibrary.getCapacity(for: registeredWatch)
       let newRecord = createRecord(
         from: result,
         deviceName: registeredWatch,
         deviceModelCodeOverride: registeredModelCode,
-        designCapacityOverride: registeredDesignCap,
         physicalDeviceIDOverride: pendingSourcePhysicalDeviceID,
         allowLocalIdentityTagging: !isForeign
       )
@@ -348,12 +336,10 @@ extension HomeView {
     // レコード作成
     let isForeign =
       pendingBatchReview.map { CloudLogSharingState.sharedToken(in: $0.sourceURL) != nil } == true
-    let designCap = DeviceLibrary.getCapacity(for: deviceName)
     let newRecord = createRecord(
       from: result,
       deviceName: deviceName,
       deviceModelCodeOverride: modelCode,
-      designCapacityOverride: designCap,
       physicalDeviceIDOverride: pendingSourcePhysicalDeviceID,
       allowLocalIdentityTagging: !isForeign
     )
@@ -451,7 +437,6 @@ extension HomeView {
       from: result,
       deviceName: name,
       deviceModelCodeOverride: modelCode,
-      designCapacityOverride: DeviceLibrary.getCapacity(for: name),
       physicalDeviceIDOverride: pendingSourcePhysicalDeviceID,
       allowLocalIdentityTagging: !isForeign
     )
@@ -815,6 +800,10 @@ extension HomeView {
                   rawData: original, filename: item.filename, record: record,
                   source: archiveSource(url), physicalDeviceID: queue.physicalDeviceID(for: url)
                 )?.value
+              } catch is CancellationError {
+                // 保存が確定していない現在の原本もアクセス権ごとキューへ戻す。
+                queue.pause(remaining: urls[index...])
+                return
               } catch {
                 archiveFailed = true
                 item = FileImportResult(id: id, filename: item.filename, parsedDate: record.logDate,
@@ -907,6 +896,8 @@ extension HomeView {
         && pending.signature.matches(candidate)
     }) else { return }
     // 保存中のレコード通知による二重受付を防ぎ、原本の受領確定は保存後に行う。
+    pendingBatchReview = nil
+    pendingRawLogData = nil
     let write: Task<Void, Error>?
     do {
       if AppSettings.shared.rawLogArchiveEnabled {
@@ -919,10 +910,10 @@ extension HomeView {
       }
     } catch {
       rawLogSaveFailed = true
+      SharedImportQueue.shared.releaseForRetry(pending.sourceURL)
       RawLogArchiveStore.shared.reportFailure()
       return
     }
-    pendingBatchReview = nil
     let sourceURL = pending.sourceURL
     let logDate = pending.signature.logDate
     Task {
@@ -1289,12 +1280,10 @@ extension HomeView {
     }
 
     // レコード作成・保存
-    let designCap = DeviceLibrary.getCapacity(for: actualDeviceName)
     let record = createRecord(
       from: parseResult,
       deviceName: actualDeviceName,
       deviceModelCodeOverride: actualModelCode,
-      designCapacityOverride: designCap,
       idOverride: transportRecordID,
       physicalDeviceIDOverride: sourcePhysicalID,
       allowLocalIdentityTagging: !foreignSource

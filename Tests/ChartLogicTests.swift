@@ -5,6 +5,7 @@ struct BatteryRecord {
   let id = UUID()
   let logDate: Date
   var deviceName = "iPhone"
+  var physicalDeviceID: UUID?
   var osVersion: String?
   var cycleCount = 100
   var healthPercent = 95.0
@@ -48,6 +49,18 @@ struct ChartLogicTests {
       "Context must use nearest neighbors regardless of input order")
 
     let sparse = [BatteryRecord(logDate: day(2024, 3, 5))]
+    let firstID = UUID()
+    let secondID = UUID()
+    let devices: [BatteryRecord] = [firstID, secondID].flatMap { id -> [BatteryRecord] in
+      [4, 9, 15].map { BatteryRecord(logDate: day(2024, 3, $0), physicalDeviceID: id) }
+    }
+    let neighbors = ChartWindowNavigator.visibleRecordsWithContext(
+      in: devices, start: day(2024, 3, 8), end: day(2024, 3, 12))
+    assert(neighbors.count == 6, "同機種でも期間前後の点を個体ごとに残す")
+    let endpoints = ChartAxisHelper.downsampledRecords(
+      devices, startDay: day(2024, 3, 1), endDay: day(2025, 4, 1))
+    assert(endpoints.count == 4 && Set(endpoints.map(\.chartTimelineKey)) ==
+      [firstID.uuidString, secondID.uuidString], "個体別の両端点を残す")
     assert(
       ChartWindowNavigator.findPreviousWindowEnd(
         currentEnd: day(2024, 3, 25),

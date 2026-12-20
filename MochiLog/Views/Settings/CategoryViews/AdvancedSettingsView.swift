@@ -186,6 +186,7 @@ struct AdvancedSettingsView: View {
     .scrollContentBackground(.hidden)
     .background(Color(uiColor: .systemGroupedBackground))
     .groupBoxStyle(SettingsCardGroupBoxStyle())
+    .dismissSheetsOnExternalNavigation($showingDevicePickerForRegistration)
     .sheet(isPresented: $showingDevicePickerForRegistration) {
       HierarchicalDevicePickerView(allowedCategories: [.iphone, .ipad]) { name, _ in
         appSettings.registerDevice(name: name)
@@ -206,7 +207,7 @@ struct AdvancedSettingsView: View {
         Text(
           String(
             format: L10n.string("remove_device_confirm_specific", table: "Settings"),
-            device
+            DeviceLibrary.localizedName(for: device)
           ))
       }
     }

@@ -20,6 +20,7 @@ struct ExactDuplicatesReviewView: View {
 
   var body: some View {
     let currentSelectedExtra = selectedExtraCount
+    let dateStyle = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: L10n.locale)
     List {
       Section {
         Text(L10n.string("exact_duplicates_explanation", table: "ExactDuplicates"))
@@ -70,7 +71,7 @@ struct ExactDuplicatesReviewView: View {
                   Text(group.representative.localizedDeviceName)
                     .font(.headline)
                     .foregroundStyle(.primary)
-                  Text(group.id.logDate.formatted(date: .abbreviated, time: .omitted))
+                  Text(group.id.logDate.formatted(dateStyle))
                     .foregroundStyle(.secondary)
                   Text(
                     String(

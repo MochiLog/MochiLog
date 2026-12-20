@@ -3,7 +3,7 @@ import Foundation
 /// 保存済みの正規名を変えず、表示するときだけ翻訳する。
 nonisolated enum DeviceNameLocalizer {
   private static let generationRegex = try! NSRegularExpression(
-    pattern: #"第(\d+)世代"#, options: [])
+    pattern: #"第([0-9]+)世代"#, options: [])
 
   static func localizedName(
     for canonicalName: String, language: String? = nil
@@ -13,7 +13,20 @@ nonisolated enum DeviceNameLocalizer {
       return canonicalName
     }
     if canonicalName == "iPhone Air MagSafeバッテリー" {
-      return "iPhone Air MagSafe Battery"
+      // ウィジェットには本体の翻訳カタログがないため、同じ表示名を共有する。
+      switch language {
+      case "zh-Hans": return "iPhone Air MagSafe电池"
+      case "zh-Hant": return "iPhone Air MagSafe電池"
+      case "ko": return "iPhone Air MagSafe 배터리"
+      case "es": return "Batería MagSafe del iPhone Air"
+      case "fr": return "Batterie MagSafe pour iPhone Air"
+      case "de": return "iPhone Air MagSafe-Batterie"
+      case "pt-BR": return "Bateria MagSafe para iPhone Air"
+      case "vi": return "Pin MagSafe cho iPhone Air"
+      case "th": return "แบตเตอรี่ MagSafe สำหรับ iPhone Air"
+      case "tr": return "iPhone Air MagSafe Pil"
+      default: return "iPhone Air MagSafe Battery"
+      }
     }
     guard canonicalName.contains("第"),
       let match = generationRegex.firstMatch(

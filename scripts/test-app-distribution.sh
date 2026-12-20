@@ -104,6 +104,8 @@ RUBY
 
 # プロジェクト既定値と手動指定の両方を、実際の解決スクリプトで検証する。
 resolved="$(BUILD_NUMBER='' bash scripts/resolve-ios-version.sh)"
+resolver="$PWD/scripts/resolve-ios-version.sh"
+test "$(cd "$folder" && BUILD_NUMBER='' bash "$resolver")" = "$resolved"
 export MARKETING_VERSION="$(echo "$resolved" | sed -n 's/^MARKETING_VERSION=//p')"
 export RESOLVED_BUILD_NUMBER="$(echo "$resolved" | sed -n 's/^RESOLVED_BUILD_NUMBER=//p')"
 test -n "$MARKETING_VERSION" && test -n "$RESOLVED_BUILD_NUMBER"
@@ -161,6 +163,7 @@ shasum -a 256 -c SHA256SUMS.txt
 shasum -a 256 "$ipa" "$standalone" | diff - SHA256SUMS.txt
 unzip -Z1 "$ipa" > full.txt
 unzip -Z1 "$standalone" > standalone.txt
+if grep -E '(^|/)_CodeSignature(/|$)' full.txt; then exit 1; fi
 for executable in "${executables[@]}"; do
   grep -Fxq "Payload/MochiLog.app/$executable" full.txt
 done

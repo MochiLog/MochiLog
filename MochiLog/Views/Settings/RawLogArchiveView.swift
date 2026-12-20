@@ -94,6 +94,7 @@ struct RawLogArchiveView: View {
         Text(L10n.string("raw_archive_delete_all", table: "Settings"))
       }
     }
+    .dismissSheetsOnExternalNavigation($exporting)
     .fileExporter(
       isPresented: $exporting, document: document, contentType: .zip,
       defaultFilename: "MochiLog-Analytics.zip"

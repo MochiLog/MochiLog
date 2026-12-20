@@ -193,7 +193,7 @@ struct MochiLogShortcuts: AppShortcutsProvider {
         "Check battery health in \(.applicationName)",
         "How is my battery doing in \(.applicationName)",
       ],
-      shortTitle: "intent_latest_short_title", systemImageName: "battery.100percent")
+      shortTitle: "intent_latest_short_title", systemImageName: "battery.100")
     AppShortcut(
       intent: GetBatterySummaryTextIntent(),
       phrases: [

@@ -1,8 +1,12 @@
-4.3.0
+4.4.0
 
-• Archivez les journaux d’analyse originaux sur l’appareil avec un taux de compression élevé, sans perte. Dans Réglages → Gestion des données, activez ou désactivez l’archivage, réglez la durée de conservation et l’espace maximal, supprimez les journaux d’une journée, relancez l’analyse pour réparer les relevés ou exportez les fichiers au format ZIP.
-• Les batteries à deux cellules, comme celle de l’iPhone Duo, sont désormais prises en charge. Les données des deux cellules sont combinées pour calculer précisément la capacité nominale, la capacité brute, le nombre de cycles et les autres indicateurs.
-• Le détail du relevé distingue désormais les deux cellules sous « Batterie 1 » et « Batterie 2 ».
-• Un avis signale les anciens relevés ne contenant qu’une cellule. Avec MochiLog Mac 1.0.10 ou version ultérieure ou MochiLog Windows 1.0.10 ou version ultérieure, l’ordinateur jumelé renvoie automatiquement les journaux archivés une seule fois pour corriger les relevés concernés.
+• Les nouveaux widgets de l’écran d’accueil et de l’écran verrouillé affichent l’état de la batterie, son évolution ou une liste de plusieurs appareils. Ils fonctionnent dès iOS 16. À partir d’iOS 17, modifiez un widget dédié à un appareil pour choisir celui à afficher.
+• Avec Siri et Raccourcis, consultez le dernier état de la batterie et le nombre de cycles de chaque appareil ou obtenez la liste des appareils enregistrés. Vous pouvez aussi ouvrir directement l’onglet Accueil pour voir les relevés par appareil ou accéder à l’onglet Analyse.
+• Des repères indiquent les mises à jour du système sur les courbes d’évolution. Sélectionnez Cycles sur l’axe horizontal pour comparer l’état de la batterie de différents modèles à nombre de cycles égal.
+• Avec l’ajout du portugais du Brésil, du vietnamien, du thaï et du turc, MochiLog est désormais disponible en 12 langues.
+• Archivez les journaux d’analyse importés sur votre appareil avec un taux de compression élevé, sans perdre un seul caractère. Dans Réglages → Gestion des données, activez ou désactivez l’archivage, réglez la durée de conservation et l’espace maximal, supprimez les journaux d’une journée, relancez l’analyse pour réparer les relevés ou exportez les fichiers au format ZIP.
+• Sur les appareils à deux cellules comme l’iPhone Duo, les capacités nominales et mesurées sont additionnées et le nombre de cycles est calculé à partir des deux cellules. Le détail du relevé présente les valeurs de chacune sous « Batterie 1 » et « Batterie 2 ».
+• Un avis signale les anciens relevés qui ne couvrent qu’une cellule. Après jumelage avec MochiLog Mac ou MochiLog Windows en version 1.0.10 ou ultérieure, ces relevés sont réparés automatiquement si les journaux sont encore archivés.
 • L’affichage de la mémoire vive dans les informations de l’appareil a été amélioré. Par exemple, 11,5 Go s’affichent désormais sous la forme 12 Go.
-• Plusieurs autres problèmes ont été corrigés.
+• Lors de la mise à jour automatique de la liste des appareils, l’app consulte d’abord le miroir du site officiel puis passe à GitHub si le miroir est inaccessible.
+• Nous avons corrigé des problèmes d’importation et de synchronisation et amélioré la stabilité sur iPhone, iPad et Apple Watch.

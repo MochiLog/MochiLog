@@ -590,12 +590,9 @@ final class ICloudSyncManager: ObservableObject {
     case .local:
       // ローカルを優先する場合、ローカルのスナップショットからレコードを作成し、既存のレコードを上書き（削除＋挿入）する
       if let record = parseSnapshot(conflict.localSnapshot, recordID: conflict.recordID) {
-        // 既存のレコードを削除して再挿入する
-        let existing = dataStore.recordsDescending.first { $0.id == conflict.recordID }
-        if let existing = existing {
-          dataStore.delete(existing)
-        }
-        dataStore.insert(record)
+        // 両ストアとも ID で削除する。未保存の旧行を重複とみなさず、同じ保存で差し替える。
+        dataStore.delete(record)
+        dataStore.insertArchiveReplacement(record)
         do {
           try dataStore.saveChanges()
         } catch {

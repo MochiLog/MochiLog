@@ -250,13 +250,17 @@ jobs:
           trap 'rm -rf "$stage"' EXIT
           mkdir "$stage/Payload"
           cp -R MochiLog.xcarchive/Products/Applications/MochiLog.app "$stage/Payload/"
+          app="$stage/Payload/MochiLog.app"
+          find "$app" -name _CodeSignature -prune -exec rm -rf {} +
           ipa="MochiLog-${MARKETING_VERSION}-unsigned.ipa"
           (cd "$stage" && zip -qry "$ipa" Payload)
+          unzip -Z1 "$stage/$ipa" | awk '
+            /(^|\/)_CodeSignature(\/|$)/ { bad = 1 }
+            $0 == "Payload/MochiLog.app/MochiLog" { found = 1 }
+            END { if (bad || !found) exit 1 }'
           mv "$stage/$ipa" "$ipa"
           standalone="MochiLog-${MARKETING_VERSION}-unsigned-standalone.ipa"
-          app="$stage/Payload/MochiLog.app"
           rm -rf "$app/PlugIns" "$app/Watch"
-          find "$app" -name _CodeSignature -prune -exec rm -rf {} +
           (cd "$stage" && zip -qry "$standalone" Payload)
           # 最終的に配布する ZIP 内のパスも検査する。
           unzip -Z1 "$stage/$standalone" | awk '

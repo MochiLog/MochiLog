@@ -150,6 +150,7 @@ struct AnalyticsView: View {
         }
         .navigationTitle(L10n.string("analytics", table: "Analytics"))
         .background(Color(.systemGroupedBackground))
+        .dismissSheetsOnExternalNavigation($showingTutorial)
         .sheet(isPresented: $showingTutorial) {
           TutorialView()
         }

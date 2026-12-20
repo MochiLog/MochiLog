@@ -1,7 +1,107 @@
 # frozen_string_literal: true
 require "minitest/autorun"
 require "tmpdir"
+require_relative "prepare-appstore-version"
 require_relative "submit-appstore-review"
+
+class AppStoreVersionTest < Minitest::Test
+  class API
+    attr_reader :mutations
+
+    def initialize(result)
+      @result = result
+      @mutations = []
+    end
+
+    def patch(path, body)
+      @mutations << [:patch, path, body]
+      {"data" => @result}
+    end
+
+    def post(path, body)
+      @mutations << [:post, path, body]
+      {"data" => @result}
+    end
+  end
+
+  def version(number, state, platform: "IOS", id: "draft")
+    {"id" => id, "attributes" => {"platform" => platform, "versionString" => number, "appVersionState" => state}}
+  end
+
+  def setup
+    @withdrawn = version("4.3.0", "DEVELOPER_REJECTED")
+    @target = version("4.4.0", "PREPARE_FOR_SUBMISSION")
+    @api = API.new(@target)
+  end
+
+  def resolve(*versions, prepare: true)
+    AppStoreVersion.resolve(@api, app: "app", versions: versions, version: "4.4.0", prepare: prepare)
+  end
+
+  def test_exact_ios_version_takes_priority
+    existing = version("4.4.0", "REJECTED", id: "existing")
+    assert_same existing, resolve(version("4.4.0", "REJECTED", platform: "MAC_OS"), @withdrawn, existing)
+    assert_empty @api.mutations
+  end
+
+  def test_withdrawn_draft_is_renamed_in_place
+    output, = capture_io { assert_same @target, resolve(@withdrawn) }
+    %w[4.3.0 DEVELOPER_REJECTED 4.4.0].each { |value| assert_includes output, value }
+    assert_equal [[:patch, "/appStoreVersions/draft", {data: {
+      type: "appStoreVersions", id: "draft", attributes: {versionString: "4.4.0"}
+    }}]], @api.mutations
+  end
+
+  def test_multiple_editable_versions_cannot_mutate
+    other = {"id" => "other", "attributes" => {"platform" => "IOS", "versionString" => "4.2.0",
+      "appStoreState" => "METADATA_REJECTED"}}
+    assert_raises(RuntimeError) { resolve(@withdrawn, other) }
+    assert_empty @api.mutations
+  end
+
+  def test_only_creates_when_no_ios_draft_is_editable
+    assert_same @target, resolve(version("4.2.0", "READY_FOR_SALE"), version("4.4.0", "REJECTED", platform: "TV_OS"))
+    assert_equal [[:post, "/appStoreVersions", {data: {
+      type: "appStoreVersions", attributes: {platform: "IOS", versionString: "4.4.0", releaseType: "AFTER_APPROVAL"},
+      relationships: {app: {data: {type: "apps", id: "app"}}}
+    }}]], @api.mutations
+  end
+
+  def test_other_modes_never_rename_or_create
+    assert_nil resolve(@withdrawn, prepare: false)
+    assert_nil resolve(prepare: false)
+    assert_same @target, resolve(@target, prepare: false)
+    assert_empty @api.mutations
+  end
+
+  def test_only_version_can_vary_in_asset_reference
+    fields = {device: "iphone", locale: "en-US", filename: "iphone_01_home.png", checksum: "0123456789abcdef"}
+    reference = "MochiLog 4.4.0 iphone en-US iphone_01_home.png 0123456789abcdef"
+    assert AppStoreVersion.matching_asset_reference?(reference, **fields)
+    assert AppStoreVersion.matching_asset_reference?(reference.sub("4.4.0", "4.3.0"), **fields)
+    [nil, reference.sub("0123", "abcd"), reference.sub("iphone", "ipad"), reference.sub("en-US", "ja"),
+      reference.sub("home", "details"), reference.sub(".png", "Xpng"), reference.sub("4.4.0", "4.4.0 extra"),
+      "extra #{reference}", "#{reference}\n"].each do |invalid|
+      refute AppStoreVersion.matching_asset_reference?(invalid, **fields), invalid.inspect
+    end
+  end
+
+  def test_screenshots_and_creative_must_match_local_bytes_and_filename
+    {"iphone" => "iphone_01_home.png", "creative" => "header.png"}.each do |device, filename|
+      bytes = File.binread(File.expand_path("../fastlane/store-assets/#{device}/ja/#{filename}", __dir__))
+      fields = {device: device, locale: "ja", filename: filename}
+      reference = "MochiLog 4.3.0 #{device} ja #{filename} #{Digest::SHA256.hexdigest(bytes)[0, 16]}"
+      image = {"attributes" => {"fileName" => filename, "referenceName" => reference}}
+      AppStoreVersion.verify_asset!(image, **fields)
+      image["attributes"]["fileName"] = "other.png"
+      assert_raises(RuntimeError) { AppStoreVersion.verify_asset!(image, **fields) }
+      image["attributes"]["fileName"] = filename
+      bytes.setbyte(0, bytes.getbyte(0) ^ 1)
+      image["attributes"]["referenceName"] = "MochiLog 4.4.0 #{device} ja #{filename} #{Digest::SHA256.hexdigest(bytes)[0, 16]}"
+      assert_raises(RuntimeError) { AppStoreVersion.verify_asset!(image, **fields) }
+    end
+  end
+end
 
 class AppStoreReviewSubmissionTest < Minitest::Test
   class API

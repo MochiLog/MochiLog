@@ -1,12 +1,15 @@
 4.4.0
 
-• Confira a saúde da bateria com os novos widgets da Tela de Início e da Tela Bloqueada.
-• Use o app Atalhos ou a Siri para consultar os dados mais recentes da bateria ou abrir uma seção do MochiLog.
-• Os gráficos agora indicam quando o sistema operacional foi atualizado.
-• Altere o eixo horizontal para o número de ciclos e compare a saúde da bateria entre modelos.
+• Os novos widgets da Tela de Início e da Tela Bloqueada mostram o estado da bateria, um gráfico de evolução ou uma lista de vários dispositivos. Os widgets funcionam no iOS 16. A partir do iOS 17, edite um widget individual para escolher o dispositivo exibido.
+• Use a Siri e o app Atalhos para consultar o estado mais recente da bateria e a contagem de ciclos de cada dispositivo ou listar os dispositivos registrados. Novas ações abrem diretamente a aba Início, com os registros por dispositivo, ou a aba Análise.
+• Os gráficos de evolução agora indicam as atualizações do sistema operacional. Escolha Ciclos no eixo horizontal para comparar a saúde da bateria de diferentes modelos com a mesma contagem de ciclos.
 • Adicionamos português do Brasil, vietnamita, tailandês e turco. Agora o MochiLog está disponível em 12 idiomas.
 • Ao atualizar a lista de dispositivos automaticamente, o app tenta primeiro o espelho do site oficial. Se não conseguir acessá-lo, usa o GitHub.
 • Adicionamos links para o guia oficial e o suporte nos Ajustes.
 • Melhoramos o suporte ao chinês simplificado e tradicional.
+• Corrigimos a duplicação de registros durante a migração e a reanálise. Também melhoramos a atualização dos widgets e a sincronização de históricos longos com o Apple Watch.
 
-Experimente também os recursos da versão 4.3.0. O MochiLog reconhece as duas células da bateria do iPhone Duo e arquiva os logs de análise originais com alta compactação e sem perda de dados. Você pode refazer a análise, apagar logs individualmente ou exportá-los em um arquivo ZIP.
+Correções para testar nesta versão
+• Troque de app logo após importar um log e confira se os widgets e a Siri mostram o registro mais recente. Teste a sincronização manual no Apple Watch com um histórico longo.
+• Se você tem mais de um dispositivo do mesmo modelo, confira se as linhas e os marcadores de atualização do sistema aparecem separados por dispositivo. Após atualizar do iOS 16, verifique se há registros ausentes ou duplicados.
+• No iPhone Duo, confira as leituras das duas células. Tente refazer a análise dos logs compactados sem perda no dispositivo, apagá-los por dia, limitar o armazenamento e exportá-los em ZIP.

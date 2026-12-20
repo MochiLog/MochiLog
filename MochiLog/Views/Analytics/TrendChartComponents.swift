@@ -21,8 +21,8 @@ struct TrendChartSeries {
     _ points: [Point], by device: KeyPath<Point, String>, includeLast: Bool = true
   ) -> [Point] {
     let groups = Dictionary(grouping: points, by: { $0[keyPath: device] })
-    return names.flatMap { name -> [Point] in
-      let group = groups[name] ?? []
+    return groups.keys.sorted().flatMap { key -> [Point] in
+      let group = groups[key] ?? []
       let interval = max(1, group.count / 10)
       return group.enumerated().compactMap { index, point in
         index % interval == 0 || (includeLast && index == group.count - 1) ? point : nil
@@ -69,7 +69,7 @@ struct OSUpdateToggle: View {
       .font(.caption.weight(.semibold))
       .foregroundStyle(isOn ? Color.accentColor : Color.primary)
       .padding(.horizontal, 12)
-      .frame(minHeight: 40)
+      .frame(minHeight: 44)
       .background(tint.opacity(isOn ? 0.16 : 0.08), in: Capsule())
       .overlay(Capsule().strokeBorder(tint.opacity(isOn ? 0.5 : 0.3)))
       .contentShape(Capsule())
@@ -120,7 +120,7 @@ struct OSUpdateMarks: ChartContent {
     let markers = ChartAnalyticsEnhancements.osUpdateMarkers(
       from: records.compactMap { record in
         guard deviceColors[record.deviceName] != nil else { return nil }
-        return (record.logDate, record.deviceName, record.osVersion)
+        return (record.logDate, record.deviceName, record.chartTimelineKey, record.osVersion)
       },
       startDay: start, endDay: lastDay,
       badgesOverlap: { center($0) - center($1) < Self.badgeWidth + 3 })
@@ -138,6 +138,7 @@ struct OSUpdateMarks: ChartContent {
           .accessibilityHidden(true)
       }
       Text(badge.marker.shortLabel)
+        .accessibilityHidden(true)
         .font(.caption2.weight(.semibold).monospacedDigit())
         .fontWidth(badge.marker.shortLabel.count > 6 ? .condensed : .standard)
         .dynamicTypeSize(...DynamicTypeSize.large)
@@ -167,8 +168,9 @@ struct OSUpdateMarks: ChartContent {
           label(for: badge).offset(x: badge.offset)
         }
       } else {
-        // iOS 16 では横方向の自動補正を無効化できないため、位置調整はグラフに任せる。
-        rule.annotation(position: .top, spacing: 2) { label(for: badge) }
+        rule.annotation(position: .top, spacing: 2) {
+          label(for: badge).offset(x: badge.offset)
+        }
       }
     }
   }

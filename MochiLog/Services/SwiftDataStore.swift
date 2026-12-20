@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import SwiftData
 
@@ -177,7 +178,51 @@ final class SwiftDataStore: DataStore {
     modelContext.autosaveEnabled = false
 
     super.init(isICloudEnabled: iCloudEnabled)
+    migrateLegacyCoreDataStoreIfNeeded()
     refreshRecords()
+  }
+
+  /// iOS 16 のストアを読み取り専用で開き、保存に成功するまで次回の起動で再試行する。
+  func migrateLegacyCoreDataStoreIfNeeded(storeURL: URL? = nil, defaults: UserDefaults = .standard) {
+    let key = "hasMigratedCoreDataToSwiftData_v1"
+    guard !defaults.bool(forKey: key) else { return }
+    let url = storeURL ?? CoreDataStore.coreDataStoreURL()
+    do {
+      // 保護データにアクセスできない起動時は、ファイルがないと誤認しない。
+      do {
+        guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { return }
+      } catch CocoaError.fileReadNoSuchFile, CocoaError.fileNoSuchFile {
+        defaults.set(true, forKey: key)
+        return
+      }
+
+      let container = NSPersistentContainer(
+        name: "MochiLogCoreData", managedObjectModel: CoreDataStore.createManagedObjectModel())
+      let description = NSPersistentStoreDescription(url: url)
+      description.shouldInferMappingModelAutomatically = true
+      description.shouldMigrateStoreAutomatically = true
+      description.isReadOnly = true
+      description.shouldAddStoreAsynchronously = false
+      container.persistentStoreDescriptions = [description]
+      container.loadPersistentStores { _, error in
+        if let error { print("[SwiftDataStore] 旧ストアの読み込みに失敗: \(error)") }
+      }
+      guard !container.persistentStoreCoordinator.persistentStores.isEmpty else { return }
+
+      let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
+      request.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
+      let records = try container.viewContext.fetch(request)
+      var ids = Set(try modelContext.fetch(FetchDescriptor<SDBatteryRecord>()).compactMap(\.recordID))
+      // 既存の SwiftData 側を優先し、旧ストア内で重複する ID も一度だけ挿入する。
+      for record in records where ids.insert(record.recordID).inserted {
+        modelContext.insert(SDBatteryRecord(from: record.toBatteryRecord()))
+      }
+      try modelContext.save()
+      defaults.set(true, forKey: key)
+    } catch {
+      modelContext.rollback()
+      print("[SwiftDataStore] 旧ストアからの移行に失敗: \(error)")
+    }
   }
 
   /// インメモリ用（Preview / テスト）
@@ -398,8 +443,7 @@ final class SwiftDataStore: DataStore {
     guard !matches.isEmpty else { return 0 }
     for record in matches {
       record.deviceName = profile.name
-      record.designCapacity = profile.capacity
-      // Keep existing model identifiers and every measured field unchanged.
+      record.designCapacity = profile.capacity(for: record.productSku)
     }
     do {
       try modelContext.save()

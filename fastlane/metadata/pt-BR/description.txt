@@ -2,6 +2,8 @@ Com o MochiLog, você acompanha as mudanças na bateria usando arquivos de anál
 
 Confira a capacidade, a contagem de ciclos, a temperatura e outros dados disponíveis nos logs em gráficos e no histórico de cada dispositivo. Importe vários arquivos, selecione e apague registros em conjunto ou exporte e importe seus dados. Se ativar a sincronização do iCloud, você poderá compartilhar registros entre dispositivos que usam a mesma Conta Apple.
 
+Confira a saúde da bateria nos widgets da Tela de Início e da Tela Bloqueada ou consulte os dados mais recentes com a Siri e o app Atalhos. Os gráficos mostram quando o sistema foi atualizado e permitem comparar modelos com a mesma contagem de ciclos.
+
 Coleta automática de logs desde a versão 4.0.0
 Emparelhe o dispositivo com o app complementar para Mac ou Windows para receber, de forma criptografada, os arquivos de análise coletados diariamente pelo computador. A análise e a criação dos registros acontecem no dispositivo móvel. O app também aceita logs do Apple Watch armazenados no iPhone. A importação manual continua disponível sem computador.
 
@@ -16,4 +18,4 @@ Requisitos
 • Coleta no dispositivo: versão 17 ou posterior. O emparelhamento inicial sem computador exige a versão 27 ou posterior e o Modo de Desenvolvedor
 • Para a coleta diária, o dispositivo precisa estar desbloqueado e os dados de análise já devem ter sido gerados
 
-Disponível em japonês, inglês, chinês simplificado e tradicional, coreano, espanhol, francês e alemão. As contribuições são opcionais. As leituras são informativas e não substituem os diagnósticos da Apple nem as orientações sobre reparos e garantia.
+O MochiLog está disponível em 12 idiomas, incluindo japonês, inglês, chinês simplificado, chinês tradicional, coreano, espanhol, francês, alemão, português do Brasil, vietnamita, tailandês e turco. As contribuições são opcionais. As leituras são informativas e não substituem os diagnósticos da Apple nem as orientações sobre reparos e garantia.

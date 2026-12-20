@@ -243,6 +243,18 @@ private struct InfoPopoverContent: View {
   }
 }
 
+struct SingleCellBadge: View {
+  var body: some View {
+    Label(L10n.string("single_cell_badge", table: "Records"), systemImage: "exclamationmark.circle")
+      .font(.caption.weight(.medium))
+      .foregroundStyle(.orange)
+      .padding(.horizontal, 7)
+      .padding(.vertical, 2)
+      .background(Color.orange.opacity(0.12), in: Capsule())
+      .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
 struct RecordRowView: View {
   let record: BatteryRecord
   var accentColor: Color = AppSettings.shared.accentColor.color
@@ -277,13 +289,7 @@ struct RecordRowView: View {
   @ViewBuilder
   private var singleCellBadge: some View {
     if record.isLikelySingleCellPartialRecord {
-      Label(L10n.string("single_cell_badge", table: "Records"), systemImage: "exclamationmark.circle")
-        .font(.caption.weight(.medium))
-        .foregroundStyle(.orange)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 2)
-        .background(Color.orange.opacity(0.12), in: Capsule())
-        .fixedSize(horizontal: false, vertical: true)
+      SingleCellBadge()
     }
   }
 
@@ -467,10 +473,8 @@ struct RecordDetailView: View {
   }
 
   @EnvironmentObject private var dataStore: DataStore
-  @State private var shareImage: Image?
   @State private var sharePayload: SharePayload?
   @State private var isGeneratingImage = false
-  @State private var cachedChartImage: UIImage?
 
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -1158,12 +1162,7 @@ struct RecordDetailView: View {
         Button {
           Task {
             isGeneratingImage = true
-            let image: UIImage?
-            if let cached = cachedChartImage {
-              image = cached
-            } else {
-              image = await generateChartImageAsync()
-            }
+            let image = await generateChartImageAsync()
             isGeneratingImage = false
             shareContent(text: generateShareText(), image: image)
           }
@@ -1317,7 +1316,8 @@ struct RecordDetailView: View {
     if let firstUse = record.firstUseDate {
       let calendar = Calendar.current
       let components = calendar.dateComponents([.day], from: firstUse, to: record.logDate)
-      if let days = components.day {
+      if let elapsed = components.day {
+        let days = max(0, elapsed)
         text += "\(L10n.string("share_usage_period", table: "Records")): "
 
         if days >= 365 {
@@ -1372,7 +1372,8 @@ struct RecordDetailView: View {
   @MainActor
   private func generateChartImageAsync() async -> UIImage? {
     let deviceName = record.deviceName
-    let rawDeviceRecords = dataStore.fetchRecords(for: deviceName)
+    // サンプルは永続化されないため、同名の実機の履歴を混ぜず表示中の一件を描画する。
+    let rawDeviceRecords = appSettings.showingSampleData ? [record] : dataStore.fetchRecords(for: deviceName)
     let anomalousIDs = StaleCarryoverRecords.anomalousRegressionRecordIDs(in: rawDeviceRecords)
     let deviceRecords =
       anomalousIDs.isEmpty
@@ -1444,7 +1445,7 @@ struct RecordDetailView: View {
     return ShareChartRenderer.render(
       points: points, tint: UIColor(appSettings.accentColor.color),
       isDark: colorScheme == .dark, scale: displayScale,
-      locale: Locale(identifier: L10n.language))
+      locale: L10n.locale)
   }
 
   // 共有処理
@@ -1455,7 +1456,7 @@ struct RecordDetailView: View {
     }
     items.append(text)
 
-    sharePayload = SharePayload(items: items, thumbnailImage: cachedChartImage)
+    sharePayload = SharePayload(items: items, thumbnailImage: image)
   }
 
   // Local helper that uses accent color for 'good' state when available

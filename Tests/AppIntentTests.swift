@@ -78,6 +78,7 @@ nonisolated extension WidgetBatterySnapshot {
       choices.map(\.id) == [name, older.deviceName] && choices.map(\.localizedName) == names)
     precondition(states.map(\.id) == [name, older.deviceName] && states.map(\.deviceName) == names)
     precondition(names == [display, DeviceNameLocalizer.localizedName(for: older.deviceName)])
+    precondition(names[1] == L10n.string("magsafe_battery_name", table: "Localizable"))
     precondition(states[0].healthPercent == 90.25 && states[0].capacityMAh == 1345)
 
     // 小数点以下の境界値は表示時だけ丸める。

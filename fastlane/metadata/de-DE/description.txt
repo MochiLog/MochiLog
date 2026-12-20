@@ -2,6 +2,8 @@ Mit MochiLog verfolgst du anhand der Analysedateien von iPhone, iPad und Apple W
 
 Im Verlauf und in den Diagrammen für jedes Gerät siehst du Kapazität, Ladezyklen, Temperatur und weitere verfügbare Protokolldaten. Du kannst mehrere Dateien importieren, mehrere Einträge auf einmal auswählen und löschen sowie deine Daten exportieren und importieren. Mit der optionalen iCloud-Synchronisierung teilst du Einträge zwischen Geräten mit demselben Apple Account.
 
+Prüfe den Batteriezustand mit Widgets auf dem Home- und Sperrbildschirm oder rufe die neuesten Werte über Siri und Kurzbefehle ab. Im Diagramm siehst du, wann das Betriebssystem aktualisiert wurde, und kannst Modelle bei gleicher Anzahl an Ladezyklen vergleichen.
+
 Automatische Protokollerfassung seit Version 4.0.0
 Kopple dein Gerät mit der Begleit-App für Mac oder Windows. So erhältst du die täglich vom Computer erfassten Analysedateien verschlüsselt. Dein Mobilgerät wertet sie aus und erstellt die Einträge. Auch auf dem iPhone gespeicherte Protokolle der Apple Watch werden unterstützt. Der manuelle Import ist weiterhin ohne Computer möglich.
 
@@ -16,4 +18,4 @@ Voraussetzungen
 • Erfassung auf dem Gerät: ab Version 17. Für die erste Kopplung ohne Computer sind Version 27 oder neuer und der Entwicklermodus erforderlich
 • Für die tägliche Erfassung muss das Gerät entsperrt sein und bereits Analysedaten erzeugt haben
 
-Verfügbar auf Deutsch, Japanisch, Englisch, Chinesisch (vereinfacht und traditionell), Koreanisch, Spanisch und Französisch. Trinkgelder sind freiwillig. Die Messwerte dienen zur Orientierung und ersetzen weder die Diagnose von Apple noch Hinweise zu Reparatur und Garantie.
+MochiLog ist in 12 Sprachen verfügbar, darunter Japanisch, Englisch, vereinfachtes Chinesisch, traditionelles Chinesisch, Koreanisch, Spanisch, Französisch, Deutsch, brasilianisches Portugiesisch, Vietnamesisch, Thailändisch und Türkisch. Trinkgelder sind freiwillig. Die Messwerte dienen zur Orientierung und ersetzen weder die Diagnose von Apple noch Hinweise zu Reparatur und Garantie.

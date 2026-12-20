@@ -1,14 +1,17 @@
 import AppIntents
 import Foundation
 
+#if canImport(UIKit)
+  import UIKit
+#endif
+
 #if canImport(WidgetKit)
   import WidgetKit
 #endif
 
 @MainActor
 enum WidgetSnapshotWriter {
-  private static var pendingSync: Task<Void, Never>?
-  private static var currentWrite: Task<Void, Never>?
+  private static let queue = WidgetSnapshotWriteQueue()
   // 初回は既存ファイルにも保護属性を適用し、保存に成功するまで再試行できるようにする。
   private static var lastSnapshot: WidgetBatterySnapshot?
 
@@ -26,20 +29,44 @@ enum WidgetSnapshotWriter {
   ) {
     guard !isTestRun else { return }
 
-    pendingSync?.cancel()
-    pendingSync = Task {
-      do {
-        try await Task.sleep(for: .milliseconds(250))
-      } catch { return }
-      // 開始済みの保存は中断せず、完了後に最新の要求だけを処理する。
-      await currentWrite?.value
-      guard !Task.isCancelled else { return }
-      pendingSync = nil
-      currentWrite = Task {
-        await write(records: records, settings: settings, language: language)
-      }
+    queue.schedule {
+      await write(records: records, settings: settings, language: language)
     }
   }
+
+  static func flush() async {
+    await queue.flush()
+  }
+
+  #if canImport(UIKit)
+    static func flushForBackground() {
+      guard !isTestRun else { return }
+      let protection = BackgroundFlush()
+      Task {
+        defer { protection.end() }
+        await flush()
+      }
+    }
+
+    /// 期限切れと保存完了が競合しても、実行時間は一度だけ返す。
+    @MainActor
+    private final class BackgroundFlush {
+      private var identifier = UIBackgroundTaskIdentifier.invalid
+
+      init() {
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "WidgetSnapshotFlush") {
+          [weak self] in self?.end()
+        }
+      }
+
+      func end() {
+        guard identifier != .invalid else { return }
+        let active = identifier
+        identifier = .invalid
+        UIApplication.shared.endBackgroundTask(active)
+      }
+    }
+  #endif
 
   private static func write(
     records: [BatteryRecord], settings: AppSettings?, language: String?

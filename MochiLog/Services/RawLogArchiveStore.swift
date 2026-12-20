@@ -414,12 +414,12 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
   }
 
   func forEachEntryByBucket(
-    ids: Set<String>? = nil, shouldCancel: () -> Bool = { false },
+    ids: Set<String>? = nil, allowMissing: Bool = false, shouldCancel: () -> Bool = { false },
     handler: (RawLogArchiveEntry, Data) throws -> Void
   ) throws {
     try operations.withLock {
       let all = entries
-      if let ids, !ids.isSubset(of: all.map(\.id)) { throw ArchiveFailure.missing }
+      if !allowMissing, let ids, !ids.isSubset(of: all.map(\.id)) { throw ArchiveFailure.missing }
       let groups = Dictionary(grouping: all, by: \.bucketKey)
       for key in groups.keys.sorted() {
         try visit(groups[key]!, ids: ids, cancelled: shouldCancel, handler: handler)
@@ -540,32 +540,41 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
       #if RAW_LOG_ARCHIVE_TEST
         checkpoint?("index")
       #endif
-      if let backup { try? files.removeItem(at: backup) }
-      if kept.isEmpty { try files.removeItem(at: target) }
+      if let backup { try? removeIfPresent(backup) }
+      if kept.isEmpty { try removeIfPresent(target) }
       for entry in bucket where entry.storage == .staging {
-        try files.removeItem(at: fileURL(entry))
+        try removeIfPresent(fileURL(entry))
       }
     }
   }
 
+  private func removeIfPresent(_ url: URL) throws {
+    if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
+  }
+
   func deleteEntries(ids: Set<String>, shouldCancel: () -> Bool = { false }) throws {
     try operations.withLock {
-      let all = entries
-      let singles = all.filter { $0.storage == .staging && ids.contains($0.id) }
-      if !singles.isEmpty {
-        try state.withLock {
-          if shouldCancel() { throw CancellationError() }
-          var next = index
-          for entry in singles { next.removeValue(forKey: entry.id) }
-          try commit(next)
-          for entry in singles { try files.removeItem(at: fileURL(entry)) }
-        }
+      try deleteEntriesLocked(ids: ids, shouldCancel: shouldCancel)
+    }
+  }
+
+  /// 呼び出し元で operations を取得し、容量確認と削除の間の書き込みを防ぐ。
+  private func deleteEntriesLocked(ids: Set<String>, shouldCancel: () -> Bool) throws {
+    let all = entries
+    let singles = all.filter { $0.storage == .staging && ids.contains($0.id) }
+    if !singles.isEmpty {
+      try state.withLock {
+        if shouldCancel() { throw CancellationError() }
+        var next = index
+        for entry in singles { next.removeValue(forKey: entry.id) }
+        try commit(next)
+        for entry in singles { try removeIfPresent(fileURL(entry)) }
       }
-      let packed = all.filter { $0.storage == .pack }
-      for (key, bucket) in Dictionary(grouping: packed, by: \.bucketKey)
-      where bucket.contains(where: { ids.contains($0.id) }) {
-        try rebuild(key, bucket: bucket, deleting: ids, cancelled: shouldCancel)
-      }
+    }
+    let packed = all.filter { $0.storage == .pack }
+    for (key, bucket) in Dictionary(grouping: packed, by: \.bucketKey)
+    where bucket.contains(where: { ids.contains($0.id) }) {
+      try rebuild(key, bucket: bucket, deleting: ids, cancelled: shouldCancel)
     }
   }
 
@@ -594,19 +603,44 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
       ? Calendar(identifier: .gregorian).date(byAdding: .month, value: -retentionMonths, to: now)
       : nil
     let limit = min(max(0, limitMB), Int.max / 1_048_576) * 1_048_576
-    let snapshot = entries
+    try operations.withLock {
+      var snapshot = entries
+      var measuredBytes: Int?
+      // 各回で少なくとも 1 件減るため、開始時の件数を上限にして新しい原本の一括削除を避ける。
+      for _ in snapshot.indices {
+        let ids = try pruningCandidates(
+          snapshot, cutoff: cutoff, limit: limit, measuredBytes: measuredBytes,
+          shouldCancel: shouldCancel)
+        guard !ids.isEmpty else { return }
+        try deleteEntriesLocked(ids: ids, shouldCancel: shouldCancel)
+        guard limit > 0 else { return }
+        if shouldCancel() { throw CancellationError() }
+        // 共有辞書で再圧縮したパックの実サイズは、削除前の按分値からは決まらない。
+        let summary = storageSummary()
+        guard summary.count > 0, summary.compressedBytes > limit else { return }
+        measuredBytes = summary.compressedBytes
+        snapshot = entries
+      }
+    }
+  }
+
+  private func pruningCandidates(
+    _ snapshot: [RawLogArchiveEntry], cutoff: Date?, limit: Int, measuredBytes: Int?,
+    shouldCancel: () -> Bool
+  ) throws -> Set<String> {
     var idsToDelete = Set<String>()
     var candidates: [Int] = []
-    var remaining = 0
+    var remaining = measuredBytes ?? 0
     for (offset, entry) in snapshot.enumerated() {
       if shouldCancel() { throw CancellationError() }
       if let cutoff, entry.logDate < cutoff {
         idsToDelete.insert(entry.id)
       } else if limit > 0 {
-        // 月別パックの各項目には実サイズの按分値が記録されている。
-        let (total, overflow) = remaining.addingReportingOverflow(entry.compressedBytes)
-        guard !overflow else { throw ArchiveFailure.corrupt }
-        remaining = total
+        if measuredBytes == nil {
+          let (total, overflow) = remaining.addingReportingOverflow(entry.compressedBytes)
+          guard !overflow else { throw ArchiveFailure.corrupt }
+          remaining = total
+        }
         candidates.append(offset)
       }
     }
@@ -632,9 +666,7 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
         idsToDelete.insert(entry.id)
       }
     }
-    if !idsToDelete.isEmpty {
-      try deleteEntries(ids: idsToDelete, shouldCancel: shouldCancel)
-    }
+    return idsToDelete
   }
 
   func storageSummary() -> RawLogArchiveSummary {
@@ -913,7 +945,7 @@ nonisolated final class RawLogArchiveStorage: @unchecked Sendable {
       maintenance = Task {
         defer {
           maintenance = nil
-          if requested { scheduleMaintenance() }
+          if requested && !Task.isCancelled { scheduleMaintenance() }
         }
         while requested && !Task.isCancelled {
           requested = false

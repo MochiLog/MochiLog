@@ -80,6 +80,7 @@ struct DevicePickerView: View {
         .accessibilityLabel(Text(L10n.string("select_a_device", table: "Analytics")))
         .accessibilityValue(selectedDeviceDisplayName)
         .frame(minHeight: 44)
+        .dismissSheetsOnExternalNavigation($isShowingDevicePicker)
         .sheet(isPresented: $isShowingDevicePicker) {
           NavigationStack {
             List {

@@ -9,6 +9,9 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
   static let shared = WatchConnectivityManager()
 
+  /// 画面を開いていない状態でもアプリと同じストアを参照する。
+  var fallbackStoreProvider: (@MainActor () -> DataStore)?
+
   // MARK: - Published プロパティ
 
   /// Watchアプリが到達可能かどうか
@@ -24,9 +27,10 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
   /// deliveryQueue 専用のスナップショット保持状態（MainActor 分離を侵害しないよう分離）
   private nonisolated final class DeliveryState: @unchecked Sendable {
-    var pendingSnapshot: WatchRecordSnapshot<WatchBatteryRecord>?
-    var cachedRecordsData: Data?
-    var reconciledWithActivatedContext = false
+    private let lastFileDateKey = "watchLastFileSyncTimestamp"
+    private(set) var pendingSnapshot: WatchRecordSnapshot<WatchBatteryRecord>?
+    private var cachedRecordsData: Data?
+    private var reconciledWithActivatedContext = false
     let snapshotEncoder: JSONEncoder = {
       let encoder = JSONEncoder()
       encoder.dateEncodingStrategy = .iso8601
@@ -43,22 +47,39 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       return encoded
     }
 
-    func snapshotContext(fallbackSession: WCSession? = nil) throws -> [String: Any]? {
+    func snapshotContext() throws -> [String: Any]? {
       if let pendingSnapshot, let encoded = try encodedPendingRecords() {
         return pendingSnapshot.context(
           encodedRecords: encoded,
           appLanguage: UserDefaults.standard.string(forKey: L10n.preferenceKey) ?? "system")
       }
-      // バックグラウンド起動直後など DataStore 未構築時は、前回送信済みの applicationContext をフォールバック返却する
-      if let context = fallbackSession?.applicationContext,
-        context["records"] is Data || context["recordsLZFSE"] is Data
-      {
-        return context
-      }
       return nil
     }
 
-    /// 65KB を超える大容量スナップショットを transferFile 経由で送信する
+    func replyToSyncRequest(_ replyHandler: @escaping ([String: Any]) -> Void) {
+      do {
+        guard let context = try snapshotContext() else {
+          replyHandler(["error": "No data available"])
+          return
+        }
+        let byteCount = WatchRecordSnapshot<WatchBatteryRecord>.payloadByteCount(in: context)
+        if byteCount > WatchRecordSnapshot<WatchBatteryRecord>.inlinePayloadLimitBytes {
+          // 56KB 超時は replyHandler で失敗させず transferFile で本体を送る
+          if transferPendingSnapshotFile(via: .default) {
+            replyHandler(["transferringFile": true])
+          } else {
+            replyHandler(["error": "No data available"])
+          }
+          return
+        }
+        replyHandler(context)
+      } catch {
+        print("[WatchConnectivity] Could not encode the current snapshot: \(error)")
+        replyHandler(["error": "No data available"])
+      }
+    }
+
+    /// 56KB を超える大容量スナップショットを transferFile 経由で送信する
     @discardableResult
     func transferPendingSnapshotFile(via session: WCSession) -> Bool {
       guard let pendingSnapshot, let encoded = try? encodedPendingRecords() else { return false }
@@ -93,6 +114,7 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
         }
         if let syncDate = pendingSnapshot.syncTimestamp {
           metadata["syncDate"] = syncDate
+          UserDefaults.standard.set(syncDate, forKey: lastFileDateKey)
         }
         session.transferFile(fileURL, metadata: metadata)
         print(
@@ -106,24 +128,38 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       }
     }
 
-    /// WCSession アクティベート完了後に既存 applicationContext と同一内容なら元の syncTimestamp を引き継ぐ
-    func reconcileWithActivatedSession(_ session: WCSession) {
-      guard !reconciledWithActivatedContext else { return }
+    /// ファイル転送前と同じ件数・内容に戻っても、古いインライン送信日時は再利用しない。
+    private func activatedSnapshot() -> WatchRecordSnapshot<WatchBatteryRecord>? {
+      guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return nil }
       reconciledWithActivatedContext = true
-      guard let pending = pendingSnapshot,
-        let existing = try? WatchRecordSnapshot<WatchBatteryRecord>(
-          context: session.applicationContext),
-        existing.syncTimestamp != nil,
-        pending.hasSameContent(as: existing)
-      else { return }
-      pendingSnapshot = existing
+      let context = WCSession.default.applicationContext
+      guard let date = context["syncDate"] as? TimeInterval,
+        date >= UserDefaults.standard.double(forKey: lastFileDateKey)
+      else { return nil }
+      return try? WatchRecordSnapshot(context: context)
+    }
+
+    @discardableResult
+    func capture(_ records: [WatchBatteryRecord], isSampleMode: Bool, analysisDataSource: String) -> Bool {
+      let snapshot = WatchRecordSnapshot.capture(
+        records, isSampleMode: isSampleMode, analysisDataSource: analysisDataSource,
+        after: pendingSnapshot ?? activatedSnapshot(), now: Date().timeIntervalSince1970)
+      if let pendingSnapshot, snapshot.hasSameContent(as: pendingSnapshot) { return false }
+      pendingSnapshot = snapshot
+      cachedRecordsData = nil
+      return true
     }
 
     func deliverPendingSnapshot() {
       guard WCSession.isSupported() else { return }
       let session = WCSession.default
       guard session.activationState == .activated, session.isWatchAppInstalled else { return }
-      reconcileWithActivatedSession(session)
+      // アクティベート前に作成した分も、同じ内容の再送なら元の日時を保つ。
+      if !reconciledWithActivatedContext, let pending = pendingSnapshot,
+        let existing = activatedSnapshot(), pending.hasSameContent(as: existing)
+      {
+        pendingSnapshot = existing
+      }
       do {
         guard let context = try snapshotContext() else { return }
         let byteCount = WatchRecordSnapshot<WatchBatteryRecord>.payloadByteCount(in: context)
@@ -170,38 +206,36 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     print("[WatchConnectivity] セッションをアクティベート中...")
   }
 
-  /// Capture the published record contents in source order. Encoding and transfer
-  /// share one serial queue with manual replies.
+  /// サンプル表示中は手動同期でも実データを送らない。
+  private func fallbackSnapshot() -> (
+    records: [WatchBatteryRecord], isSampleMode: Bool, analysisDataSource: String
+  ) {
+    let settings = AppSettings.shared
+    let sample = settings.showingSampleData
+    let source = settings.analysisDataSource.rawValue
+    let records: [BatteryRecord]
+    if sample {
+      records = SampleDataProvider.generateSampleRecords()
+    } else {
+      let store = fallbackStoreProvider?() ?? DataStore.create(
+        iCloudEnabled: AppDistribution.supportsICloudSync && settings.iCloudSyncEnabled)
+      records = store.recordsDescending
+    }
+    return (records.map { WatchBatteryRecord(from: $0, analysisDataSource: source) }, sample, source)
+  }
+
+  /// 通常送信と手動同期のエンコードと転送を同じ直列キューで行う。
   func sendRecordsToWatch(
     _ records: [BatteryRecord],
     isSampleMode: Bool,
-    analysisDataSource: String = AppSettings.shared.analysisDataSource.rawValue
+    analysisDataSource: String
   ) {
-    let watchRecords = records.map { WatchBatteryRecord(from: $0) }
+    let watchRecords = records.map { WatchBatteryRecord(from: $0, analysisDataSource: analysisDataSource) }
     let state = deliveryState
     deliveryQueue.async {
-      // 未アクティベート時に空の applicationContext を参照して毎回 syncTimestamp が更新されるのを防ぐ
-      let existingContext: [String: Any]
-      if WCSession.isSupported(), WCSession.default.activationState == .activated {
-        existingContext = WCSession.default.applicationContext
-        state.reconciledWithActivatedContext = true
-      } else {
-        existingContext = [:]
+      if state.capture(watchRecords, isSampleMode: isSampleMode, analysisDataSource: analysisDataSource) {
+        state.deliverPendingSnapshot()
       }
-      let previous =
-        state.pendingSnapshot
-        ?? (try? WatchRecordSnapshot<WatchBatteryRecord>(context: existingContext))
-      let snapshot = WatchRecordSnapshot.capture(
-        watchRecords,
-        isSampleMode: isSampleMode,
-        analysisDataSource: analysisDataSource,
-        after: previous,
-        now: Date().timeIntervalSince1970
-      )
-      if let pending = state.pendingSnapshot, snapshot.hasSameContent(as: pending) { return }
-      state.pendingSnapshot = snapshot
-      state.cachedRecordsData = nil
-      state.deliverPendingSnapshot()
     }
   }
 
@@ -304,27 +338,24 @@ extension WatchConnectivityManager: WCSessionDelegate {
     }
 
     let state = deliveryState
-    deliveryQueue.async {
-      let session = WCSession.default
-      do {
-        guard let context = try state.snapshotContext(fallbackSession: session) else {
-          replyHandler(["error": "No data available"])
-          return
-        }
-        let byteCount = WatchRecordSnapshot<WatchBatteryRecord>.payloadByteCount(in: context)
-        if byteCount > WatchRecordSnapshot<WatchBatteryRecord>.inlinePayloadLimitBytes {
-          // 65KB 超時は replyHandler で失敗させず transferFile で本体を送る
-          if state.transferPendingSnapshotFile(via: session) {
-            replyHandler(["transferringFile": true])
-          } else {
-            replyHandler(["error": "No data available"])
+    let queue = deliveryQueue
+    queue.async {
+      if state.pendingSnapshot != nil {
+        state.replyToSyncRequest(replyHandler)
+        return
+      }
+      // 画面が未生成のコールド起動では、古い送信済みコンテキストに頼らずストアから取得する。
+      Task { @MainActor in
+        let snapshot = self.fallbackSnapshot()
+        queue.async {
+          // 取得中に通常の送信が始まった場合は、そちらを優先する。
+          if state.pendingSnapshot == nil {
+            state.capture(
+              snapshot.records, isSampleMode: snapshot.isSampleMode,
+              analysisDataSource: snapshot.analysisDataSource)
           }
-          return
+          state.replyToSyncRequest(replyHandler)
         }
-        replyHandler(context)
-      } catch {
-        print("[WatchConnectivity] Could not encode the current snapshot: \(error)")
-        replyHandler(["error": "No data available"])
       }
     }
   }

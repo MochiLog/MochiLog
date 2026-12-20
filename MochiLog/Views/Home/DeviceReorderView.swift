@@ -5,11 +5,18 @@ struct DeviceReorderView: View {
   @State var items: [String]
   var onSave: ([String]) -> Void
 
+  /// 一覧と編集画面で同じ順序を使い、新しく追加された機種は末尾に並べる。
+  static func orderedItems(_ names: some Sequence<String>, order: [String]) -> [String] {
+    var remaining = Set(names)
+    let registered = order.filter { remaining.remove($0) != nil }
+    return registered + remaining.sorted()
+  }
+
   var body: some View {
     NavigationStack {
       List {
         ForEach(items, id: \.self) { item in
-          Text(item)
+          Text(DeviceLibrary.localizedName(for: item))
         }
         .onMove(perform: move)
       }

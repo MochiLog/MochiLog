@@ -34,10 +34,22 @@ run_group "cloud-sharing-and-identity" bash -c '
   bash scripts/test-log-source-identity-store.sh
 '
 run_group "selected-record-deletion" bash scripts/test-selected-record-deletion.sh
+run_group "store-upgrade" bash scripts/test-store-upgrade.sh
+run_group "batch-log-parser" bash -c '
+  set -euo pipefail
+  bash scripts/test-batch-log-parser.sh
+  bash scripts/test-shared-import.sh
+'
+run_group "watch-sync" bash -c '
+  set -euo pipefail
+  bash scripts/test-watch-records.sh
+  bash scripts/test-watch-connectivity.sh
+'
 run_group "raw-log-archive" bash scripts/test-raw-log-archive.sh
 run_group "device-catalog-and-share-extension" bash -c '
   set -euo pipefail
   bash scripts/test-device-library.sh
+  bash scripts/test-device-profiles.sh
   bash scripts/test-device-catalog.sh
   bash scripts/device-catalog.sh verify device-catalog/catalog.signed.json device-catalog/catalog.json
   python3 scripts/check-share-extension.py

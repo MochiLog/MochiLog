@@ -22,18 +22,25 @@ struct SharedImportQueueTests {
       let imports = SharedImportQueue(now: { now })
       AppSettings.shared.selectedTabIndex = tab
       imports.preserveExternalTab(tab)
-      imports.enqueue(first)
-      assert(AppSettings.shared.selectedTabIndex == tab, "単件受信で外部遷移を上書きしない")
+      imports.enqueue(first, passiveInbox: true)
+      assert(AppSettings.shared.selectedTabIndex == tab, "受動的な受信箱回収は外部遷移を優先する")
       imports.enqueueBatch([(second, nil)])
-      assert(AppSettings.shared.selectedTabIndex == tab, "一括受信で外部遷移を上書きしない")
+      assert(AppSettings.shared.selectedTabIndex == 0, "Mac 転送では直後でもホームに戻る")
       assert(imports.revision == 2 && imports.begin() && imports.takeNext() == [first, second])
       imports.acknowledge(first)
       imports.acknowledge(second)
       imports.finish()
-      now = now.addingTimeInterval(3)
-      imports.enqueueBatch([(third, nil)])
-      assert(AppSettings.shared.selectedTabIndex == 0, "後から届いた共有では通常どおりホームに戻る")
+      AppSettings.shared.selectedTabIndex = tab
+      imports.preserveExternalTab(tab)
+      imports.enqueue(third)
+      assert(AppSettings.shared.selectedTabIndex == 0, "明示的に開いたファイルは抑制しない")
       imports.acknowledge(third)
+      AppSettings.shared.selectedTabIndex = tab
+      imports.preserveExternalTab(tab)
+      now = now.addingTimeInterval(2)
+      imports.enqueue(first, passiveInbox: true)
+      assert(AppSettings.shared.selectedTabIndex == 0, "2 秒後は受信箱回収でもホームに戻る")
+      imports.acknowledge(first)
     }
     AppSettings.shared.selectedTabIndex = 2
     assert(!queue.begin())
@@ -121,7 +128,15 @@ struct SharedImportQueueTests {
     assert(!queue.begin())
     queue.resumeIfPaused()
     assert(queue.begin() && queue.takeNext() == interrupted)
-    queue.releaseForRetry(first)
+    // 先頭だけ確定後に 2 件目の保管が中断された場合は、その原本と個体 ID を残す。
+    let pendingDevice = queue.physicalDeviceID(for: second)
+    queue.acknowledge(first)
+    queue.pause(remaining: interrupted[1...])
+    queue.finish()
+    assert(!queue.begin())
+    queue.resumeIfPaused()
+    assert(queue.begin() && queue.takeNext() == [second])
+    assert(pendingDevice != nil && queue.physicalDeviceID(for: second) == pendingDevice)
     queue.releaseForRetry(second)
     queue.finish()
 

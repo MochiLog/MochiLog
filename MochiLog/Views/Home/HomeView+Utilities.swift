@@ -32,10 +32,9 @@ extension HomeView {
   ) -> BatteryRecord {
     let logDate = result.logDate ?? Date()
     let modelCodeUsed = deviceModelCodeOverride ?? result.deviceModelCode
-    let designCapacityUsed =
-      DeviceProfileStore.shared.capacityVariant(for: deviceName, productSku: result.productSku)?
-      .capacity
-      ?? designCapacityOverride ?? result.designCapacity ?? 0
+    let selectedCapacity = DeviceProfileStore.shared.selectedCapacity(
+      for: deviceName, productSku: result.productSku, override: designCapacityOverride)
+    let designCapacityUsed = selectedCapacity ?? result.designCapacity ?? 0
     let reviewID: UUID? = pendingBatchReview.flatMap { pending in
       guard let origin = pendingSourcePhysicalDeviceID,
         pending.signature.physicalDeviceID == origin
@@ -83,7 +82,7 @@ extension HomeView {
     )
 
     // 診断結果が未設定、または手動機種選択等で設計容量が上書きされた場合は選択機種の設計容量で再計算する
-    if (record.diagnosticResult == nil || designCapacityOverride != nil)
+    if (record.diagnosticResult == nil || selectedCapacity != nil)
       && designCapacityUsed > 0 && record.rawCapacity > 0
     {
       let rawRatio = (Double(record.rawCapacity) / Double(designCapacityUsed)) * 100.0

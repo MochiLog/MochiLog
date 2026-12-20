@@ -80,7 +80,16 @@ struct BatchLogParserTests {
       assert(parse(small, excluded).batteryCells.isEmpty)
     }
     let staleSmall = small.replacingOccurrences(of: "1797616108", with: "1797529708")
-    assert(parse(staleSmall, stale).batteryCells.isEmpty)
+    let replay = parse(staleSmall, stale.replacingOccurrences(of: "1797529708", with: "1797529710"))
+    assert(replay.isStaleCachedMeasurement && replay.batteryCells.count == 2)
+    assert(replay.nominalCapacity == 4986 && replay.rawCapacity == 5031)
+    assert(replay.logDate == Date(timeIntervalSince1970: 1_797_552_000))
+    assert(replay.measurementUpdateDate == Date(timeIntervalSince1970: 1_797_529_710))
+    // 1 秒差でも UTC の日付が異なるキャッシュは合算しない。
+    let midnight = staleSmall.replacingOccurrences(of: "1797529708", with: "1797465600")
+    let previous = stale.replacingOccurrences(of: "1797529708", with: "1797465599")
+    assert(parse(midnight, previous).batteryCells.isEmpty)
+    assert(parse(staleSmall, stale.replacingOccurrences(of: "1797529708", with: "1797443308")).batteryCells.isEmpty)
     let olderEvent = "BatteryConfigValueHistogramFinal_V1"
     let physicalRows = [small, large].map {
       $0.replacingOccurrences(of: "BatteryConfigValueHistogramFinal_V2", with: olderEvent)
@@ -111,7 +120,38 @@ struct BatchLogParserTests {
     print("PASS: 複数セルの合算、単セルとキャッシュの分離、鮮度判定、内訳の JSON 往復")
   }
 
+  @MainActor static func testCapacityValidation() {
+    let header = #"{"timestamp":"2026-12-19T00:00:00Z"}"#
+    let accessory = """
+      {"hardwareModel":"iPhone18,4","name":"BatteryConfigValueHistogramFinal_V2","message":{"last_value_CycleCount":12,"last_value_NominalChargeCapacity":3400,"last_value_AppleRawMaxCapacity":0,"last_value_UpdateTime":1797616108}}
+      """
+    let parsed = LogParser.parse(text: header + "\n" + accessory)
+    assert(parsed.isMagSafeBatteryCandidate && parsed.failureDescription == nil && !parsed.hasErrorSaved)
+    assert(parsed.rawRatio == nil && parsed.diagnosticResult == nil && !parsed.isCapacityMismatch)
+    for extra in [#","last_value_MinimumQmax":3000"#, #","last_value_DOFU":1795651200"#] {
+      let invalid = accessory.replacingOccurrences(of: "}}", with: extra + "}}")
+      assert(LogParser.parse(text: header + "\n" + invalid).failureDescription != nil)
+    }
+    let phone = """
+      {"hardwareModel":"iPhone18,4","name":"BatteryShutdownHistogram","message":{"last_value_CycleCount":42,"last_value_NominalChargeCapacity":3400,"last_value_AppleRawMaxCapacity":3500,"last_value_UpdateTime":1797529708}}
+      """
+    for rows in [[phone, accessory], [accessory, phone]] {
+      let mixed = LogParser.parse(text: ([header] + rows).joined(separator: "\n"))
+      assert(mixed.rawCapacity == 3500 && mixed.isStaleCachedMeasurement)
+    }
+    func mismatch(_ capacity: Int, threshold: Double = 10) -> Bool {
+      let row = phone.replacingOccurrences(of: "3400", with: String(capacity))
+      return LogParser.parse(text: header + "\n" + row, validationThreshold: threshold).isCapacityMismatch
+    }
+    assert(!mismatch(3400) && !mismatch(400) && !mismatch(40000))
+    assert(mismatch(399) && mismatch(40001))
+    assert(!mismatch(2000, threshold: 2) && mismatch(1999, threshold: 2))
+    assert(!mismatch(4000, threshold: 0))
+    print("PASS: MagSafe の判別、実測行の優先、容量倍率の上下限")
+  }
+
   @MainActor static func main() throws {
+    testCapacityValidation()
     testBatteryPacks()
     for (value, expectedRAM) in [
       ("8", "8 GB"), ("7.5", "7.5 GB"), ("0", "0 GB"), ("-1", nil),

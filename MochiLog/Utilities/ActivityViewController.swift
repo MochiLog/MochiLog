@@ -17,8 +17,8 @@ struct ActivityViewController: UIViewControllerRepresentable {
       )
       items.append(metadata)
 
-      // テキストと画像以外のアイテムを追加（テキストはCustomActivityItemSourceに含まれるため除外）
-      items.append(contentsOf: activityItems.filter { !($0 is UIImage) && !($0 is String) })
+      // メタデータの画像はプレビュー専用なので、共有先に渡す画像本体も残す。
+      items.append(contentsOf: activityItems.filter { !($0 is String) })
     } else {
       items = activityItems
     }

@@ -254,6 +254,7 @@ struct LocalDiagnosticsSettingsView: View {
       } message: {
         Text(errorMessage ?? "")
       }
+      .dismissSheetsOnExternalNavigation($importing)
       .fileImporter(isPresented: $importing, allowedContentTypes: [.propertyList, .data]) {
         result in
         do {

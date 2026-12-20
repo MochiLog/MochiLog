@@ -237,6 +237,7 @@ struct DonationView: View {
       } message: {
         Text(L10n.string("purchase_error_message", table: "Settings"))
       }
+      .dismissSheetsOnExternalNavigation($showingThankYouFullScreen)
       .sheet(isPresented: $showingThankYouFullScreen, onDismiss: { dismiss() }) {
         ThankYouFullScreenView { showingThankYouFullScreen = false }
           .presentationDetents([.large])

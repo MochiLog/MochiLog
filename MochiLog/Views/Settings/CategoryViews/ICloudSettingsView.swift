@@ -149,7 +149,7 @@ private struct AvailableICloudSettingsView: View {
                     .foregroundColor(.green)
                 case .notAuthenticated:
                   Label(
-                    "iCloudにサインインしてください", systemImage: "person.crop.circle.badge.exclamationmark"
+                    L10n.string("icloud_sign_in"), systemImage: "person.crop.circle.badge.exclamationmark"
                   )
                   .font(.caption)
                   .foregroundColor(.orange)
@@ -171,7 +171,7 @@ private struct AvailableICloudSettingsView: View {
               if appSettings.lastICloudSyncDate > 0 {
                 Text(
                   Date(timeIntervalSince1970: appSettings.lastICloudSyncDate).formatted(
-                    date: .abbreviated, time: .shortened)
+                    Date.FormatStyle(date: .abbreviated, time: .shortened, locale: L10n.locale))
                 )
                 .font(.subheadline)
                 .foregroundColor(.secondary)
@@ -186,7 +186,7 @@ private struct AvailableICloudSettingsView: View {
             if let errorLog = syncManager.lastErrorLog {
               VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                  Label("エラー詳細", systemImage: "exclamationmark.triangle.fill")
+                  Label(L10n.string("error_details"), systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundColor(.red)
@@ -194,7 +194,7 @@ private struct AvailableICloudSettingsView: View {
                   Button {
                     UIPasteboard.general.string = errorLog
                   } label: {
-                    Label("コピー", systemImage: "doc.on.doc")
+                    Label(L10n.string("copy"), systemImage: "doc.on.doc")
                       .font(.caption)
                   }
                   .buttonStyle(.bordered)
@@ -212,7 +212,7 @@ private struct AvailableICloudSettingsView: View {
                 .background(Color(uiColor: .secondarySystemGroupedBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
-                Text("このエラー情報をコピーして開発者にお送りください。")
+                Text(L10n.string("icloud_copy_error_hint"))
                   .font(.caption2)
                   .foregroundColor(.secondary)
               }
@@ -396,9 +396,13 @@ private struct AvailableICloudSettingsView: View {
                     )
                     .font(.subheadline)
                     .foregroundColor(.red)
-                    Text("端末: \(conflict.localDevice) (ローカル) vs \(conflict.serverDevice) (サーバー)")
-                      .font(.caption)
-                      .foregroundColor(.primary)
+                    Text(
+                      String(
+                        format: L10n.string("icloud_conflict_devices"),
+                        DeviceLibrary.localizedName(for: conflict.localDevice),
+                        DeviceLibrary.localizedName(for: conflict.serverDevice)))
+                    .font(.caption)
+                    .foregroundColor(.primary)
                   }
                   Spacer()
                   Image(systemName: "chevron.right")
@@ -416,6 +420,9 @@ private struct AvailableICloudSettingsView: View {
           .padding(8)
         }
       }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .mochiLogDismissPresentedSheets)) { _ in
+      selectedConflict = nil
     }
     .sheet(item: $selectedConflict) { conflict in
       ConflictDetailView(conflict: conflict)

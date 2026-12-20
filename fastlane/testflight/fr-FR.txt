@@ -1,12 +1,15 @@
 4.4.0
 
-• Consultez l’état de la batterie grâce aux nouveaux widgets de l’écran d’accueil et de l’écran verrouillé.
-• Avec Raccourcis ou Siri, consultez les dernières données de la batterie ou ouvrez une rubrique de MochiLog.
-• Des repères indiquent désormais les mises à jour du système sur les graphiques.
-• Affichez le nombre de cycles sur l’axe horizontal pour comparer l’évolution de la batterie entre différents modèles.
+• Les nouveaux widgets de l’écran d’accueil et de l’écran verrouillé affichent l’état de la batterie, son évolution ou une liste de plusieurs appareils. Ils fonctionnent dès iOS 16. À partir d’iOS 17, modifiez un widget dédié à un appareil pour choisir celui à afficher.
+• Avec Siri et Raccourcis, consultez le dernier état de la batterie et le nombre de cycles de chaque appareil ou obtenez la liste des appareils enregistrés. Vous pouvez aussi ouvrir directement l’onglet Accueil pour voir les relevés par appareil ou accéder à l’onglet Analyse.
+• Des repères indiquent les mises à jour du système sur les courbes d’évolution. Sélectionnez Cycles sur l’axe horizontal pour comparer l’état de la batterie de différents modèles à nombre de cycles égal.
 • Avec l’ajout du portugais du Brésil, du vietnamien, du thaï et du turc, MochiLog est désormais disponible en 12 langues.
 • Lors de la mise à jour automatique de la liste des appareils, l’app consulte d’abord le miroir du site officiel puis passe à GitHub si le miroir est inaccessible.
 • Les réglages proposent désormais des liens vers le guide officiel et l’assistance.
 • La prise en charge du chinois simplifié et traditionnel a été améliorée.
+• Nous avons corrigé les doublons lors de la migration et de la réanalyse des relevés, et fiabilisé l’actualisation des widgets et la synchronisation des historiques volumineux avec l’Apple Watch.
 
-Essayez aussi les nouveautés de la version 4.3.0. MochiLog prend en charge les deux cellules de la batterie de l’iPhone Duo et archive les journaux d’analyse originaux avec un taux de compression élevé, sans perte. Vous pouvez les analyser à nouveau, les supprimer individuellement ou les exporter au format ZIP.
+Correctifs à tester dans cette version
+• Passez à une autre app juste après l’importation et vérifiez que les widgets et Siri affichent le dernier relevé. Essayez la synchronisation manuelle sur l’Apple Watch avec un historique volumineux.
+• Si vous avez plusieurs appareils du même modèle, vérifiez que les courbes et les repères de mise à jour restent distincts. Après une mise à niveau depuis iOS 16, vérifiez qu’il ne manque aucun relevé et qu’il n’y a pas de doublons.
+• Sur l’iPhone Duo, vérifiez les mesures des deux cellules. Essayez de relancer l’analyse des journaux compressés sans perte sur l’appareil, de les supprimer par jour, de limiter l’espace utilisé et de les exporter au format ZIP.

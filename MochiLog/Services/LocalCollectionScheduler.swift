@@ -127,8 +127,9 @@ enum LocalCollectionScheduler {
     MacTransferManager.appendDebugEvent(
       "Local scheduler: wake ended; wakeID=\(wakeID), elapsedMs=\(Int((ProcessInfo.processInfo.systemUptime - started) * 1000)), success=\(success), cancelled=\(cancellation.isCancelled)"
     )
-    // 次回 BGTask の submit 完了を確実に待ってから setTaskCompleted を呼ぶ
+    // 通常終了では次回の予約に加え、共有ファイルの保存とウィジェットの更新通知まで待つ。
     await rescheduleNow()
+    await WidgetSnapshotWriter.flush()
     if completion.claim() { task.setTaskCompleted(success: success && !cancellation.isCancelled) }
   }
 }

@@ -1,8 +1,12 @@
-4.3.0
+4.4.0
 
-• Özgün analiz günlüklerini yüksek oranda ve kayıpsız sıkıştırarak aygıtta arşivleyebilirsiniz. Ayarlar → Veri Yönetimi bölümünden arşivlemeyi açıp kapatabilir, saklama süresini ve alan sınırını belirleyebilir, belirli bir günün dosyalarını silebilir, yeniden analizle kayıtları onarabilir ve ZIP olarak dışa aktarabilirsiniz.
-• iPhone Duo gibi iki hücreli pile sahip aygıtlar destekleniyor. İki hücrenin verileri birleştirilerek nominal kapasite, ham kapasite, devir sayısı ve ilgili diğer değerler doğru hesaplanıyor.
-• Kayıt ayrıntılarına “Pil 1” ve “Pil 2” başlıkları altında hücre bazında bilgiler eklendi.
-• Önceki sürümlerde yalnızca bir hücrenin kaydedildiği eski kayıtlara uyarı eklendi. MochiLog Mac 1.0.10 veya sonrası ya da MochiLog Windows 1.0.10 veya sonrasıyla eşlendiğinde bilgisayar arşivdeki günlükleri bir kez otomatik olarak yeniden göndererek etkilenen kayıtları onarır.
+• Yeni Ana Ekran ve Kilitli Ekran araç takımlarıyla pil durumunu, değişim grafiğini ve birden çok aygıtın listesini görebilirsiniz. Araç takımları iOS 16’da da çalışır. iOS 17 ve sonrasında tek aygıt gösteren araç takımlarını düzenleyerek istediğiniz aygıtı seçebilirsiniz.
+• Siri ve Kestirmeler ile her aygıtın son pil durumunu ve şarj döngüsü sayısını öğrenebilir veya kayıtlı aygıtları listeleyebilirsiniz. Yeni eylemlerle aygıt bazında kayıtları görmek için Ana Sayfa sekmesini ya da doğrudan Analiz sekmesini açabilirsiniz.
+• Değişim grafiklerinde artık işletim sistemi güncellemeleri işaretleniyor. Modellerin pil sağlığını aynı döngü sayısında karşılaştırmak için yatay eksende Döngü sayısı seçeneğini kullanın.
+• Brezilya Portekizcesi, Vietnamca, Tayca ve Türkçe eklendi. MochiLog artık 12 dili destekliyor.
+• İçe aktardığınız özgün analiz günlüklerini tek bir karakter bile kaybetmeden yüksek oranda sıkıştırarak aygıtta arşivleyin. Ayarlar → Veri yönetimi bölümünde arşivlemeyi açıp kapatabilir, saklama süresini ve alan sınırını belirleyebilir, belirli bir günün dosyalarını silebilir, yeniden analizle kayıtları onarabilir ve günlükleri ZIP olarak dışa aktarabilirsiniz.
+• iPhone Duo gibi iki hücreli pile sahip aygıtlarda her iki hücrenin nominal kapasiteleri ve ölçülen kapasiteleri ayrı ayrı toplanır. Döngü sayısı da iki hücrenin verileriyle hesaplanır. Kayıt ayrıntılarında Pil 1 ve Pil 2 başlıkları altında her hücrenin değerlerini görebilirsiniz.
+• Yalnızca tek hücrenin verilerini içeren eski kayıtlarda bir uyarı gösterilir. MochiLog Mac veya MochiLog Windows’un 1.0.10 ya da sonraki bir sürümüyle eşleme yaptığınızda arşivde günlükleri bulunan kayıtlar otomatik olarak onarılır.
 • Aygıt bilgilerindeki RAM gösterimi iyileştirildi. Örneğin 11,5 GB artık 12 GB olarak gösteriliyor.
-• Diğer hatalar giderildi.
+• Aygıt listesi otomatik olarak güncellenirken önce resmî web sitesindeki kopya deneniyor. Bu kopyaya erişilemezse GitHub’a geçiliyor.
+• İçe aktarma ve eşzamanlama sorunları giderildi. iPhone, iPad ve Apple Watch’ta kararlılık artırıldı.

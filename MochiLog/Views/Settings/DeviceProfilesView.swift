@@ -114,6 +114,7 @@ struct DeviceProfilesView: View {
       .accessibilityLabel(profileText("profile_add"))
       .accessibilityIdentifier("profiles.add")
     }
+    .dismissSheetsOnExternalNavigation($showingAdd)
     .sheet(isPresented: $showingAdd) {
       NavigationStack {
         DeviceProfileEditor(

@@ -2,6 +2,8 @@ MochiLog giúp bạn theo dõi những thay đổi của pin qua các tệp phâ
 
 Xem dung lượng, số chu kỳ, nhiệt độ và các thông tin khác có trong nhật ký qua lịch sử và biểu đồ riêng của từng thiết bị. Bạn có thể nhập nhiều tệp, chọn và xóa nhiều bản ghi cùng lúc, cũng như xuất hoặc nhập dữ liệu. Bật đồng bộ hóa iCloud để chia sẻ bản ghi giữa các thiết bị dùng cùng một Tài khoản Apple.
 
+Xem tình trạng pin trên các tiện ích ở Màn hình chính và Màn hình khóa hoặc dùng Siri và Phím tắt để xem số liệu mới nhất. Biểu đồ hiển thị thời điểm cập nhật hệ điều hành và cho phép so sánh các mẫu thiết bị ở cùng số chu kỳ sạc.
+
 Tự động thu thập nhật ký từ phiên bản 4.0.0
 Ghép đôi với ứng dụng đồng hành trên máy Mac hoặc Windows để nhận các tệp phân tích do máy tính thu thập hằng ngày dưới dạng mã hóa. Thiết bị di động sẽ phân tích và tạo bản ghi. Ứng dụng cũng hỗ trợ nhật ký Apple Watch lưu trên iPhone. Bạn vẫn có thể nhập thủ công mà không cần máy tính.
 
@@ -16,4 +18,4 @@ Yêu cầu
 • Thu thập trên thiết bị: phiên bản 17 trở lên. Ghép đôi lần đầu hoàn toàn trên thiết bị cần phiên bản 27 trở lên và Chế độ nhà phát triển
 • Để thu thập nhật ký hằng ngày, thiết bị phải được mở khóa và đã có dữ liệu phân tích
 
-Hỗ trợ tiếng Nhật, tiếng Anh, tiếng Trung giản thể và phồn thể, tiếng Hàn, tiếng Tây Ban Nha, tiếng Pháp và tiếng Đức. Việc ủng hộ là tự nguyện. Số đo chỉ để tham khảo, không thay thế kết quả chẩn đoán hoặc hướng dẫn sửa chữa và bảo hành của Apple.
+MochiLog hỗ trợ 12 ngôn ngữ gồm tiếng Nhật, tiếng Anh, tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Hàn, tiếng Tây Ban Nha, tiếng Pháp, tiếng Đức, tiếng Bồ Đào Nha (Brazil), tiếng Việt, tiếng Thái và tiếng Thổ Nhĩ Kỳ. Việc ủng hộ là tự nguyện. Số đo chỉ để tham khảo, không thay thế kết quả chẩn đoán hoặc hướng dẫn sửa chữa và bảo hành của Apple.

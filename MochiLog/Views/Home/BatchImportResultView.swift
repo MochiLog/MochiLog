@@ -363,7 +363,7 @@ private struct ResultRowView: View {
         // 日付
         if let date = result.parsedDate {
           Label {
-            Text(date.formatted(date: .long, time: .omitted))
+            Text(date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: L10n.locale)))
               .font(.subheadline)
               .foregroundStyle(Color(uiColor: .secondaryLabel))
           } icon: {

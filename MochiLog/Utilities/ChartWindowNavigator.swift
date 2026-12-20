@@ -1,5 +1,10 @@
 import Foundation
 
+extension BatteryRecord {
+  /// 表示名が同じでも個体ごとに履歴を分け、個体 ID のない旧記録だけは機種名でまとめる。
+  var chartTimelineKey: String { physicalDeviceID?.uuidString ?? deviceName }
+}
+
 // MARK: - グラフウィンドウナビゲーションユーティリティ
 /// グラフの期間移動に関する共通ロジック
 struct ChartWindowNavigator {
@@ -10,6 +15,7 @@ struct ChartWindowNavigator {
     for record in records {
       hasher.combine(record.id)
       hasher.combine(record.deviceName)
+      hasher.combine(record.physicalDeviceID)
       hasher.combine(record.logDate)
       hasher.combine(record.osVersion)
       hasher.combine(record.cycleCount)
@@ -268,7 +274,7 @@ struct ChartWindowNavigator {
     let nextDayAfterEnd = cal.date(byAdding: .day, value: 1, to: endDay)
 
     // デバイスごとにグループ化
-    let deviceGroups = Dictionary(grouping: records) { $0.deviceName }
+    let deviceGroups = Dictionary(grouping: records, by: \.chartTimelineKey)
     var result: [BatteryRecord] = []
 
     for (_, unsortedRecords) in deviceGroups {

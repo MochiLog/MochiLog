@@ -73,11 +73,11 @@ final class SharedImportQueue: ObservableObject {
     externalTab = index == 0 ? nil : (index, now())
   }
 
-  private func notifyPendingImports() {
+  private func notifyPendingImports(passiveInbox: Bool = false) {
     // 起動直後に共有受信箱の読み込みが完了しても、外部から指定されたタブを優先する。
     defer { revision += 1 }
     let selected = AppSettings.shared.selectedTabIndex
-    if let externalTab, selected == externalTab.index,
+    if passiveInbox, let externalTab, selected == externalTab.index,
       (0..<2).contains(now().timeIntervalSince(externalTab.openedAt))
     {
       return
@@ -94,7 +94,7 @@ final class SharedImportQueue: ObservableObject {
 
   func enqueue(
     _ url: URL, accessRoots: [URL] = [], presentsResults: Bool = true, opensDetail: Bool = false,
-    physicalDeviceID: UUID? = nil
+    physicalDeviceID: UUID? = nil, passiveInbox: Bool = false
   ) {
     pruneRecentlyCompleted()
     guard recentlyCompleted[url] == nil else { return }
@@ -104,7 +104,7 @@ final class SharedImportQueue: ObservableObject {
     shouldPresentResults = shouldPresentResults || presentsResults
     shouldOpenDetail = shouldOpenDetail || opensDetail
     pending.append(url)
-    notifyPendingImports()
+    notifyPendingImports(passiveInbox: passiveInbox)
   }
 
   /// 完了した Mac 転送をまとめて取り込み、結果を一つのシートに表示する。

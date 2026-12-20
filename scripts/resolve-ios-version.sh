@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/.."
 # Watch や拡張ターゲットの設定順に依存せず、本体の Release 設定を読む。
 plutil -convert json -o - MochiLog.xcodeproj/project.pbxproj | ruby -rjson -e '
   objects = JSON.parse(STDIN.read).fetch("objects")

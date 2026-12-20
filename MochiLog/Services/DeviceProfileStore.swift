@@ -92,15 +92,12 @@ final class DeviceProfileStore: ObservableObject {
   func soc(_ name: String) -> String? { lock.lock(); defer { lock.unlock() }; return socMap[name] }
   func capacityVariant(for name: String, productSku: String?) -> DeviceCapacityVariant? {
     lock.lock(); defer { lock.unlock() }
-    return Self.variant(in: capacityVariantsByName[name], productSku: productSku)
+    return DeviceCapacityVariant.matching(capacityVariantsByName[name], productSku: productSku)
   }
 
-  private nonisolated static func variant(
-    in variants: [DeviceCapacityVariant]?, productSku: String?
-  ) -> DeviceCapacityVariant? {
-    let configuration: SIMConfiguration =
-      (productSku == "ZP/A" || productSku == "CH/A") ? .physicalSIM : .esim
-    return variants?.first { $0.configuration == configuration }
+  /// 機種選択時は明示指定、SKU ごとの容量、機種の標準容量の順に優先する。
+  func selectedCapacity(for name: String, productSku: String?, override explicitCapacity: Int?) -> Int? {
+    explicitCapacity ?? capacityVariant(for: name, productSku: productSku)?.capacity ?? capacity(name)
   }
 
   /// 再解析の開始時点で参照表を固定し、ワーカーから設定や可変状態に触れない。
@@ -110,7 +107,7 @@ final class DeviceProfileStore: ObservableObject {
     }
     return { identifier, productSku, fallbackName in
       let name = identifier.flatMap { names[$0] } ?? fallbackName
-      let variant = Self.variant(in: variants[name], productSku: productSku)
+      let variant = DeviceCapacityVariant.matching(variants[name], productSku: productSku)
       return variant?.capacity ?? capacities[name] ?? capacities[fallbackName]
     }
   }

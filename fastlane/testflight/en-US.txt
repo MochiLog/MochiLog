@@ -1,12 +1,15 @@
 4.4.0
 
-• Check battery health with new Home Screen and Lock Screen widgets.
-• Use Shortcuts or Siri to check the latest battery stats or open a section of MochiLog.
-• Chart markers now show when the OS was updated.
-• Switch the horizontal axis to cycle count to compare battery health across models.
+• New Home Screen and Lock Screen widgets show battery status, trends, and a list of devices. Widgets work on iOS 16. On iOS 17 and later, edit a single-device widget to choose which device it shows.
+• Use Siri and Shortcuts to get a device’s latest battery status and cycle count or list your registered devices. New actions open Home for per-device records or take you straight to Analytics.
+• Trend charts now mark OS updates. Choose Cycles on the horizontal axis to compare battery health across models at the same cycle count.
 • MochiLog is now available in 12 languages, with the addition of Brazilian Portuguese, Vietnamese, Thai, and Turkish.
 • Automatic device list updates now try the mirror on the official website first and switch to GitHub if the mirror is unreachable.
 • Added links to the official guide and support in Settings.
 • Improved support for Simplified and Traditional Chinese.
+• Fixed duplicate records during migration and reanalysis, and made widget updates and large Apple Watch syncs more reliable.
 
-Please also try the features introduced in 4.3.0. MochiLog supports both battery cells in iPhone Duo and archives original analytics logs using high-ratio lossless compression. You can reanalyze logs, delete individual logs, or export them as a ZIP file.
+What to check in this build
+• Leave the app right after importing a log. Check that widgets and Siri show the latest record, then try a manual sync on Apple Watch with a long history.
+• If you have two devices of the same model, check that chart lines and OS update markers stay separate. After upgrading from iOS 16, check for missing or duplicate records.
+• On iPhone Duo, check the readings for both cells. Try reanalyzing the losslessly compressed logs stored on your device, deleting logs by day, setting a storage limit, and exporting a ZIP file.

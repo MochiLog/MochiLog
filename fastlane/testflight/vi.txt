@@ -1,12 +1,15 @@
 4.4.0
 
-• Xem tình trạng pin bằng các tiện ích mới trên Màn hình chính và Màn hình khóa.
-• Dùng Phím tắt hoặc Siri để xem thông tin pin mới nhất hoặc mở một mục trong MochiLog.
-• Biểu đồ nay có các dấu mốc cho biết thời điểm cập nhật hệ điều hành.
-• Chuyển trục ngang sang số chu kỳ sạc để so sánh tình trạng pin giữa các mẫu thiết bị.
+• Các tiện ích mới trên Màn hình chính và Màn hình khóa hiển thị tình trạng pin, biểu đồ xu hướng và danh sách nhiều thiết bị. Tiện ích hoạt động trên iOS 16. Từ iOS 17, bạn có thể sửa tiện ích dành cho một thiết bị để chọn thiết bị muốn hiển thị.
+• Dùng Siri và Phím tắt để xem tình trạng pin mới nhất và số chu kỳ sạc của từng thiết bị hoặc lấy danh sách thiết bị đã đăng ký. Các tác vụ mới cho phép mở thẳng thẻ Trang chủ để xem bản ghi theo thiết bị hoặc mở thẻ Phân tích.
+• Biểu đồ xu hướng nay đánh dấu thời điểm cập nhật hệ điều hành. Chọn Số chu kỳ trên trục ngang để so sánh tình trạng pin giữa các mẫu thiết bị ở cùng số chu kỳ sạc.
 • MochiLog đã bổ sung tiếng Bồ Đào Nha (Brazil), tiếng Việt, tiếng Thái và tiếng Thổ Nhĩ Kỳ, nâng tổng số ngôn ngữ được hỗ trợ lên 12.
 • Khi tự động cập nhật danh sách thiết bị, ứng dụng ưu tiên bản sao trên trang web chính thức và chuyển sang GitHub nếu không thể kết nối.
 • Thêm liên kết đến hướng dẫn chính thức và trang hỗ trợ trong Cài đặt.
 • Cải thiện hỗ trợ tiếng Trung giản thể và phồn thể.
+• Đã sửa lỗi trùng bản ghi khi chuyển dữ liệu và phân tích lại, đồng thời cải thiện việc cập nhật tiện ích và đồng bộ hóa nhiều bản ghi với Apple Watch.
 
-Hãy thử cả các tính năng ra mắt trong phiên bản 4.3.0. MochiLog hỗ trợ cả hai cell pin của iPhone Duo và lưu trữ nhật ký phân tích gốc với tỷ lệ nén cao mà không mất dữ liệu. Bạn có thể phân tích lại, xóa từng nhật ký hoặc xuất dưới dạng tệp ZIP.
+Các bản sửa lỗi cần kiểm tra
+• Chuyển sang ứng dụng khác ngay sau khi nhập nhật ký và kiểm tra xem tiện ích và Siri có hiển thị bản ghi mới nhất không. Hãy thử đồng bộ hóa thủ công trên Apple Watch khi có nhiều bản ghi.
+• Nếu bạn có nhiều thiết bị cùng mẫu, hãy kiểm tra xem đường biểu diễn và dấu mốc cập nhật hệ điều hành có tách riêng theo thiết bị không. Sau khi nâng cấp từ iOS 16, hãy kiểm tra xem bản ghi có bị thiếu hoặc trùng lặp không.
+• Trên iPhone Duo, hãy kiểm tra số liệu của cả hai cell pin. Hãy thử phân tích lại nhật ký nén không mất dữ liệu trên thiết bị, xóa theo ngày, giới hạn dung lượng và xuất tệp ZIP.

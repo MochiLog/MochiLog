@@ -1,32 +1,39 @@
 # frozen_string_literal: true
-# Authentication stays in CI secrets. Inspection never changes a store version.
+# 認証情報は CI で管理し、調査モードではストアのバージョンを変更しない。
 require_relative "app-store-connect-client"
 require_relative "release-locales"
 require "fileutils"
-require "digest"
-require_relative "cancel-appstore-review"
+require_relative "prepare-appstore-version"
 require_relative "submit-appstore-review"
 
 api = AppStoreConnect.new
 app = "6756904240"
 mode = ENV.fetch("RELEASE_MODE", "inspect")
-version = ENV.fetch("MARKETING_VERSION", "4.1.1")
-build = ENV.fetch("BUILD_NUMBER", "1074")
+version = ENV.fetch("MARKETING_VERSION", "4.4.0")
+build = ENV.fetch("BUILD_NUMBER", "1099")
 raise "Unknown mode" unless %w[inspect withdraw prepare verify submit].include?(mode)
 output = File.expand_path("../build/appstore-release", __dir__)
 FileUtils.mkdir_p(output)
-versions = api.get("/apps/#{app}/appStoreVersions", "limit" => "50")
+versions_path = "/apps/#{app}/appStoreVersions"
+versions = api.get(versions_path, "limit" => "50")
+# 一覧の途中で編集可能なドラフトの件数を判定しない。
+while (next_url = versions.dig("links", "next"))
+  cursor = URI.decode_www_form(URI(next_url).query.to_s).to_h.fetch("cursor")
+  page = api.get(versions_path, "limit" => "50", "cursor" => cursor)
+  versions.fetch("data").concat(page.fetch("data"))
+  versions["links"] = page["links"]
+end
 File.write(File.join(output, "versions.json"), JSON.pretty_generate(versions))
 versions.fetch("data").each do |item|
   a = item.fetch("attributes")
   puts "Store #{a['versionString']}: #{a['appVersionState'] || a['appStoreState']} (#{item['id']})"
 end
-selected = versions.fetch("data").find { |v| v.dig("attributes", "versionString") == version && v.dig("attributes", "platform") == "IOS" }
 builds = api.get("/builds", "filter[app]" => app, "limit" => "10", "sort" => "-uploadedDate", "include" => "preReleaseVersion")
 File.write(File.join(output, "builds.json"), JSON.pretty_generate(builds))
 puts "Latest uploaded builds: #{builds.fetch('data').map { |b| [b.dig('attributes', 'version'), b.dig('attributes', 'processingState')] }.inspect}"
 reviews = api.get("/reviewSubmissions", "filter[app]" => app, "limit" => "50")
 File.write(File.join(output, "review-submissions.json"), JSON.pretty_generate(reviews))
+selected = AppStoreVersion.resolve(api, app: app, versions: versions.fetch("data"), version: version, prepare: mode == "prepare")
 if selected
   id = selected.fetch("id")
   %w[appStoreVersionLocalizations appStoreReviewDetail build].each do |relationship|
@@ -43,22 +50,15 @@ if selected
     File.write(File.join(output, "placements-#{locale.dig('attributes', 'locale')}.json"), JSON.pretty_generate(placements))
   end
 end
-# Preparation never submits a review request. The separate submit mode requires
-# explicit authorization and verifies the selected build, metadata and artwork.
+# 審査提出は明示的に指定された場合に限り、ビルド・メタデータ・画像の検証後に行う。
 if mode == "withdraw"
   AppStoreReviewWithdrawal.cancel(api, app: app, version: selected, output: output)
 end
 
 if mode == "prepare"
-  unless selected
-    selected = api.post("/appStoreVersions", data: {
-      type: "appStoreVersions", attributes: {platform: "IOS", versionString: version, releaseType: "AFTER_APPROVAL"},
-      relationships: {app: {data: {type: "apps", id: app}}}
-    }).fetch("data")
-  end
   id = selected.fetch("id")
-  state = selected.dig("attributes", "appVersionState") || selected.dig("attributes", "appStoreState")
-  raise "Version is not editable: #{state}" unless %w[PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED].include?(state)
+  state = AppStoreVersion.state(selected)
+  raise "Version is not editable: #{state}" unless AppStoreReviewWithdrawal::EDITABLE_STATES.include?(state)
   localizations = api.get("/appStoreVersions/#{id}/appStoreVersionLocalizations", "limit" => "200").fetch("data")
   by_locale = localizations.to_h { |item| [item.dig("attributes", "locale"), item] }
   ReleaseLocales.store(by_locale.keys).each do |locale|
@@ -90,7 +90,7 @@ end
 
 if %w[verify submit].include?(mode)
   raise "No #{version} draft exists" unless selected
-  state = selected.dig("attributes", "appVersionState") || selected.dig("attributes", "appStoreState")
+  state = AppStoreVersion.state(selected)
   raise "Version is not editable: #{state}" unless AppStoreReviewWithdrawal::EDITABLE_STATES.include?(state)
   selected_build = api.get("/appStoreVersions/#{selected.fetch('id')}/build").fetch("data")
   unless selected_build&.dig("attributes", "version") == build && selected_build.dig("attributes", "processingState") == "VALID"
@@ -136,11 +136,8 @@ if %w[verify submit].include?(mode)
         raise "#{locale} #{device}: placement is not active" unless %w[ACTIVE PARENT_PREPARE_FOR_SUBMISSION].include?(placement.dig("attributes", "state"))
         raise "#{locale} #{device}: wrong target localization" unless placement.dig("relationships", "appStoreVersionLocalization", "data", "id") == localization.fetch("id")
         image = images.fetch(placement.dig("relationships", "image", "data", "id"))
-        name = image.dig("attributes", "fileName")
-        raise "#{locale} #{device}: wrong image order" unless name == expected_filename
-        prefix = "MochiLog #{version} #{device} #{locale} "
-        raise "#{locale} #{device}: screenshots were inherited from another release" unless image.dig("attributes", "referenceName").to_s.start_with?(prefix)
-        name
+        AppStoreVersion.verify_asset!(image, device: device, locale: locale, filename: expected_filename)
+        expected_filename
       end
       report[:locales][locale][device] = filenames
       puts "Verified #{version} #{locale}: #{device}, #{rows.size} ordered screenshots"
@@ -155,10 +152,7 @@ if %w[verify submit].include?(mode)
       raise "#{locale}: creative is not active" unless %w[ACTIVE PARENT_PREPARE_FOR_SUBMISSION].include?(placement.dig("attributes", "state"))
       raise "#{locale}: wrong creative localization" unless placement.dig("relationships", "appStoreVersionLocalization", "data", "id") == localization.fetch("id")
       image = images.fetch(placement.dig("relationships", "image", "data", "id"))
-      file = File.expand_path("../fastlane/store-assets/creative/#{locale}/#{filename}", __dir__)
-      checksum = Digest::SHA256.file(file).hexdigest[0,16]
-      expected_reference = "MochiLog #{version} creative #{locale} #{filename} #{checksum}"
-      raise "#{locale}: creative differs from the committed image" unless image.dig("attributes", "referenceName") == expected_reference && image.dig("attributes", "fileName") == filename
+      AppStoreVersion.verify_asset!(image, device: "creative", locale: locale, filename: filename)
       report[:locales][locale][placement_type] = filename
       puts "Verified #{version} #{locale}: #{placement_type} matches committed artwork"
     end

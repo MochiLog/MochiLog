@@ -155,7 +155,7 @@ struct HealthTrendView: View {
     let points = ChartAnalyticsEnhancements.cycleComparisonPoints(
       from: (allFilteredRecords ?? visibleRecords).map { record in
         let health = useNominal ? record.nominalHealthPercent : record.healthPercent
-        return (record.logDate, record.deviceName, record.cycleCount, health)
+        return (record.logDate, record.deviceName, record.chartTimelineKey, record.cycleCount, health)
       })
     if points.isEmpty {
       emptyMessage
@@ -174,13 +174,14 @@ struct HealthTrendView: View {
     let capacityLabel = L10n.string(
       analysisDataSource == .nominal ? "nominal_capacity" : "real_capacity", table: "Analytics")
     let deviceLabel = L10n.string("device_name", table: "Common")
-    let symbols = series.symbolPoints(points, by: \.deviceName)
+    let symbols = series.symbolPoints(points, by: \.timelineKey)
 
     return Chart {
       ForEach(points) { point in
         LineMark(
           x: .value(cycleLabel, point.cycleCount),
-          y: .value(capacityLabel, point.healthPercent)
+          y: .value(capacityLabel, point.healthPercent),
+          series: .value(deviceLabel, point.timelineKey)
         )
         .foregroundStyle(by: .value(deviceLabel, point.deviceName))
         .interpolationMethod(.linear)
@@ -253,9 +254,10 @@ struct HealthTrendView: View {
       analysisDataSource == .nominal ? "nominal_capacity" : "real_capacity", table: "Analytics")
     let deviceNameLabel = L10n.string("device_name", table: "Common")
     let useNominal = analysisDataSource == .nominal
-    let symbols = series.symbolPoints(chartRecords, by: \.deviceName)
+    let symbols = series.symbolPoints(chartRecords, by: \.chartTimelineKey)
     let singleDeviceColor =
-      (series.names.count == 1 && chartRecords.count >= 2)
+      (series.names.count == 1 && chartRecords.count >= 2
+        && chartRecords.allSatisfy { $0.physicalDeviceID == chartRecords.first?.physicalDeviceID })
       ? series.colors.first : nil
 
     let updates = OSUpdateMarks(
@@ -290,7 +292,8 @@ struct HealthTrendView: View {
           x: .value(dateLabel, record.logDate),
           y: .value(
             capacityLabel,
-            useNominal ? record.nominalHealthPercent : record.healthPercent)
+            useNominal ? record.nominalHealthPercent : record.healthPercent),
+          series: .value(deviceNameLabel, record.chartTimelineKey)
         )
         .foregroundStyle(
           by: .value(deviceNameLabel, record.deviceName)

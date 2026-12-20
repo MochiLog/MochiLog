@@ -66,7 +66,7 @@ struct ChartAxisHelper {
     let calendar = Calendar.current
     var result: [BatteryRecord] = []
     var seen = Set<UUID>()
-    for deviceRecords in Dictionary(grouping: sorted, by: \.deviceName).values {
+    for deviceRecords in Dictionary(grouping: sorted, by: \.chartTimelineKey).values {
       let buckets = Dictionary(grouping: deviceRecords) { record in
         (calendar.dateComponents(
           [.day], from: startDay,

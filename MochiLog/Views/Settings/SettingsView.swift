@@ -107,6 +107,19 @@ struct SettingsView: View {
       showingShortcutSetupPrompt = true
     }
     .task { _ = await donationManager.checkDistribution() }
+    .onReceive(NotificationCenter.default.publisher(for: .mochiLogDismissPresentedSheets)) { _ in
+      pendingDeviceDeleteConfirmation = false
+      pendingImportAlert = false
+      showingWatchPicker = false
+      showingTutorial = false
+      showingSupportForm = false
+      showingDonation = false
+      showingDeviceDeletePicker = false
+      showingExportSheet = false
+      showingImportSheet = false
+      // 表示だけを閉じ、進行中の取り込みは継続する。
+      isImporting = false
+    }
     .sheet(isPresented: $showingWatchPicker) {
       HierarchicalDevicePickerView(initialCategory: .watch, lockCategory: true) {
         name, identifier in

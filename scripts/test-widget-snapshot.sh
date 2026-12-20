@@ -186,3 +186,11 @@ xcrun swiftc -warnings-as-errors Shared/AppGroupConfiguration.swift Shared/Langu
 "$binary" "$test_dir/default/Library/Application Support" "group.net.ryuya-dev.MochiLog"
 plutil -insert MochiLogAppGroupIdentifier -string group.example.resigned "$plist"
 "$binary" "$test_dir/resigned/Library/Application Support" "group.example.resigned"
+plutil -insert ALTAppGroups -json '["group.example.alt"]' "$plist"
+"$binary" "$test_dir/alt/Library/Application Support" "group.example.alt"
+
+xcrun swiftc -warnings-as-errors -parse-as-library Shared/AppGroupConfiguration.swift \
+  Shared/LanguageResolution.swift Shared/DeviceNameLocalizer.swift \
+  MochiLog/Services/WidgetSnapshotWriteQueue.swift Tests/WidgetSnapshotTests.swift \
+  -o "$test_dir/widget-tests"
+"$test_dir/widget-tests"

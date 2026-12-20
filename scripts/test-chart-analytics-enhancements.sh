@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# 実装とテストを同じスクリプトにまとめ、アプリや端末なしで実行する。
+# 実装とテストを結合し、アプリや端末なしで実行する。
 test_dir="$(mktemp -d "${TMPDIR:-/tmp}/mochilog-chart.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 cat MochiLog/Utilities/ChartAnalyticsEnhancements.swift > "$test_dir/main.swift"
@@ -177,4 +177,6 @@ let domain = Analytics.cycleXDomain(for: sampled)
 check(domain.lowerBound == 0 && domain.upperBound > 2000 && domain.upperBound <= 2200, "大きい横軸の余白")
 print("グラフの分析ロジックのテストにすべて合格しました。")
 SWIFT
+cat Tests/ChartAnalyticsEnhancementsTests.swift >> "$test_dir/main.swift"
 TZ=Asia/Tokyo swift "$test_dir/main.swift"
+bash scripts/test-charts.sh

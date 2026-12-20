@@ -16,6 +16,17 @@ nonisolated enum L10n {
     return resolve(selection: selection, preferredLanguages: Locale.preferredLanguages)
   }
 
+  /// スナップショットの system は端末言語を指定する。未設定時だけ共有設定を読む。
+  static func resolveWidgetLanguage(
+    _ language: String?, sharedSelection: @autoclosure () -> String?,
+    preferredLanguages: [String] = Locale.preferredLanguages
+  ) -> String {
+    let selection = language?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return resolve(
+      selection: selection.isEmpty ? sharedSelection() : selection,
+      preferredLanguages: preferredLanguages)
+  }
+
   static func resolve(selection: String?, preferredLanguages: [String]) -> String {
     if let selection, supportedLanguageSet.contains(selection) { return selection }
     if let selection, Locale(identifier: selection).language.languageCode?.identifier == "pt" {

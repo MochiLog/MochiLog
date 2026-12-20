@@ -15,15 +15,9 @@ struct WidgetL10n {
   }
 
   init(language: String? = nil) {
-    let selection = language?.trimmingCharacters(in: .whitespacesAndNewlines)
-    let selected: String?
-    if let selection, !selection.isEmpty, selection != "system" {
-      selected = selection
-    } else {
-      selected = UserDefaults(suiteName: AppGroupConfiguration.identifier)?
-        .string(forKey: L10n.preferenceKey)
-    }
-    let resolved = L10n.resolve(selection: selected, preferredLanguages: Locale.preferredLanguages)
+    let resolved = L10n.resolveWidgetLanguage(
+      language, sharedSelection: UserDefaults(suiteName: AppGroupConfiguration.identifier)?
+        .string(forKey: L10n.preferenceKey))
     languageCode = resolved
     bundle = Self.localizedBundle(for: resolved) ?? Self.englishBundle
     locale = Locale(identifier: resolved)

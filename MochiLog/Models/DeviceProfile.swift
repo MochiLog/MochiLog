@@ -13,6 +13,14 @@ struct DeviceCapacityVariant: Codable, Equatable, Identifiable {
   var region: String?
 
   var id: String { configuration.rawValue }
+
+  nonisolated static func matching(
+    _ variants: [DeviceCapacityVariant]?, productSku: String?
+  ) -> DeviceCapacityVariant? {
+    let configuration: SIMConfiguration =
+      (productSku == "ZP/A" || productSku == "CH/A") ? .physicalSIM : .esim
+    return variants?.first { $0.configuration == configuration }
+  }
 }
 
 struct DeviceProfile: Codable, Equatable, Identifiable {
@@ -88,6 +96,11 @@ struct DeviceProfile: Codable, Equatable, Identifiable {
   func matches(_ other: DeviceProfile) -> Bool {
     name.caseInsensitiveCompare(other.name) == .orderedSame
       || !Set(identifiers).isDisjoint(with: other.identifiers)
+  }
+
+  /// 編集中のプロファイル自身から各レコードの SIM 構成に合う容量を選ぶ。
+  func capacity(for productSku: String?) -> Int {
+    DeviceCapacityVariant.matching(capacityVariants, productSku: productSku)?.capacity ?? capacity
   }
 }
 

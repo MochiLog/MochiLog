@@ -1,8 +1,12 @@
-4.3.0
+4.4.0
 
-• Agora é possível arquivar os logs de análise originais no dispositivo com alta compactação e sem perda de dados. Em Ajustes → Gerenciamento de Dados, ative ou desative o arquivamento, ajuste o prazo de retenção e o limite de espaço, apague logs por dia, refaça a análise para reparar registros ou exporte em ZIP.
-• Adicionamos suporte a baterias de duas células, como a do iPhone Duo. Agora os dados das duas células são combinados para calcular com precisão a capacidade nominal, a capacidade bruta, a contagem de ciclos e outras métricas.
-• Os detalhes do registro mostram os dados de cada célula em “Bateria 1” e “Bateria 2”.
-• Um aviso identifica registros antigos que só incluíam uma célula. Quando você usa o MochiLog Mac 1.0.10 ou posterior ou o MochiLog Windows 1.0.10 ou posterior, o computador emparelhado reenvia os logs arquivados automaticamente uma única vez para reparar os registros afetados.
-• Melhoramos a exibição da quantidade de RAM nas informações do dispositivo. Por exemplo, 11,5 GB aparecem como 12 GB.
-• Corrigimos outros erros.
+• Os novos widgets da Tela de Início e da Tela Bloqueada mostram o estado da bateria, um gráfico de evolução ou uma lista de vários dispositivos. Os widgets funcionam no iOS 16. A partir do iOS 17, edite um widget individual para escolher o dispositivo exibido.
+• Use a Siri e o app Atalhos para consultar o estado mais recente da bateria e a contagem de ciclos de cada dispositivo ou listar os dispositivos registrados. Novas ações abrem diretamente a aba Início, com os registros por dispositivo, ou a aba Análise.
+• Os gráficos de evolução agora indicam as atualizações do sistema operacional. Escolha Ciclos no eixo horizontal para comparar a saúde da bateria de diferentes modelos com a mesma contagem de ciclos.
+• Adicionamos português do Brasil, vietnamita, tailandês e turco. Agora o MochiLog está disponível em 12 idiomas.
+• Guarde os logs de análise importados no dispositivo com alta taxa de compactação, sem perder um único caractere. Em Ajustes → Gerenciamento de dados, ative ou desative o arquivamento, defina o prazo de retenção e o limite de espaço, apague os logs de um dia, refaça a análise para reparar registros ou exporte os logs em ZIP.
+• Em dispositivos com duas células de bateria, como o iPhone Duo, o app soma as capacidades nominais e as capacidades medidas e usa os dados das duas células para calcular a contagem de ciclos. Veja os valores de cada célula em Bateria 1 e Bateria 2 nos detalhes do registro.
+• Um aviso identifica registros antigos que só incluíam uma célula. Ao emparelhar com o MochiLog Mac ou o MochiLog Windows na versão 1.0.10 ou posterior, os registros são reparados automaticamente se os logs ainda estiverem arquivados.
+• Melhoramos a exibição da memória RAM nas informações do dispositivo. Por exemplo, 11,5 GB aparecem como 12 GB.
+• Ao atualizar a lista de dispositivos automaticamente, o app tenta primeiro o espelho do site oficial. Se não conseguir acessá-lo, usa o GitHub.
+• Corrigimos falhas de importação e sincronização e melhoramos a estabilidade no iPhone, iPad e Apple Watch.

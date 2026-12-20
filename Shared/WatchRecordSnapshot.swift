@@ -1,7 +1,7 @@
 import Foundation
 
 /// The record list and its capture time travel together over both WatchConnectivity paths.
-nonisolated struct WatchRecordSnapshot<Record: Codable & Equatable> {
+nonisolated struct WatchRecordSnapshot<Record: Codable & Equatable>: Codable {
   /// applicationContext / sendMessage へ安全に収める圧縮閾値（WatchConnectivity 上限 65KB に余裕を持たせる）
   static var compressionThresholdBytes: Int { 40_000 }
   /// applicationContext / sendMessage 送信を許可する最大ペイロードサイズ（超過時は transferFile へフォールバック）
@@ -11,17 +11,20 @@ nonisolated struct WatchRecordSnapshot<Record: Codable & Equatable> {
   let isSampleMode: Bool
   let syncTimestamp: TimeInterval?
   let analysisDataSource: String?
+  let appLanguage: String?
 
   init(
     records: [Record],
     isSampleMode: Bool,
     syncTimestamp: TimeInterval?,
-    analysisDataSource: String? = nil
+    analysisDataSource: String? = nil,
+    appLanguage: String? = nil
   ) {
     self.records = records
     self.isSampleMode = isSampleMode
     self.syncTimestamp = syncTimestamp
     self.analysisDataSource = analysisDataSource
+    self.appLanguage = appLanguage
   }
 
   init(context: [String: Any]) throws {
@@ -37,7 +40,8 @@ nonisolated struct WatchRecordSnapshot<Record: Codable & Equatable> {
       rawRecordsData: rawData,
       isSampleMode: context["isSampleMode"] as? Bool ?? false,
       syncTimestamp: (context["syncDate"] as? TimeInterval).flatMap { $0.isFinite ? $0 : nil },
-      analysisDataSource: context["analysisDataSource"] as? String
+      analysisDataSource: context["analysisDataSource"] as? String,
+      appLanguage: context["appLanguage"] as? String
     )
   }
 
@@ -45,7 +49,8 @@ nonisolated struct WatchRecordSnapshot<Record: Codable & Equatable> {
     rawRecordsData: Data,
     isSampleMode: Bool,
     syncTimestamp: TimeInterval?,
-    analysisDataSource: String? = nil
+    analysisDataSource: String? = nil,
+    appLanguage: String? = nil
   ) throws {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
@@ -53,6 +58,7 @@ nonisolated struct WatchRecordSnapshot<Record: Codable & Equatable> {
     self.isSampleMode = isSampleMode
     self.syncTimestamp = syncTimestamp
     self.analysisDataSource = analysisDataSource
+    self.appLanguage = appLanguage
   }
 
   func encodedRecordsData(using encoder: JSONEncoder? = nil) throws -> Data {

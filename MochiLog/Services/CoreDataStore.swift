@@ -113,14 +113,13 @@ final class CoreDataStore: DataStore {
     persistentContainer.viewContext
   }
 
-  init() {
+  init(storeURL: URL? = nil) {
     // プログラマティックに CoreData モデルを構築
     let model = CoreDataStore.createManagedObjectModel()
     persistentContainer = NSPersistentContainer(name: "MochiLogCoreData", managedObjectModel: model)
 
     // SQLite ファイルを明示的に指定（SwiftData とは別ファイル）
-    let storeURL = CoreDataStore.coreDataStoreURL()
-    let description = NSPersistentStoreDescription(url: storeURL)
+    let description = NSPersistentStoreDescription(url: storeURL ?? CoreDataStore.coreDataStoreURL())
     description.shouldInferMappingModelAutomatically = true
     description.shouldMigrateStoreAutomatically = true
     persistentContainer.persistentStoreDescriptions = [description]
@@ -197,7 +196,7 @@ final class CoreDataStore: DataStore {
   }
 
   /// CoreData SQLite ファイルの URL（SwiftData とは別ファイル）
-  private static func coreDataStoreURL() -> URL {
+  static func coreDataStoreURL() -> URL {
     let appSupport = FileManager.default.urls(
       for: .applicationSupportDirectory, in: .userDomainMask
     ).first!
@@ -211,13 +210,24 @@ final class CoreDataStore: DataStore {
     _ = CDBatteryRecord.from(record, context: viewContext)
   }
 
+  override func insertArchiveReplacement(_ record: BatteryRecord) {
+    // 同じ保存内で同一の転送 ID を再度差し替える場合は、最後の内容だけを残す。
+    if record.id.uuid.6 >> 4 == 5 {
+      for case let pending as CDBatteryRecord in viewContext.insertedObjects
+      where pending.recordID == record.id {
+        viewContext.delete(pending)
+      }
+    }
+    insert(record)
+  }
+
   override func delete(_ record: BatteryRecord) {
     let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
     request.predicate = NSPredicate(format: "recordID == %@", record.id as CVarArg)
-    request.fetchLimit = 1
-    if let results = try? viewContext.fetch(request), let cdRecord = results.first {
-      viewContext.delete(cdRecord)
-    }
+    // UUIDv5 は複数のコピーを含めて一件のため、差し替え時にも旧行を残さない。
+    if record.id.uuid.6 >> 4 != 5 { request.fetchLimit = 1 }
+    guard let results = try? viewContext.fetch(request) else { return }
+    for record in results { viewContext.delete(record) }
   }
 
   override func deleteBatch(_ records: [BatteryRecord]) {
@@ -302,6 +312,19 @@ final class CoreDataStore: DataStore {
     }
   }
 
+  override func reassignPhysicalDeviceID(
+    from oldID: UUID, to newID: UUID, matchingModelCode: String
+  ) throws -> Int {
+    let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
+    request.predicate = NSPredicate(
+      format: "physicalDeviceID == %@ AND deviceModelCode == %@", oldID as CVarArg, matchingModelCode)
+    let matches = try viewContext.fetch(request)
+    guard !matches.isEmpty else { return 0 }
+    for record in matches { record.physicalDeviceID = newID }
+    try saveChanges()
+    return matches.count
+  }
+
   override func fetchRecords(for deviceName: String, ascending: Bool = true) -> [BatteryRecord] {
     let request = NSFetchRequest<CDBatteryRecord>(entityName: "CDBatteryRecord")
     request.predicate = NSPredicate(format: "deviceName == %@", deviceName)
@@ -320,8 +343,7 @@ final class CoreDataStore: DataStore {
     guard !matches.isEmpty else { return 0 }
     for record in matches {
       record.deviceName = profile.name
-      record.designCapacity = Int64(profile.capacity)
-      // Keep existing model identifiers and every measured field unchanged.
+      record.designCapacity = Int64(profile.capacity(for: record.productSku))
     }
     do {
       try viewContext.save()

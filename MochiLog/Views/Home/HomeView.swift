@@ -902,9 +902,9 @@ struct HomeView: View {
       }
       .sheet(isPresented: $showingReorderSheet) {
         DeviceReorderView(
-          items: showingSampleData
-            ? SampleDataProvider.sampleDeviceNames
-            : Array(Set(records.map { $0.deviceName })).sorted(),
+          items: DeviceReorderView.orderedItems(
+            showingSampleData ? SampleDataProvider.sampleDeviceNames : dataStore.deviceNames,
+            order: appSettings.deviceSortOrder),
           onSave: { newOrder in
             appSettings.deviceSortOrder = newOrder
           }
@@ -1200,20 +1200,20 @@ struct HomeView: View {
         Text(L10n.string("mismatch_warning_message", table: "Home"))
       }
       .alert(
-        "デバイスの選択",
+        L10n.string("select_device", table: "Common"),
         isPresented: $showingMagSafeSelection
       ) {
-        Button("iPhone Air") {
+        Button(DeviceLibrary.localizedName(for: "iPhone Air")) {
           completeRecordWithSelectedDevice(name: "iPhone Air", identifier: "iPhone18,4")
         }
-        Button("iPhone Air MagSafeバッテリー") {
+        Button(DeviceLibrary.localizedName(for: "iPhone Air MagSafeバッテリー")) {
           completeRecordWithSelectedDevice(name: "iPhone Air MagSafeバッテリー", identifier: "A3385")
         }
         Button(L10n.string("cancel", table: "Common"), role: .cancel) {
           clearPendingImportState()
         }
       } message: {
-        Text("このログはiPhone Airのものですか、それともiPhone Air MagSafeバッテリーのものですか？")
+        Text(L10n.string("magsafe_selection_message"))
       }
       .sheet(
         isPresented: $showingManualDevicePicker,

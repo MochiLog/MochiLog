@@ -95,6 +95,12 @@ struct LogParser {
         || dailyMinSoC != nil || dailyMaxSoC != nil
     }
 
+    /// MagSafe バッテリーには実測容量、低レート容量、初回使用日の測定値がない。
+    var isMagSafeBatteryCandidate: Bool {
+      rawCapacity == 0 && (lowRateCapacity ?? 0) == 0 && firstUseDate == nil
+        && deflator == nil && (nominalCapacity ?? 0) > 0
+    }
+
     var diagnosticResult: String?
     // 検出された識別子 (board id -> identifier から決定される場合あり)
     var detectedIdentifier: String?
@@ -154,8 +160,9 @@ struct LogParser {
     let hardwareModel: String?  // "iPhone14,2" etc
   }
 
-  /// バッテリー候補行の優先順位（構成イベント有無 → 鮮度 → 補助測定値の有無 → イベント詳細優先度 → BatteryPackID → 補助項目数 → 更新時刻 → 出現順）
+  /// 実測容量のある端末の行を常に優先し、同じ条件ならイベント種別と鮮度で比較する。
   private nonisolated struct BatteryCandidateRank: Comparable {
+    let hasRawCapacity: Int
     let isConfigEvent: Int
     let freshnessPriority: Int
     let hasAuxiliaryMetrics: Int
@@ -166,6 +173,7 @@ struct LogParser {
     let lineIndex: Int
 
     static func < (lhs: Self, rhs: Self) -> Bool {
+      if lhs.hasRawCapacity != rhs.hasRawCapacity { return lhs.hasRawCapacity < rhs.hasRawCapacity }
       if lhs.isConfigEvent != rhs.isConfigEvent { return lhs.isConfigEvent < rhs.isConfigEvent }
       if lhs.freshnessPriority != rhs.freshnessPriority {
         return lhs.freshnessPriority < rhs.freshnessPriority
@@ -241,13 +249,20 @@ struct LogParser {
   private nonisolated static func matchingPacks(
     best: BatteryMatch, byPack: [Int: BatteryMatch]
   ) -> [BatteryMatch] {
-    guard byPack.count >= 2, best.rank.isConfigEvent == 1, best.msg.BatteryPackID != 255,
-      best.rank.freshnessPriority >= 1
+    guard byPack.count >= 2, best.rank.isConfigEvent == 1, best.msg.BatteryPackID != 255
     else { return [] }
     return byPack.values.filter { candidate in
-      candidate.rank.isConfigEvent == 1
-        && candidate.rank.freshnessPriority == best.rank.freshnessPriority
-        && (best.rank.updateTime < 0 || abs(candidate.rank.updateTime - best.rank.updateTime) < 86_400)
+      guard candidate.rank.isConfigEvent == 1,
+        candidate.rank.freshnessPriority == best.rank.freshnessPriority
+      else { return false }
+      let first = best.rank.updateTime
+      let second = candidate.rank.updateTime
+      guard first < 0 || abs(second - first) < 86_400 else { return false }
+      guard best.rank.freshnessPriority == 0 else { return true }
+      // 過去の再送行は、日付補正後も同じ UTC 集計窓に属する場合だけ合算する。
+      return first > 0 && second > 0
+        && resolvedDailyWindowEndDate(for: Date(timeIntervalSince1970: first))
+          == resolvedDailyWindowEndDate(for: Date(timeIntervalSince1970: second))
     }
   }
 
@@ -424,7 +439,7 @@ struct LogParser {
     // CoreAnalytics ログには BatteryConfigValueHistogramFinal_V2 以外にも別イベントや
     // BatteryPackID=255（6時間タイマーによるキャッシュ再送行・DOFU欠落）、
     // 温度・電圧・SoCが欠落した不完全行が混在し得るため、
-    // イベント種別 → 鮮度 → 補助測定値の有無 → BatteryPackID → 更新時刻 → 出現順で最良行を選ぶ。
+    // 実測容量の有無 → イベント種別 → 鮮度 → 補助測定値の有無などの順で最良行を選ぶ。
     var bestMatch: BatteryMatch?
     var bestMatchByPack: [Int: BatteryMatch] = [:]
     // 採用行に DOFU が欠落していた場合、同ログ内の新鮮な他 BatteryConfigValueHistogram 行から補完する
@@ -436,7 +451,8 @@ struct LogParser {
         let message = battery.message,
         message.last_value_CycleCount != nil,
         let nominal = message.last_value_NominalChargeCapacity, nominal > 0,
-        let raw = message.last_value_AppleRawMaxCapacity, raw > 0
+        let raw = message.last_value_AppleRawMaxCapacity, raw >= 0,
+        raw > 0 || ((message.last_value_MinimumQmax ?? 0) == 0 && message.last_value_DOFU == nil)
       else { continue }
 
       let eventPriority = Self.batteryEventPriority(for: battery.name)
@@ -485,6 +501,7 @@ struct LogParser {
       }
 
       let rank = BatteryCandidateRank(
+        hasRawCapacity: raw > 0 ? 1 : 0,
         isConfigEvent: isConfigEvent,
         freshnessPriority: freshnessPriority,
         hasAuxiliaryMetrics: auxCount > 0 ? 1 : 0,
@@ -495,7 +512,7 @@ struct LogParser {
         lineIndex: index
       )
 
-      if let packID = message.BatteryPackID, packID != 255,
+      if raw > 0, let packID = message.BatteryPackID, packID != 255,
         bestMatchByPack[packID].map({ $0.rank < rank }) ?? true
       {
         bestMatchByPack[packID] = (battery, message, rank)
@@ -593,13 +610,14 @@ struct LogParser {
       result.designCapacity = libraryCap
       let loggedCapacity = loggedDesign ?? nominal
       if enableValidation, libraryCap > 0, loggedCapacity > 0 {
-        let difference = abs(Double(loggedCapacity) - Double(libraryCap)) / Double(libraryCap) * 100
-        result.isCapacityMismatch = difference > validationThreshold
+        let ratio = max(
+          Double(loggedCapacity) / Double(libraryCap), Double(libraryCap) / Double(loggedCapacity))
+        result.isCapacityMismatch = ratio > max(1.0, validationThreshold)
       }
     }
     if let design = result.designCapacity, design > 0 {
       result.nominalRatio = Double(nominal) / Double(design) * 100
-      result.rawRatio = Double(raw) / Double(design) * 100
+      if raw > 0 { result.rawRatio = Double(raw) / Double(design) * 100 }
       result.lowRateRatio = result.lowRateCapacity.map { Double($0) / Double(design) * 100 }
     }
     if raw > 0 {
@@ -624,7 +642,7 @@ struct LogParser {
     if result.nominalCapacity == nil || result.nominalCapacity == 0 {
       missingFields.append("nominalCapacity")
     }
-    if result.rawCapacity == nil || result.rawCapacity == 0 { missingFields.append("rawCapacity") }
+    if raw == 0 && !result.isMagSafeBatteryCandidate { missingFields.append("rawCapacity") }
     if saveErrorLog && !missingFields.isEmpty {
       let format = L10n.string("log_parse_error_missing_fields", table: "Support")
       let message = String(format: format, missingFields.joined(separator: ", "))

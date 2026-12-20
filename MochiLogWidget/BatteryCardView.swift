@@ -27,7 +27,7 @@ struct BatteryCardView: View {
 
   @ViewBuilder private var guide: some View {
     let l10n = entry.l10n
-    let needsImport = entry.snapshot == nil || entry.deviceID == nil
+    let needsImport = (entry.snapshot?.devices.isEmpty ?? true) || entry.deviceID == nil
     let title = needsImport ? l10n.string("no_records") : l10n.string("select_device")
     let instruction = needsImport ? l10n.string("import_guide") : l10n.string("edit_guide")
     switch family {
@@ -142,6 +142,7 @@ private struct StatusView: View {
       }
     }
     .minimumScaleFactor(0.7).lineLimit(1)
+    .dynamicTypeSize(...(small ? DynamicTypeSize.accessibility5 : .large))
   }
 
   private var ring: some View {
@@ -217,7 +218,7 @@ private struct DevicesView: View {
         }
       }
       .lineLimit(1).minimumScaleFactor(0.75)
-      .dynamicTypeSize(...(compact ? DynamicTypeSize.large : .accessibility5))
+      .dynamicTypeSize(...(!large || compact ? DynamicTypeSize.large : .accessibility5))
     }
   }
 }

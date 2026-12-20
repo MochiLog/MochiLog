@@ -346,6 +346,7 @@ struct MacTransferSettingsView: View {
     .frame(maxWidth: .infinity)
     .background(Color(uiColor: .systemGroupedBackground))
     .modifier(SettingsInlineNavigationTitle(title: L10n.text("mt_071", table: "MacTransfer")))
+    .dismissSheetsOnExternalNavigation($showingScanner)
     .sheet(isPresented: $showingScanner) {
       NavigationStack {
         MacPairingQRScanner { value in

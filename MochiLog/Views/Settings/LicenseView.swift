@@ -212,6 +212,7 @@ struct LicenseDetailView: View {
     }
     .navigationTitle(license.name)
     .navigationBarTitleDisplayMode(.inline)
+    .dismissSheetsOnExternalNavigation($showingFullLicense)
     .sheet(isPresented: $showingFullLicense) {
       if let fullText = license.fullLicenseText {
         FullLicenseView(licenseName: license.name, fullText: fullText)

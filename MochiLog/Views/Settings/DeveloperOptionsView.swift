@@ -177,13 +177,13 @@ struct DeveloperOptionsView: View {
             Label("開発者オプションをロックする", systemImage: "lock.fill")
           }
         } header: {
-          Label("開発者オプション", systemImage: "wrench.and.screwdriver")
+          Label(L10n.string("developer_options"), systemImage: "wrench.and.screwdriver")
         } footer: {
           Text("開発者オプションをロックすると、アプリバージョンを7回タップすることで再度開放できます。")
             .font(.caption)
         }
       }
-      .navigationTitle("開発者オプション")
+      .navigationTitle(L10n.string("developer_options"))
       .navigationBarTitleDisplayMode(.inline)
       .alert("Discord告知をリセット", isPresented: $showingDiscordPopupResetAlert) {
         Button("キャンセル", role: .cancel) {}
@@ -207,6 +207,7 @@ struct DeveloperOptionsView: View {
       } message: {
         Text("全てのマイグレーションフラグをリセットします。次回起動時に再実行されます。")
       }
+    .dismissSheetsOnExternalNavigation($showingDiscordPopup)
     .sheet(isPresented: $showingDiscordPopup) {
       DiscordAnnouncementView()
     }

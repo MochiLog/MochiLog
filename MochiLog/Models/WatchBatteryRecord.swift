@@ -48,9 +48,8 @@ nonisolated struct WatchBatteryRecord: Codable, Identifiable, Hashable, Sendable
   // MARK: - BatteryRecordからの変換
 
   /// BatteryRecordから軽量なWatchBatteryRecordを生成
-  /// - Parameter record: 変換元のBatteryRecord
-  /// - Returns: Watch用の軽量レコード
-  @MainActor init(from record: BatteryRecord) {
+  /// 設定の変更通知は代入前に届くため、通知された新しい分析基準を使う。
+  @MainActor init(from record: BatteryRecord, analysisDataSource: String) {
     self.recordID = record.id
     self.deviceName = record.deviceName
     self.logDate = record.logDate
@@ -58,8 +57,7 @@ nonisolated struct WatchBatteryRecord: Codable, Identifiable, Hashable, Sendable
     self.nominalHealthPercent = record.nominalHealthPercent
     self.healthPercent = record.healthPercent
     let health =
-      AppSettings.shared.analysisDataSource == .nominal
-      ? record.nominalHealthPercent : record.healthPercent
+      analysisDataSource == "actual" ? record.healthPercent : record.nominalHealthPercent
     let code =
       health < 80
       ? "diag_replace_recommended" : (health < 90 ? "diag_slightly_degraded" : "diag_normal")

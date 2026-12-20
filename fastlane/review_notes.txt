@@ -1,17 +1,28 @@
-MochiLog 4.3.0 — App Review guide
+MochiLog 4.4.0 — App Review guide
 
-This update adds lossless compressed local archiving of imported analytics logs (Settings → Data Management, excluded from iCloud Backup, with configurable on/off, retention period, storage limit, per-day deletion, on-device reanalysis/repair, and ZIP export), adds dual-cell battery support for devices such as iPhone Duo (combining both physical battery packs for nominal/raw/low-rate capacity, cycle count, and thermal/voltage metrics, plus per-cell "Battery 1" / "Battery 2" breakdown cards in record details), adds a clear notice for past single-cell records with automatic one-time repair via MochiLog Mac 1.0.10+ / Windows 1.0.10+ when archived logs exist, and improves RAM capacity display formatting (e.g., 11.5 GB → 12 GB).
+No login is required. On a fresh install, open Sample Mode on Home to explore records, details, charts and settings. The app runs on iOS/iPadOS 16+. Optional iCloud sync requires 17+. You can import analytics files manually without a computer or VPN.
 
-No account or login is required. On a fresh installation, open Sample Mode on Home to load sample records and inspect Home, Details, charts, settings, and the Watch companion. The main app supports iOS/iPadOS 16+, and optional iCloud synchronization requires 17+. Existing manual analytics-file import remains available without a computer or VPN.
+Changes since 4.2.0
 
-New optional integrations are disabled by default. Settings → Automatic Log Collection contains two independent methods:
-• PC Transfer: iOS/iPadOS 27+, with MochiLog Mac 1.0.0 (macOS 27+) or MochiLog Windows 1.0.0 (Windows 11). Free companion downloads are linked in the guide. Initial USB trust or existing OS pairing is required, followed by an app QR/confirmation-code pairing. The PC collects the user's generated analytics while the device is unlocked and sends files encrypted. Parsing and history storage occur on the mobile device.
-• Experimental On-device Collection: iOS/iPadOS 17+, a compatible local VPN/reflector route, and the user's OS pairing credentials. Credentials can be imported explicitly or transferred encrypted from a paired PC. Initial pairing entirely on the device requires iOS/iPadOS 27+ and Developer Mode, including restart and OS confirmation. OS trust confirmation cannot be bypassed. This method is optional; no VPN profile is installed by MochiLog. Background acquisition is attempted only when permitted by iOS, with the device unlocked and a compatible route available.
+• Widgets on the Home Screen and Lock Screen show battery status, trends and a multi-device list. After importing a log, add a widget. On iOS 17+, edit a single-device widget to select the device. iOS 16 uses the default device.
+• In Shortcuts, search for MochiLog. Use Siri and Shortcuts (App Intents) to get a device’s last recorded battery status and cycle count or list registered devices. Open a MochiLog Tab takes you directly to Home, Analytics or Settings. Home shows records by device.
+• In Analytics, trend charts mark OS updates. Choose Cycles on the horizontal axis to compare battery health across models at the same cycle count.
+• The app now supports 12 languages, adding Brazilian Portuguese, Vietnamese, Thai and Turkish.
+• In Settings → Data Management, enable or disable the local archive. Imported analytics logs are compressed losslessly and excluded from iCloud Backup. Set retention and storage limits, delete a day's logs, reanalyze originals to repair records or export a ZIP file.
+• On dual-cell devices such as iPhone Duo, record details show Battery 1 and Battery 2. Capacities are summed and the cycle count is weighted by nominal capacity. Older single-cell records are flagged and repaired automatically when archived logs are available via MochiLog Mac or MochiLog Windows 1.0.10+.
+• Device information rounds RAM sizes for display (11.5 GB to 12 GB). Catalog updates try the official mirror first, then GitHub. Fixes improve imports, upgrades, widget refreshes and Apple Watch sync.
 
-Live Battery is also off by default. Enable its tab in Advanced Settings. Values are current readings, not a medical/service diagnostic, and are not retained as history or synchronized to iCloud. Standard encrypted communication, explicit sharing permission and device identities preserve the source of records. Neither pairing credentials nor analytics are sent to a developer server. Users can inspect diagnostics and choose support attachments.
+Optional features
 
-Downloads and support: https://mochilog.ryuya-dev.net/guide
-Mac: https://github.com/MochiLog/MochiLog-Mac/releases
-Windows: https://github.com/MochiLog/MochiLog-Windows/releases
+Both methods in Settings → Automatic Log Collection are off by default and can be enabled independently.
+• PC Transfer requires iOS/iPadOS 27+ and MochiLog Mac (macOS 27+) or MochiLog Windows (Windows 11). Establish USB trust or use an existing OS pairing, then pair by QR or confirmation code. The computer sends encrypted daily analytics files from an unlocked device. The mobile device parses and stores the records.
+• Experimental On-device Collection requires iOS/iPadOS 17+, a compatible local VPN or reflector route and OS pairing credentials. Users can import credentials or transfer them encrypted from a paired computer. Initial pairing entirely on the device requires iOS/iPadOS 27+, Developer Mode, a restart and OS trust confirmation. MochiLog installs no VPN profile. Background collection requires OS permission, an unlocked device and an available route.
 
-日本語: 初回はホームのサンプルモードで記録・詳細・分析・設定を確認できます。アカウントは不要です。新しいPC連携・端末内取得・現在のバッテリー表示は任意で、初期状態はオフです。従来の手動読み込みはPCやVPNなしで利用できます。PC連携はiOS/iPadOS 27以降、端末内取得は17以降に対応します。27以降の端末内初回ペアリングにはDeveloper Modeの有効化・再起動・OSの承認が必要です。日次ログの取得には解析データの生成と端末のロック解除が必要です。すべてアプリ内に手順と条件を記載しています。
+Live Battery is off by default. Enable it in Advanced Settings. Readings are informational and are never saved to history or iCloud. The app sends neither analytics nor pairing credentials to a developer server. Users choose which support attachments to share.
+
+Guide and support
+https://mochilog.ryuya-dev.net/guide
+https://github.com/MochiLog/MochiLog-Mac/releases
+https://github.com/MochiLog/MochiLog-Windows/releases
+
+初回はホームのサンプルモードで記録・詳細・分析・設定を確認できます。アカウントは不要です。手動読み込みはPCやVPNなしで利用できます。PC連携・端末内取得・現在のバッテリー表示は任意で、初期状態はオフです。PC連携はiOS/iPadOS 27以降、端末内取得は17以降に対応します。端末のみでの初回ペアリングには27以降とDeveloper Modeの有効化・再起動・OSの承認が必要です。日次ログの取得には解析データの生成と端末のロック解除が必要です。

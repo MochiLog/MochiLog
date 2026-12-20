@@ -27,11 +27,8 @@ struct RegisteredDeviceSelectSheet: View {
             }
             .contentShape(Rectangle())
             .onTapGesture {
-              let selected = deviceName
+              onSelect(deviceName)
               dismiss()
-              DispatchQueue.main.async {
-                onSelect(selected)
-              }
             }
           }
         } header: {

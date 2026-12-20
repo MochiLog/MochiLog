@@ -6,7 +6,9 @@ import WatchConnectivity
 final class WatchConnectivityManager: NSObject, ObservableObject {
   // MARK: - シングルトン
 
-  static let shared = WatchConnectivityManager()
+  static let shared = WatchConnectivityManager(
+    cacheURL: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("watch_snapshot_cache.json"))
 
   // MARK: - Published プロパティ
 
@@ -48,12 +50,33 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
   // MARK: - プライベートプロパティ
 
   private var session: WCSession?
-  private var receivedSnapshot: WatchRecordSnapshot<WatchBatteryRecord>?
+  private typealias Snapshot = WatchRecordSnapshot<WatchBatteryRecord>
+  private var receivedSnapshot: Snapshot?
+  private let cacheURL: URL
+  private let fileTimeoutDuration: Duration
+  private var fileTimeout: Task<Void, Never>?
 
   // MARK: - 初期化
 
-  private override init() {
+  init(cacheURL: URL, fileTimeoutDuration: Duration = .seconds(20)) {
+    self.cacheURL = cacheURL
+    self.fileTimeoutDuration = fileTimeoutDuration
     super.init()
+    restoreSnapshot()
+  }
+
+  private func restoreSnapshot() {
+    let cached = (try? Data(contentsOf: cacheURL)).flatMap {
+      try? JSONDecoder().decode(Snapshot.self, from: $0)
+    }
+    if WCSession.isSupported(), WCSession.default.activationState == .activated,
+      let inline = try? Snapshot(context: WCSession.default.receivedApplicationContext),
+      inline.canFollow(cached)
+    {
+      applySnapshot(inline)
+    } else if let cached {
+      applySnapshot(cached, persist: false)
+    }
   }
 
   // MARK: - セッション管理
@@ -116,13 +139,24 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       ["request": "syncRecords"],
       replyHandler: { [weak self] reply in
         Task { @MainActor in
-          self?.isSyncing = false
-          self?.handleReceivedData(reply)
+          guard let self, self.isSyncing else { return }
+          if reply["transferringFile"] as? Bool == true {
+            // 返信は転送開始の通知だけなので、ファイルの適用まで同期中を維持する。
+            let duration = self.fileTimeoutDuration
+            self.fileTimeout = Task { @MainActor [weak self] in
+              do { try await Task.sleep(for: duration) } catch { return }
+              self?.finishSync()
+              self?.syncError = L10n.string("watch_connection_failed")
+            }
+            return
+          }
+          self.handleReceivedData(reply)
+          self.finishSync()
         }
       },
       errorHandler: { [weak self] error in
         Task { @MainActor in
-          self?.isSyncing = false
+          self?.finishSync()
           self?.syncError = String(
             format: L10n.string("watch_sync_error"), error.localizedDescription)
           print("[WatchConnectivity] データリクエストエラー: \(error)")
@@ -133,13 +167,14 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
 
   // MARK: - データ処理
 
+  private func finishSync() {
+    fileTimeout?.cancel()
+    fileTimeout = nil
+    isSyncing = false
+  }
+
   /// 受信したデータを処理
   private func handleReceivedData(_ data: [String: Any]) {
-    if data["transferringFile"] as? Bool == true {
-      // 大容量スナップショットは直後に didReceive file: で到着するためエラーにしない
-      syncError = nil
-      return
-    }
     if data["error"] != nil {
       syncError = L10n.string("watch_no_data")
       return
@@ -147,43 +182,32 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
     guard !data.isEmpty else { return } // No cached context on the first activation.
 
     do {
-      let snapshot = try WatchRecordSnapshot<WatchBatteryRecord>(context: data)
-      applySnapshot(snapshot, appLanguage: data["appLanguage"] as? String)
+      try applySnapshot(Snapshot(context: data))
     } catch {
       syncError = L10n.string("watch_load_failed")
       print("[WatchConnectivity] データのデコードに失敗: \(error)")
     }
   }
 
-  /// transferFile で受信した大容量スナップショットを適用する
-  private func handleReceivedFile(payload: Data, metadata: [String: Any]) {
-    do {
-      let compressed = metadata["compressed"] as? Bool ?? false
-      let rawData =
-        compressed ? (try (payload as NSData).decompressed(using: .lzfse) as Data) : payload
-      let snapshot = try WatchRecordSnapshot<WatchBatteryRecord>(
-        rawRecordsData: rawData,
-        isSampleMode: metadata["isSampleMode"] as? Bool ?? false,
-        syncTimestamp: (metadata["syncDate"] as? TimeInterval).flatMap { $0.isFinite ? $0 : nil },
-        analysisDataSource: metadata["analysisDataSource"] as? String
-      )
-      applySnapshot(snapshot, appLanguage: metadata["appLanguage"] as? String)
-    } catch {
-      syncError = L10n.string("watch_load_failed")
-      print("[WatchConnectivity] ファイルスナップショットのデコードに失敗: \(error)")
-    }
-  }
-
-  private func applySnapshot(
-    _ snapshot: WatchRecordSnapshot<WatchBatteryRecord>,
-    appLanguage: String?
-  ) {
+  private func applySnapshot(_ snapshot: Snapshot, persist: Bool = true) {
     guard snapshot.canFollow(receivedSnapshot) else {
       print("[WatchConnectivity] Ignored a superseded record snapshot")
       return
     }
     let unchanged = receivedSnapshot.map { snapshot.hasSameContent(as: $0) } ?? false
+    syncError = nil
+    if persist {
+      do {
+        try FileManager.default.createDirectory(
+          at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(snapshot).write(to: cacheURL, options: .atomic)
+      } catch {
+        syncError = String(format: L10n.string("watch_sync_error"), error.localizedDescription)
+        print("[WatchConnectivity] キャッシュの保存に失敗: \(error)")
+      }
+    }
     receivedSnapshot = snapshot
+    lastSyncDate = snapshot.syncTimestamp.map { Date(timeIntervalSince1970: $0) }
     let resolvedSource = snapshot.analysisDataSource ?? "nominal"
     if !unchanged || analysisDataSource != resolvedSource {
       analysisDataSource = resolvedSource
@@ -192,16 +216,14 @@ final class WatchConnectivityManager: NSObject, ObservableObject {
       groupedDevices = Self.buildGroupedDevices(
         fromSortedRecords: sorted, analysisDataSource: resolvedSource)
       isSampleMode = snapshot.isSampleMode
-      lastSyncDate = snapshot.syncTimestamp.map { Date(timeIntervalSince1970: $0) }
       print("[WatchConnectivity] Applied \(snapshot.records.count) records (source=\(resolvedSource))")
     }
-    if let language = appLanguage,
+    if let language = snapshot.appLanguage,
       let selection = AppLanguage(rawValue: language),
       LanguageSettings.shared.selection != selection
     {
       LanguageSettings.shared.selection = selection
     }
-    syncError = nil
   }
 
   /// 降順ソート済みレコードからデバイス別グループを1回で構築する
@@ -245,8 +267,8 @@ extension WatchConnectivityManager: WCSessionDelegate {
       case .activated:
         print("[WatchConnectivity] セッションがアクティベートされました")
         if isReachable != session.isReachable { isReachable = session.isReachable }
-        // アクティベート後、Application Contextから既存データを読み込む
-        handleReceivedData(session.receivedApplicationContext)
+        // ファイルとインラインのどちらが後着しても、古いスナップショットには戻さない。
+        restoreSnapshot()
       case .inactive:
         print("[WatchConnectivity] セッションが非アクティブです")
       case .notActivated:
@@ -289,12 +311,18 @@ extension WatchConnectivityManager: WCSessionDelegate {
   /// 大容量スナップショットファイルを受信したとき（リターン後にOSが一時ファイルを削除するため同期読み込みする）
   nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
     let metadata = file.metadata ?? [:]
-    guard metadata["type"] as? String == "watchSnapshot",
-      let payload = try? Data(contentsOf: file.fileURL)
-    else { return }
+    guard metadata["type"] as? String == "watchSnapshot" else { return }
+    let payload = try? Data(contentsOf: file.fileURL)
     Task { @MainActor in
-      self.isSyncing = false
-      self.handleReceivedFile(payload: payload, metadata: metadata)
+      defer { finishSync() }
+      guard let payload else {
+        syncError = L10n.string("watch_load_failed")
+        return
+      }
+      // ファイルもインラインと同じ復号・鮮度判定・保存経路に通す。
+      var context = metadata
+      context[metadata["compressed"] as? Bool == true ? "recordsLZFSE" : "records"] = payload
+      handleReceivedData(context)
     }
   }
 

@@ -125,7 +125,7 @@ struct AboutView: View {
           } label: {
             HStack {
               Label {
-                Text("開発者オプション")
+                Text(L10n.string("developer_options"))
                   .foregroundStyle(.primary)
               } icon: {
                 Image(systemName: "wrench.and.screwdriver.fill")
@@ -137,11 +137,12 @@ struct AboutView: View {
           }
           .buttonStyle(.plain)
         } header: {
-          Text("デバッグ")
+          Text(L10n.string("debug", table: "Support"))
         }
       }
     }
     .navigationTitle(L10n.string("about_app", table: "Settings"))
+    .dismissSheetsOnExternalNavigation($showingPrivacyPolicy, $showingTermsOfUse, $showingLicenses)
     .sheet(isPresented: $showingPrivacyPolicy) {
       PrivacyPolicyView()
     }

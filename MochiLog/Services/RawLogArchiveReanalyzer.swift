@@ -7,6 +7,7 @@ enum RawLogArchiveReanalyzer {
 
   struct Report {
     var completed = 0
+    var skipped = 0
     var repaired = 0
     var failed = 0
   }
@@ -48,8 +49,9 @@ enum RawLogArchiveReanalyzer {
         let selected = Set(bucket.map(\.id))
         let parsed = try await store.perform { engine in
           var results: [(RawLogArchiveEntry, LogParser.ParseResult)] = []
-          try engine.forEachEntryByBucket(ids: selected, shouldCancel: { Task.isCancelled }) {
-            entry, bytes in
+          try engine.forEachEntryByBucket(
+            ids: selected, allowMissing: true, shouldCancel: { Task.isCancelled }
+          ) { entry, bytes in
             try autoreleasepool {
               try Task.checkCancellation()
               do {
@@ -67,6 +69,13 @@ enum RawLogArchiveReanalyzer {
           }
           return results
         }
+        try Task.checkCancellation()
+        // 一覧取得後に消えた原本は処理済みの進捗に含め、解析件数や失敗件数には加えない。
+        if parsed.count < selected.count {
+          report.skipped += selected.count - parsed.count
+          progress(report.completed + report.skipped, all.count)
+        }
+        guard !parsed.isEmpty else { continue }
         let protection = RawArchiveBackgroundTask()
         defer { protection.end() }
         for (entry, result) in parsed {
@@ -80,7 +89,7 @@ enum RawLogArchiveReanalyzer {
             report.repaired += 1
           }
           report.completed += 1
-          progress(report.completed, all.count)
+          progress(report.completed + report.skipped, all.count)
           await Task.yield()
         }
         if protection.expired { throw CancellationError() }

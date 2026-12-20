@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 test_binary=$(mktemp -t mochilog-device-library)
 trap 'rm -f "$test_binary"' EXIT
 xcrun swiftc -j 1 -swift-version 5 -parse-as-library \
+  Shared/DeviceNameLocalizer.swift \
   MochiLog/Models/DeviceLibrary.swift MochiLog/Models/DeviceProfile.swift \
   MochiLog/Models/DeviceCatalog.swift MochiLog/Services/DeviceCatalogCache.swift \
   MochiLog/Services/DeviceProfileStore.swift \

@@ -12,6 +12,17 @@ extension Notification.Name {
   static let mochiLogDismissPresentedSheets = Notification.Name("MochiLogDismissPresentedSheets")
 }
 
+extension View {
+  /// ウィジェットや Siri からの遷移時は、シートの表示元で各状態を解除する。
+  func dismissSheetsOnExternalNavigation(_ presentations: Binding<Bool>...) -> some View {
+    onReceive(NotificationCenter.default.publisher(for: .mochiLogDismissPresentedSheets)) { _ in
+      for presentation in presentations where presentation.wrappedValue {
+        presentation.wrappedValue = false
+      }
+    }
+  }
+}
+
 /// UIKit delegates retain batch URL delivery and collection lifecycle callbacks.
 /// MochiLogApplication owns SwiftUI startup so older saved scenes remain valid.
 final class MochiLogApp: UIResponder, UIApplicationDelegate {
@@ -36,6 +47,7 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
       LocalCollectionScheduler.register()
     }
     if #available(iOS 27, *) { LocalDevicePairing.register() }
+    WatchConnectivityManager.shared.fallbackStoreProvider = { MochiLogRootView.sharedStore }
     WatchConnectivityManager.shared.startSession()
     MochiLogShortcuts.updateAppShortcutParameters()
     // 承認待ち・中断された寄付トランザクションを起動直後から確実に監視する
@@ -130,9 +142,8 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
       case "settings": tab = .settings
       default: return
       }
-      DispatchQueue.main.async {
-        MainTabView.open(tab)
-      }
+      // 初回の onAppear がチュートリアルを判定する前に遷移先を確定する。
+      MainTabView.open(tab)
 
     case "shortcut-success":
       // 注: 現在はx-successコールバックを使用していないため、このケースは呼ばれない
@@ -182,7 +193,7 @@ final class MochiLogSceneDelegate: UIResponder, UIWindowSceneDelegate {
           let encoder = JSONEncoder()
           encoder.dateEncodingStrategy = .iso8601
           let records = SampleDataProvider.generateSampleRecords().map {
-            WatchBatteryRecord(from: $0)
+            WatchBatteryRecord(from: $0, analysisDataSource: AppSettings.shared.analysisDataSource.rawValue)
           }
           let destination = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[
             0
@@ -192,6 +203,7 @@ final class MochiLogSceneDelegate: UIResponder, UIWindowSceneDelegate {
         } catch { print("Screenshot fixture export failed: \(error)") }
       }
     #endif
+    open(connectionOptions.urlContexts)
     // An older UIKit session calls us directly; SwiftUI sessions forward callbacks
     // through their own delegate and already own their window. Never create both.
     window = SceneWindowHost.restoreUIKitWindow(
@@ -204,7 +216,6 @@ final class MochiLogSceneDelegate: UIResponder, UIWindowSceneDelegate {
     #if DEBUG
       if #available(iOS 27, *) { MacTransferManager.shared.debugReceiveIfRequested() }
     #endif
-    open(connectionOptions.urlContexts)
   }
 
   func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
@@ -238,7 +249,9 @@ final class MochiLogSceneDelegate: UIResponder, UIWindowSceneDelegate {
         ErrorLogStore.shared.saveLog(
           message: "[Share extension receipt] \(files.count) file(s)", rawText: nil)
       }
-      for file in files { SharedImportQueue.shared.enqueue(file, presentsResults: true) }
+      for file in files {
+        SharedImportQueue.shared.enqueue(file, presentsResults: true, passiveInbox: true)
+      }
     } catch {
       ErrorLogStore.shared.saveLog(
         message: "Shared import inbox: \(error.localizedDescription)", rawText: nil)
@@ -286,7 +299,7 @@ struct MochiLogWindowContent: View {
 /// アプリのルートビュー。iCloud設定に応じてDataStoreを動的に切り替える責務を持つ。
 struct MochiLogRootView: View {
   /// マルチウィンドウ構成でも複数 ModelContainer が並立しないようアプリ単位で共有する
-  private static let sharedStore: DataStore = makeInitialStore()
+  fileprivate static let sharedStore: DataStore = makeInitialStore()
 
   @ObservedObject private var languageSettings = LanguageSettings.shared
   private let appSettings = AppSettings.shared
@@ -355,6 +368,14 @@ struct MochiLogRootView: View {
           // 初回ロック解除前のバックグラウンド起動で保存できなかった場合も再試行する。
           if WidgetSnapshotWriter.needsInitialSync { dataStore.syncWidgetSnapshot() }
           Task { await RawLogArchiveReanalyzer.runIfNeeded(in: dataStore) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+          WidgetSnapshotWriter.flushForBackground()
+        }
+        .onReceive(
+          NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)
+        ) { _ in
+          if WidgetSnapshotWriter.needsInitialSync { dataStore.syncWidgetSnapshot() }
         }
         .onReceive(NotificationCenter.default.publisher(for: LogSourceIdentityStore.changed)) { _ in
           dataStore.refreshRecords()

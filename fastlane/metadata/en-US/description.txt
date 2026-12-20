@@ -2,6 +2,8 @@ MochiLog helps you record battery changes using analytics files from iPhone, iPa
 
 Review capacity, cycle count, temperature and other available log data in device-specific history and charts. Import multiple files, select and delete records, and export or import your data. Optional iCloud sync shares records between devices using the same Apple Account.
 
+Check battery health in Home Screen and Lock Screen widgets, or get the latest readings with Siri and Shortcuts. See when you updated the OS on a trend chart and compare models at the same cycle count.
+
 Automatic log collection in 4.0.0
 Pair with the Mac or Windows companion to receive encrypted daily analytics files collected by your computer. Analysis and record creation happen on the mobile device. Apple Watch logs stored on an iPhone are supported. Manual import remains available without a computer.
 
@@ -16,4 +18,4 @@ Requirements
 • On-device Collection: 17 or later. Initial pairing entirely on the device requires 27 or later and Developer Mode
 • Daily log collection requires an unlocked device and generated analytics data
 
-Available in Japanese, English, Simplified Chinese, Traditional Chinese, Korean, Spanish, French and German. Tips are optional. Readings are informational and do not replace Apple diagnostics or repair and warranty guidance.
+MochiLog supports 12 languages, including Japanese, English, Simplified Chinese, Traditional Chinese, Korean, Spanish, French, German, Brazilian Portuguese, Vietnamese, Thai, and Turkish. Tips are optional. Readings are informational and do not replace Apple diagnostics or repair and warranty guidance.

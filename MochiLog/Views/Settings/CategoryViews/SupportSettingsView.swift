@@ -225,6 +225,7 @@ struct SupportSettingsView: View {
     }
     .padding(.horizontal)
     .task { _ = await donationManager.checkDistribution() }
+    .dismissSheetsOnExternalNavigation($showingSupportForm, $showingTutorial, $showingDonation)
     .sheet(isPresented: $showingSupportForm) {
       SupportFormView()
     }

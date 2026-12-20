@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-enum L10n {
+nonisolated enum L10n {
   static let language = "en"
   static func string(_ key: String, table: String) -> String { key }
   static func string(_ key: String.LocalizationValue, table: String) -> String { "validation" }
@@ -130,6 +130,61 @@ struct DeviceCatalogTests {
   }
 
   @MainActor
+  static func checkCancellation(root: URL, valid: Data) async {
+    let suite = "MochiLog.CancellationTests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let cache = DeviceCatalogCache(url: root.appendingPathComponent("cancel.json"))
+    let store = DeviceProfileStore(defaults: defaults)
+    let timeout = Task {
+      try await Task.sleep(for: .seconds(10))
+      fatalError("カタログ更新のキャンセル待機が完了しない")
+    }
+    defer { timeout.cancel() }
+    let (started, start) = AsyncStream<AsyncStream<Void>.Continuation>.makeStream()
+    var starts = started.makeAsyncIterator()
+    let (cancelled, cancel) = AsyncStream<Void>.makeStream()
+    var cancellations = cancelled.makeAsyncIterator()
+    var requests = 0
+    let updater = DeviceCatalogUpdater(
+      defaults: defaults, store: store, cache: cache, publicKey: publicKey
+    ) { _ in
+      requests += 1
+      let (gate, release) = AsyncStream<Void>.makeStream()
+      start.yield(release)
+      var response = gate.makeAsyncIterator()
+      _ = await response.next()
+      // 中断を受けても応答を返す配信元を模擬する。
+      if Task.isCancelled { cancel.yield() }
+      return DeviceCatalogDownload.Result(bytes: valid, etag: nil)
+    }
+    let beforeStart = Task { await updater.check() }
+    beforeStart.cancel()
+    let didStart = await beforeStart.value
+    precondition(!didStart && requests == 0 && !updater.isChecking)
+
+    let single = Task { await updater.check() }
+    _ = await starts.next()
+    single.cancel()
+    let updated = await single.value
+    precondition(!updated && !updater.isChecking && updater.messageKey == nil)
+    _ = await cancellations.next()
+
+    let owner = Task { await updater.check() }
+    let release = await starts.next()
+    let waiting = Task { await updater.checkForUnknownModel("iPad99,1") }
+    while defaults.object(forKey: "deviceCatalog.lastUnknownAttempt") == nil { await Task.yield() }
+    waiting.cancel()
+    let received = await waiting.value
+    precondition(!received && updater.isChecking && updater.lastChecked == nil)
+    release?.finish()
+    let installed = await owner.value
+    precondition(installed && !updater.isChecking && updater.messageKey == "catalog_updated")
+    precondition(requests == 2 && updater.lastChecked != nil)
+    print("PASS: 開始前の中断、通信の中断と遅延応答、共有通信の待機者だけの中断")
+  }
+
+  @MainActor
   static func main() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let suite = "MochiLog.CatalogTests." + UUID().uuidString
@@ -152,6 +207,7 @@ struct DeviceCatalogTests {
     let tampered = try JSONEncoder().encode(envelope)
     reject { _ = try DeviceCatalog.verified(tampered, publicKey: publicKey) }
     try await testFallback(root: root, tampered: tampered)
+    await checkCancellation(root: root, valid: valid)
     reject {
       _ = try DeviceCatalog.verified(
         Data(repeating: 0, count: DeviceCatalog.maximumBytes + 1), publicKey: publicKey)

@@ -47,7 +47,8 @@ class DataStore: ObservableObject {
     fatalError("Subclass must override insert(_:)")
   }
 
-  /// 同一トランザクション内で削除済みの記録を元の ID で差し替える。
+  /// 原本の再解析や競合解決で、削除済みの記録を同じ保存内で元の ID のまま差し替える。
+  /// 通常挿入で永続層の重複を検査するストアは、このメソッドでその検査を省く。
   func insertArchiveReplacement(_ record: BatteryRecord) {
     insert(record)
   }

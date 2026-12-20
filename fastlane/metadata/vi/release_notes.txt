@@ -1,8 +1,12 @@
-4.3.0
+4.4.0
 
-• Giờ đây bạn có thể lưu trữ nhật ký phân tích gốc ngay trên thiết bị với tỷ lệ nén cao mà không mất dữ liệu. Trong Cài đặt → Quản lý dữ liệu, bạn có thể bật hoặc tắt lưu trữ, đặt thời gian lưu và giới hạn dung lượng, xóa theo ngày, phân tích lại để sửa bản ghi và xuất tệp ZIP.
-• Hỗ trợ thiết bị dùng pin hai cell như iPhone Duo. Dữ liệu của cả hai cell được tổng hợp để tính chính xác dung lượng danh định, dung lượng thô, số chu kỳ và các chỉ số liên quan.
-• Màn hình chi tiết bản ghi hiển thị riêng từng cell trong mục “Pin 1” và “Pin 2”.
-• Thêm thông báo cho các bản ghi cũ chỉ lưu một cell. Khi ghép đôi với MochiLog Mac 1.0.10 trở lên hoặc MochiLog Windows 1.0.10 trở lên, máy tính sẽ tự động gửi lại nhật ký đã lưu trữ một lần để sửa các bản ghi bị ảnh hưởng.
-• Cải thiện cách hiển thị RAM trong thông tin thiết bị. Ví dụ: 11,5 GB được hiển thị là 12 GB.
-• Sửa một số lỗi khác.
+• Các tiện ích mới trên Màn hình chính và Màn hình khóa hiển thị tình trạng pin, biểu đồ xu hướng và danh sách nhiều thiết bị. Tiện ích hoạt động trên iOS 16. Từ iOS 17, bạn có thể sửa tiện ích dành cho một thiết bị để chọn thiết bị muốn hiển thị.
+• Dùng Siri và Phím tắt để xem tình trạng pin mới nhất và số chu kỳ sạc của từng thiết bị hoặc lấy danh sách thiết bị đã đăng ký. Các tác vụ mới cho phép mở thẳng thẻ Trang chủ để xem bản ghi theo thiết bị hoặc mở thẻ Phân tích.
+• Biểu đồ xu hướng nay đánh dấu thời điểm cập nhật hệ điều hành. Chọn Số chu kỳ trên trục ngang để so sánh tình trạng pin giữa các mẫu thiết bị ở cùng số chu kỳ sạc.
+• MochiLog đã bổ sung tiếng Bồ Đào Nha (Brazil), tiếng Việt, tiếng Thái và tiếng Thổ Nhĩ Kỳ, nâng tổng số ngôn ngữ được hỗ trợ lên 12.
+• Lưu nhật ký phân tích gốc đã nhập ngay trên thiết bị với tỷ lệ nén cao mà không mất một ký tự nào. Trong Cài đặt → Quản lý dữ liệu, bạn có thể bật hoặc tắt lưu trữ, đặt thời gian lưu và giới hạn dung lượng, xóa nhật ký theo ngày, phân tích lại để sửa bản ghi hoặc xuất tệp ZIP.
+• Với thiết bị dùng pin hai cell như iPhone Duo, ứng dụng cộng dung lượng danh định và dung lượng đo được của từng cell để tính hai giá trị tổng, đồng thời dùng dữ liệu của cả hai cell để tính số chu kỳ. Xem thông số riêng của từng cell trong mục Pin 1 và Pin 2 ở phần chi tiết bản ghi.
+• Ứng dụng hiển thị thông báo cho các bản ghi cũ chỉ có dữ liệu của một cell. Khi ghép đôi với MochiLog Mac hoặc MochiLog Windows phiên bản 1.0.10 trở lên, các bản ghi này sẽ tự động được sửa nếu vẫn còn nhật ký trong kho lưu trữ.
+• Cải thiện cách hiển thị dung lượng RAM trong thông tin thiết bị. Chẳng hạn, 11,5 GB nay được hiển thị là 12 GB.
+• Khi tự động cập nhật danh sách thiết bị, ứng dụng ưu tiên bản sao trên trang web chính thức và chuyển sang GitHub nếu không thể kết nối.
+• Khắc phục lỗi nhập và đồng bộ hóa dữ liệu, đồng thời cải thiện độ ổn định trên iPhone, iPad và Apple Watch.

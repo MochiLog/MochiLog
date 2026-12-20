@@ -232,6 +232,7 @@ struct AdvancedSettingsDetailView: View {
     .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
     .navigationTitle(L10n.string("advanced_settings", table: "Settings"))
     .navigationBarTitleDisplayMode(.inline)
+    .dismissSheetsOnExternalNavigation($showingDevicePickerForRegistration)
     .sheet(isPresented: $showingDevicePickerForRegistration) {
       HierarchicalDevicePickerView(allowedCategories: [.iphone, .ipad]) { name, _ in
         appSettings.registerDevice(name: name)
@@ -252,7 +253,7 @@ struct AdvancedSettingsDetailView: View {
         Text(
           String(
             format: L10n.string("remove_device_confirm_specific", table: "Settings"),
-            device
+            DeviceLibrary.localizedName(for: device)
           ))
       }
     }

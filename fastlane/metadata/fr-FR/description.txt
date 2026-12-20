@@ -2,6 +2,8 @@ MochiLog vous permet de suivre l’évolution de la batterie de votre iPhone, iP
 
 Consultez la capacité, le nombre de cycles, la température et les autres données disponibles dans l’historique et les graphiques de chaque appareil. Importez plusieurs fichiers, sélectionnez et supprimez des relevés en lot, ou exportez et importez vos données. Si vous activez la synchronisation iCloud, vos relevés sont partagés entre les appareils utilisant le même compte Apple.
 
+Consultez l’état de la batterie dans les widgets de l’écran d’accueil et de l’écran verrouillé, ou utilisez Siri et Raccourcis pour obtenir le dernier relevé. Les graphiques indiquent les mises à jour du système et permettent de comparer différents modèles à nombre de cycles égal.
+
 Collecte automatique des journaux depuis la version 4.0.0
 Jumelez votre appareil avec l’app compagnon pour Mac ou Windows afin de recevoir, sous forme chiffrée, les fichiers d’analyse collectés chaque jour par votre ordinateur. L’analyse et la création des relevés ont lieu sur l’appareil mobile. Les journaux Apple Watch stockés sur l’iPhone sont également pris en charge. L’importation manuelle reste possible sans ordinateur.
 
@@ -16,4 +18,4 @@ Configuration requise
 • Collecte sur l’appareil : version 17 ou ultérieure. Le jumelage initial sans ordinateur nécessite la version 27 ou ultérieure et le mode développeur
 • La collecte quotidienne nécessite un appareil déverrouillé et des données d’analyse déjà générées
 
-Disponible en français, japonais, anglais, chinois simplifié et traditionnel, coréen, espagnol et allemand. Les pourboires sont facultatifs. Les mesures sont fournies à titre indicatif et ne remplacent ni le diagnostic d’Apple ni ses recommandations en matière de réparation et de garantie.
+MochiLog est disponible en 12 langues, dont le japonais, l’anglais, le chinois simplifié, le chinois traditionnel, le coréen, l’espagnol, le français, l’allemand, le portugais du Brésil, le vietnamien, le thaï et le turc. Les pourboires sont facultatifs. Les mesures sont fournies à titre indicatif et ne remplacent ni le diagnostic d’Apple ni ses recommandations en matière de réparation et de garantie.

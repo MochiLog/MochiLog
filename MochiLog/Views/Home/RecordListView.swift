@@ -40,28 +40,7 @@ struct RecordListView<Header: View>: View {
 
   /// recordsから直接デバイスセクションを計算
   private var cachedSections: [DeviceSection] {
-    // デバイス名を抽出（重複排除）
-    let deviceNames = Array(recordsByDevice.keys)
-
-    // AppSettings.deviceSortOrderでソート
-    let sortedNames: [String]
-    if deviceSortOrder.isEmpty {
-      sortedNames = deviceNames.sorted()
-    } else {
-      var ordered: [String] = []
-      var remaining = Set(deviceNames)
-
-      for name in deviceSortOrder {
-        if remaining.contains(name) {
-          ordered.append(name)
-          remaining.remove(name)
-        }
-      }
-      ordered.append(contentsOf: remaining.sorted())
-      sortedNames = ordered
-    }
-
-    return sortedNames.map {
+    DeviceReorderView.orderedItems(recordsByDevice.keys, order: deviceSortOrder).map {
       DeviceSection(id: $0, displayName: DeviceLibrary.localizedName(for: $0), recordIDs: [])
     }
   }
@@ -470,6 +449,7 @@ struct RecordListView<Header: View>: View {
           health: analysisDataSource == .nominal
             ? record.nominalHealthPercent : record.healthPercent,
           diagnosticText: record.diagnosticResult(useNominal: analysisDataSource == .nominal),
+          isSingleCellPartial: record.isLikelySingleCellPartialRecord,
           cycleCountFormat: cycleCountFormat,
           accentColor: accentColor.color
         )
@@ -591,6 +571,7 @@ private struct ModerniPadRecordCard: View, Equatable {
   let nominalCapacity: Int
   let health: Double
   let diagnosticText: String
+  let isSingleCellPartial: Bool
   let cycleCountFormat: String
   let accentColor: Color
 
@@ -632,6 +613,7 @@ private struct ModerniPadRecordCard: View, Equatable {
           .padding(.horizontal, 8)
           .padding(.vertical, 3)
           .background(statusColor.opacity(0.12), in: Capsule())
+        if isSingleCellPartial { SingleCellBadge() }
       }
 
       Spacer(minLength: 8)

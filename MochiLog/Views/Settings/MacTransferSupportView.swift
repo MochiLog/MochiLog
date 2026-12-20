@@ -74,6 +74,7 @@ struct MacTransferSupportView: View {
     .frame(maxWidth: .infinity)
     .background(Color(uiColor: .systemGroupedBackground))
     .navigationTitle(L10n.text("mt_022", table: "MacTransfer"))
+    .dismissSheetsOnExternalNavigation($showingComposer)
     .sheet(isPresented: $showingComposer, onDismiss: clearPreparedFiles) {
       MailComposeView(
         recipients: ["support@mochilog.ryuya-dev.net"],

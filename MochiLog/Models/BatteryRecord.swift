@@ -215,6 +215,12 @@ final class BatteryRecord: Identifiable, Hashable {
   // これが本来の意味での「実測容量ベースの劣化度」を表します。
   var healthPercent: Double {
     if designCapacity > 0 {
+      // 実測値を持たない MagSafe を、一覧や Watch の動的診断で劣化率 100% と判定しない。
+      if rawCapacity == 0, nominalCapacity > 0,
+        deviceModelCode == "A3385" || deviceName == "iPhone Air MagSafeバッテリー"
+      {
+        return nominalHealthPercent
+      }
       return (Double(rawCapacity) / Double(designCapacity)) * 100.0
     }
     return realHealthPercent
