@@ -1,0 +1,3 @@
+"${applicationName}でバッテリーの状態を確認" = "Check battery health in ${applicationName}";
+"${applicationName}でバッテリーの概要を読み上げて" = "Read my battery summary in ${applicationName}";
+"${applicationName}でタブを開く" = "Open a tab in ${applicationName}";

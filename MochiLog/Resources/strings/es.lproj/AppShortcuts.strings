@@ -1,0 +1,3 @@
+"${applicationName}でバッテリーの状態を確認" = "Consulta el estado de la batería en ${applicationName}";
+"${applicationName}でバッテリーの概要を読み上げて" = "Lee el resumen de la batería en ${applicationName}";
+"${applicationName}でタブを開く" = "Abre una pestaña en ${applicationName}";

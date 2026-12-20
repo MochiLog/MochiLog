@@ -63,6 +63,60 @@ for path, strings in catalogs.items():
             if not value and loc["en"]["stringUnit"]["value"]:
                 errors.append(f"{path.name} / {key} / {language}: empty translation")
 
+
+def check_app_shortcuts():
+    directory = root / "MochiLog/Resources/strings"
+    # iOS 16 では AppShortcuts だけは言語別の .strings が必要。
+    if (directory / "AppShortcuts.xcstrings").exists():
+        errors.append("AppShortcuts.xcstrings: use localized AppShortcuts.strings for iOS 16")
+
+    source = (root / "MochiLog/Intents/MochiLogShortcuts.swift").read_text(encoding="utf-8")
+    token = "${applicationName}"
+    keys = {
+        phrase.replace(r"\(.applicationName)", token)
+        for phrases in re.findall(r"\bphrases:\s*\[(.*?)\]", source, re.S)
+        for phrase in re.findall(r'"((?:\\.|[^"\\])*)"', phrases)
+    }
+    if not keys or any(key.count(token) != 1 for key in keys):
+        errors.append("MochiLogShortcuts.swift: missing phrases or invalid applicationName")
+
+    # 1 行 1 組の形式を読み取り、辞書に変換すると失われる重複キーも検出する。
+    pair = re.compile(r'("(?:\\.|[^"\\])*")\s*=\s*("(?:\\.|[^"\\])*")\s*;')
+    checked = 0
+    for language in sorted(languages):
+        path = directory / f"{language}.lproj/AppShortcuts.strings"
+        if not path.is_file():
+            errors.append(f"{path}: missing file")
+            continue
+        seen = set()
+        for line, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            text = text.strip()
+            if not text:
+                continue
+            match = pair.fullmatch(text)
+            if not match:
+                errors.append(f"{path}:{line}: invalid strings entry")
+                continue
+            try:
+                key, value = map(json.loads, match.groups())
+            except json.JSONDecodeError as error:
+                errors.append(f"{path}:{line}: {error}")
+                continue
+            if key in seen:
+                errors.append(f"{path}:{line}: duplicate key {key}")
+            seen.add(key)
+            if not value.strip():
+                errors.append(f"{path}:{line}: empty translation for {key}")
+            elif re.findall(r"\$\{[^}]*\}", value) != [token]:
+                errors.append(f"{path}:{line}: placeholder mismatch for {key}")
+            checked += 1
+        if seen != keys:
+            errors.append(f"{path}: missing {sorted(keys - seen)}, unexpected {sorted(seen - keys)}")
+    return checked
+
+
+checked_shortcuts = check_app_shortcuts()
+
 # 翻訳の有無だけでは見つからない、アプリ側の参照キーの誤記を検出する。
 checked_calls = 0
 for directory in ["MochiLog", "MochiLog Watch App", "MochiLogWidget", "Shared"]:
@@ -196,5 +250,5 @@ if errors:
 print(
     f"PASS: {count} strings across {len(paths)} catalogs, all {len(languages)} languages "
     f"and placeholders checked; {checked_calls} literal lookups verified; "
-    f"{checked_labels} UI labels verified"
+    f"{checked_shortcuts} AppShortcuts translations and {checked_labels} UI labels verified"
 )
