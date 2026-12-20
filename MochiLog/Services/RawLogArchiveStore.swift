@@ -75,13 +75,21 @@ private nonisolated final class ArchiveStream {
     cancelled: () -> Bool = { false }
   ) throws {
     var output = Data(count: 64 * 1024)
-    try data.withUnsafeBytes { (input: UnsafeRawBufferPointer) in
-      stream.src_ptr = input.bindMemory(to: UInt8.self).baseAddress!
+    // 終端処理では入力長がゼロでも有効なポインタを渡す。
+    let source = data.isEmpty ? Data([0]) : data
+    try source.withUnsafeBytes { (input: UnsafeRawBufferPointer) in
+      guard let base = input.bindMemory(to: UInt8.self).baseAddress else {
+        throw ArchiveFailure.compression
+      }
+      stream.src_ptr = base
       stream.src_size = data.count
       repeat {
         if cancelled() { throw CancellationError() }
         let written = try output.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
-          stream.dst_ptr = buffer.bindMemory(to: UInt8.self).baseAddress!
+          guard let base = buffer.bindMemory(to: UInt8.self).baseAddress else {
+            throw ArchiveFailure.compression
+          }
+          stream.dst_ptr = base
           stream.dst_size = buffer.count
           let status = compression_stream_process(
             &stream,
@@ -100,7 +108,10 @@ private nonisolated final class ArchiveStream {
     guard !bytes.isEmpty else { throw ArchiveFailure.corrupt }
     try bytes.withUnsafeBytes { (input: UnsafeRawBufferPointer) in
       let reader = try ArchiveStream(COMPRESSION_STREAM_DECODE)
-      reader.stream.src_ptr = input.bindMemory(to: UInt8.self).baseAddress!
+      guard let base = input.bindMemory(to: UInt8.self).baseAddress else {
+        throw ArchiveFailure.compression
+      }
+      reader.stream.src_ptr = base
       reader.stream.src_size = input.count
       try body(reader)
       guard try reader.read(1, allowEnd: true).isEmpty, reader.ended, reader.stream.src_size == 0
@@ -116,7 +127,10 @@ private nonisolated final class ArchiveStream {
       while !ended && offset < count {
         if cancelled() { throw CancellationError() }
         let size = min(count - offset, 65536)
-        stream.dst_ptr = buffer.bindMemory(to: UInt8.self).baseAddress!.advanced(by: offset)
+        guard let base = buffer.bindMemory(to: UInt8.self).baseAddress else {
+          throw ArchiveFailure.compression
+        }
+        stream.dst_ptr = base.advanced(by: offset)
         stream.dst_size = size
         let before = stream.src_size
         let status = compression_stream_process(
@@ -137,7 +151,7 @@ private nonisolated final class ArchiveStream {
   }
 }
 
-/// 取り込みと索引の確定だけを短いロックで直列化する。月別の読み書きは別ロックで保護する。
+/// ファイル操作を直列化し、圧縮中も索引を参照できるように索引のロックを分ける。
 nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
   #if RAW_LOG_ARCHIVE_TEST
     var checkpoint: ((String) -> Void)?
@@ -163,7 +177,12 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
       try protect(directory, directory: true)
     }
     if files.fileExists(atPath: indexURL.path) {
-      index = try JSONDecoder().decode(Index.self, from: Data(contentsOf: indexURL))
+      let data = try Data(contentsOf: indexURL)
+      do {
+        index = try JSONDecoder().decode(Index.self, from: data)
+      } catch is DecodingError {
+        throw ArchiveFailure.corrupt
+      }
       for (id, entry) in index {
         guard id == entry.sha256, id.utf8.count == 64, id.allSatisfy(\.isHexDigit),
           (1...Self.maxBytes).contains(entry.rawBytes), entry.compressedBytes >= 0,
@@ -266,10 +285,21 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
     return name.isEmpty ? "Unknown" : name
   }
 
+  private static func bucketName(_ name: String) -> String {
+    var result = ""
+    var remaining = 128
+    for scalar in safeName(name).lowercased().unicodeScalars {
+      guard scalar.utf8.count <= remaining else { break }
+      remaining -= scalar.utf8.count
+      result.unicodeScalars.append(scalar)
+    }
+    return result
+  }
+
   private static func bucket(_ name: String, _ device: UUID?, _ day: String) -> String {
     let key =
       device.map { String($0.uuidString.prefix(8)) }
-      ?? String(decoding: safeName(name).lowercased().utf8.prefix(128), as: UTF8.self)
+      ?? bucketName(name)
     return key + "_" + day.prefix(7)
   }
 
@@ -288,9 +318,10 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
   ) throws -> RawLogArchiveEntry {
     guard (1...Self.maxBytes).contains(rawData.count) else { throw ArchiveFailure.invalidSize }
     let id = Self.hash(rawData)
-    return try state.withLock {
-      var next = index
-      if var entry = index[id] {
+    return try operations.withLock {
+      try Task.checkCancellation()
+      var next = state.withLock { index }
+      if var entry = next[id] {
         if entry.deviceName == "Unknown" { entry.deviceName = deviceName }
         entry.deviceModelCode = entry.deviceModelCode ?? deviceModelCode
         entry.physicalDeviceID = entry.physicalDeviceID ?? physicalDeviceID
@@ -298,16 +329,19 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
         if entry.storage == .staging {
           entry.bucketKey = Self.bucket(entry.deviceName, entry.physicalDeviceID, entry.logDay)
         }
-        if entry != index[id] {
+        if entry != next[id] {
           next[id] = entry
-          try commit(next)
+          try state.withLock { try commit(next) }
         }
         return entry
       }
       var calendar = Calendar(identifier: .gregorian)
       calendar.timeZone = .current
       let date = calendar.dateComponents([.year, .month, .day], from: logDate)
-      let day = String(format: "%04d-%02d-%02d", date.year!, date.month!, date.day!)
+      guard let year = date.year, let month = date.month, let dayOfMonth = date.day else {
+        throw ArchiveFailure.corrupt
+      }
+      let day = String(format: "%04d-%02d-%02d", year, month, dayOfMonth)
       var entry = RawLogArchiveEntry(
         sha256: id, filename: filename, source: source,
         logDate: logDate, logDay: day, deviceName: deviceName, deviceModelCode: deviceModelCode,
@@ -317,12 +351,16 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
       let tmp = temporary(target)
       defer { try? files.removeItem(at: tmp) }
       try write(tmp) {
-        try ArchiveStream(COMPRESSION_STREAM_ENCODE).write(rawData, to: $0, finish: true)
+        #if RAW_LOG_ARCHIVE_TEST
+          checkpoint?("compress")
+        #endif
+        try ArchiveStream(COMPRESSION_STREAM_ENCODE).write(
+          rawData, to: $0, finish: true, cancelled: { Task.isCancelled })
       }
       entry.compressedBytes = try size(tmp)
       try install(tmp, at: target)
       next[id] = entry
-      try commit(next)
+      try state.withLock { try commit(next) }
       return entry
     }
   }
@@ -458,7 +496,7 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
 
     try state.withLock {
       if cancelled() { throw CancellationError() }
-      // 圧縮中に端末情報が補完されてバケットが移った場合は次回に回す。
+      // 確定する前に索引のバケットとの一致を確認する。
       guard bucket.allSatisfy({ index[$0.id]?.bucketKey == key }) else { throw CancellationError() }
       var next = index
       for entry in bucket where deleting.contains(entry.id) { next.removeValue(forKey: entry.id) }
@@ -480,6 +518,7 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
       if !kept.isEmpty {
         if let old = bucket.compactMap(\.generation).first {
           let link = rollbackURL(key, old)
+          if files.fileExists(atPath: link.path) { try files.removeItem(at: link) }
           try files.linkItem(at: target, to: link)
           backup = link
           #if RAW_LOG_ARCHIVE_TEST
@@ -530,8 +569,9 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
     }
   }
 
-  func deleteEntries(forDeviceName name: String) throws {
-    try deleteEntries(ids: Set(entries.filter { $0.deviceName == name }.map(\.id)))
+  func deleteEntries(forDeviceName name: String, shouldCancel: () -> Bool = { false }) throws {
+    try deleteEntries(
+      ids: Set(entries.filter { $0.deviceName == name }.map(\.id)), shouldCancel: shouldCancel)
   }
 
   func deleteAll() throws {
@@ -549,21 +589,51 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
     retentionMonths: Int, limitMB: Int, now: Date = Date(),
     shouldCancel: () -> Bool = { false }
   ) throws {
-    if retentionMonths > 0,
-      let cutoff = Calendar(identifier: .gregorian).date(
-        byAdding: .month, value: -retentionMonths, to: now)
-    {
-      try deleteEntries(
-        ids: Set(entries.filter { $0.logDate < cutoff }.map(\.id)), shouldCancel: shouldCancel)
-    }
-    guard limitMB > 0 else { return }
-    // Solid 再圧縮後の実サイズが分かるまで次の日を削除しない。
-    let limit = limitMB * 1024 * 1024
-    let sorted = entries.sorted { $0.logDate < $1.logDate }
-    for entry in sorted {
+    guard retentionMonths > 0 || limitMB > 0 else { return }
+    let cutoff = retentionMonths > 0
+      ? Calendar(identifier: .gregorian).date(byAdding: .month, value: -retentionMonths, to: now)
+      : nil
+    let limit = min(max(0, limitMB), Int.max / 1_048_576) * 1_048_576
+    let snapshot = entries
+    var idsToDelete = Set<String>()
+    var candidates: [Int] = []
+    var remaining = 0
+    for (offset, entry) in snapshot.enumerated() {
       if shouldCancel() { throw CancellationError() }
-      if storageSummary().compressedBytes <= limit { break }
-      try deleteEntries(ids: [entry.id], shouldCancel: shouldCancel)
+      if let cutoff, entry.logDate < cutoff {
+        idsToDelete.insert(entry.id)
+      } else if limit > 0 {
+        // 月別パックの各項目には実サイズの按分値が記録されている。
+        let (total, overflow) = remaining.addingReportingOverflow(entry.compressedBytes)
+        guard !overflow else { throw ArchiveFailure.corrupt }
+        remaining = total
+        candidates.append(offset)
+      }
+    }
+    if remaining > limit {
+      // 日時の符号を考慮して昇順の整数キーに変換し、固定 8 回の基数ソートで古い順に並べる。
+      let keys = snapshot.map { entry -> UInt64 in
+        let bits = entry.logDate.timeIntervalSinceReferenceDate.bitPattern
+        let sign = UInt64(1) << 63
+        return bits & sign == 0 ? bits ^ sign : ~bits
+      }
+      for shift in stride(from: 0, to: 64, by: 8) {
+        if shouldCancel() { throw CancellationError() }
+        var bins = Array(repeating: [Int](), count: 256)
+        for offset in candidates {
+          bins[Int((keys[offset] >> shift) & 255)].append(offset)
+        }
+        candidates = bins.flatMap { $0 }
+      }
+      for offset in candidates {
+        if remaining <= limit { break }
+        let entry = snapshot[offset]
+        remaining -= entry.compressedBytes
+        idsToDelete.insert(entry.id)
+      }
+    }
+    if !idsToDelete.isEmpty {
+      try deleteEntries(ids: idsToDelete, shouldCancel: shouldCancel)
     }
   }
 
@@ -646,6 +716,46 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
   }
 }
 
+/// 索引の初期化と破損時の再作成を排他し、保管場所を専用ディレクトリに限定する。
+nonisolated final class RawLogArchiveStorage: @unchecked Sendable {
+  private let parent: URL?
+  private let lock = NSLock()
+  private var opened: RawLogArchiveEngine?
+
+  init(parent: URL? = nil) { self.parent = parent }
+
+  private func directory() throws -> URL {
+    let base = try parent ?? FileManager.default.url(
+      for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    return base.appendingPathComponent("RawLogArchive", isDirectory: true)
+  }
+
+  private func open() throws -> RawLogArchiveEngine {
+    if let opened { return opened }
+    let result = try RawLogArchiveEngine(root: directory())
+    opened = result
+    return result
+  }
+
+  func engine() throws -> RawLogArchiveEngine { try lock.withLock { try open() } }
+
+  func deleteAll() throws {
+    let engine = try lock.withLock { () throws -> RawLogArchiveEngine? in
+      do {
+        return try open()
+      } catch ArchiveFailure.corrupt {
+        // 明示的な全削除に限り破損した索引を破棄する。権限・入出力エラーは伝播する。
+        try Task.checkCancellation()
+        opened = nil
+        try FileManager.default.removeItem(at: directory())
+        _ = try open()
+        return nil
+      }
+    }
+    try engine?.deleteAll()
+  }
+}
+
 #if canImport(UIKit)
   import UIKit
 
@@ -670,15 +780,24 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
       identifier = .invalid
     }
   }
+#endif
 
+#if canImport(UIKit) || RAW_LOG_ARCHIVE_TEST
   @MainActor
   final class RawLogArchiveStore {
-    static let shared = RawLogArchiveStore()
+    #if !RAW_LOG_ARCHIVE_TEST
+      static let shared = RawLogArchiveStore()
+    #endif
     static let changed = Notification.Name("RawLogArchiveChanged")
-    private var opened: RawLogArchiveEngine?
+    private let storage: RawLogArchiveStorage
+    private var tail: Task<Void, Never>?
     private var maintenance: Task<Void, Never>?
     private var requested = false
     private var policyTask: Task<Void, Never>?
+
+    init(parent: URL? = nil) {
+      storage = RawLogArchiveStorage(parent: parent)
+    }
 
     /// 前回書き出し中に終了した場合の一時ファイルは起動時にだけ削除する。
     func cleanInterruptedExports() {
@@ -698,57 +817,72 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
       }
     }
 
-    func engine() throws -> RawLogArchiveEngine {
-      if let opened { return opened }
-      let root = try FileManager.default.url(
-        for: .applicationSupportDirectory, in: .userDomainMask,
-        appropriateFor: nil, create: true
-      ).appendingPathComponent("RawLogArchive", isDirectory: true)
-      let result = try RawLogArchiveEngine(root: root)
-      opened = result
-      return result
-    }
+    func engine() throws -> RawLogArchiveEngine { try storage.engine() }
 
-    func archive(
+    /// レコード自体を渡さず、受け付け時点の値だけを保存処理に引き渡す。
+    func enqueueArchive(
       rawData: Data, filename: String, record: BatteryRecord, source: String,
       physicalDeviceID: UUID? = nil
-    ) throws {
+    ) -> Task<Void, Error>? {
       guard AppSettings.shared.rawLogArchiveEnabled,
         (1...RawLogArchiveEngine.maxBytes).contains(rawData.count)
-      else { return }
-      let task = RawArchiveBackgroundTask()
-      defer { task.end() }
-      try engine().archive(
-        rawData: rawData, filename: filename, logDate: record.logDate,
-        deviceName: record.deviceName,
-        deviceModelCode: record.deviceModelCode
-          ?? DeviceLibrary.getIdentifierForDeviceName(record.deviceName),
-        physicalDeviceID: record.physicalDeviceID ?? physicalDeviceID, recordID: record.id,
-        source: source)
-      if !SharedImportQueue.shared.isConsuming { scheduleMaintenance() }
+      else { return nil }
+      let date = record.logDate
+      let name = record.deviceName
+      let model = record.deviceModelCode ?? DeviceLibrary.getIdentifierForDeviceName(name)
+      let deviceID = record.physicalDeviceID ?? physicalDeviceID
+      let recordID = record.id
+      let write = submit { storage in
+        _ = try storage.engine().archive(
+          rawData: rawData, filename: filename, logDate: date, deviceName: name,
+          deviceModelCode: model, physicalDeviceID: deviceID, recordID: recordID, source: source)
+      }
+      return Task {
+        try await write.value
+        if !SharedImportQueue.shared.isConsuming { scheduleMaintenance() }
+      }
     }
 
-    func perform<T: Sendable>(_ action: @escaping @Sendable (RawLogArchiveEngine) throws -> T)
-      async throws -> T
-    {
-      let engine = try engine()
-      let worker = Task.detached(priority: .utility) {
+    /// 削除や書き出しが先に受け付けた保存を追い越さないよう、前の処理の終了を待つ。
+    private func submit<T: Sendable>(
+      _ action: @escaping @Sendable (RawLogArchiveStorage) throws -> T
+    ) -> Task<T, Error> {
+      let previous = tail
+      let worker = Task.detached(priority: .utility) { [storage] in
+        await previous?.value
         try Task.checkCancellation()
-        return try action(engine)
+        let result = try action(storage)
+        try Task.checkCancellation()
+        return result
       }
-      let task = RawArchiveBackgroundTask { worker.cancel() }
-      defer { task.end() }
+      let protection = RawArchiveBackgroundTask { worker.cancel() }
+      tail = Task {
+        _ = await worker.result
+        protection.end()
+      }
+      return worker
+    }
+
+    private func execute<T: Sendable>(
+      _ action: @escaping @Sendable (RawLogArchiveStorage) throws -> T
+    ) async throws -> T {
+      try Task.checkCancellation()
+      let worker = submit(action)
       return try await withTaskCancellationHandler {
-        let value = try await worker.value
-        if task.expired { throw CancellationError() }
-        return value
+        try await worker.value
       } onCancel: {
         worker.cancel()
       }
     }
 
+    func perform<T: Sendable>(_ action: @escaping @Sendable (RawLogArchiveEngine) throws -> T)
+      async throws -> T
+    {
+      try await execute { try action($0.engine()) }
+    }
+
     func optimize(force: Bool) async throws {
-      let keys = try engine().eligibleBuckets(forceAllMultiEntry: force)
+      let keys = try await perform { $0.eligibleBuckets(forceAllMultiEntry: force) }
       for key in keys {
         try Task.checkCancellation()
         try await perform { try $0.compact(key, shouldCancel: { Task.isCancelled }) }
@@ -801,12 +935,14 @@ nonisolated final class RawLogArchiveEngine: @unchecked Sendable {
     }
 
     func deleteEntries(forDeviceName name: String) async throws {
-      try await perform { try $0.deleteEntries(forDeviceName: name) }
+      try await perform {
+        try $0.deleteEntries(forDeviceName: name, shouldCancel: { Task.isCancelled })
+      }
       notify()
     }
 
     func deleteAll() async throws {
-      try await perform { try $0.deleteAll() }
+      try await execute { try $0.deleteAll() }
       notify()
     }
 

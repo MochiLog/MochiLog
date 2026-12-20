@@ -23,7 +23,8 @@ struct RawLogArchiveView: View {
   @State private var selecting = false
   @State private var query = ""
   @State private var device = ""
-  @State private var deletion = Set<String>()
+  @State private var deletion: Set<String>?
+  @State private var loadFailed = false
   @State private var confirming = false
   @State private var message = ""
   @State private var showingMessage = false
@@ -38,7 +39,8 @@ struct RawLogArchiveView: View {
     entries.filter { entry in
       (device.isEmpty || entry.deviceName == device)
         && (query.isEmpty
-          || [entry.deviceName, entry.logDay, entry.filename].contains {
+          || [entry.deviceName, DeviceNameLocalizer.localizedName(for: entry.deviceName),
+            entry.logDay, entry.filename].contains {
             $0.localizedCaseInsensitiveContains(query)
           })
     }
@@ -75,14 +77,22 @@ struct RawLogArchiveView: View {
       Button(L10n.string("delete", table: "Common"), role: .destructive) {
         let ids = deletion
         start {
-          try await store.deleteEntries(ids: ids)
-          selection.subtract(ids)
+          if let ids {
+            try await store.deleteEntries(ids: ids)
+            selection.subtract(ids)
+          } else {
+            try await store.deleteAll()
+            selection.removeAll()
+          }
           if selection.isEmpty { selecting = false }
         }
       }
     } message: {
-      Text(
-        String(format: L10n.string("raw_archive_confirm_body", table: "Settings"), deletion.count))
+      if let count = deletion?.count ?? (loadFailed ? nil : entries.count) {
+        Text(String(format: L10n.string("raw_archive_confirm_body", table: "Settings"), count))
+      } else {
+        Text(L10n.string("raw_archive_delete_all", table: "Settings"))
+      }
     }
     .fileExporter(
       isPresented: $exporting, document: document, contentType: .zip,
@@ -190,9 +200,9 @@ struct RawLogArchiveView: View {
         }
         .disabled(entries.isEmpty)
         Button(L10n.string("raw_archive_delete_all", table: "Settings"), role: .destructive) {
-          confirm(Set(entries.map(\.id)))
+          confirm(nil)
         }
-        .disabled(entries.isEmpty)
+        .disabled(entries.isEmpty && !loadFailed)
       }
     }
   }
@@ -201,7 +211,9 @@ struct RawLogArchiveView: View {
     Section {
       Picker(L10n.string("device_name", table: "Common"), selection: $device) {
         Text(L10n.string("all_devices", table: "Common")).tag("")
-        ForEach(devices, id: \.self) { Text($0).tag($0) }
+        ForEach(devices, id: \.self) { name in
+          Text(DeviceNameLocalizer.localizedName(for: name)).tag(name)
+        }
       }
       Button(
         selecting
@@ -232,7 +244,7 @@ struct RawLogArchiveView: View {
           }
           VStack(alignment: .leading, spacing: 4) {
             Text(entry.logDay).font(.headline).monospacedDigit()
-            Text(entry.deviceName)
+            Text(DeviceNameLocalizer.localizedName(for: entry.deviceName))
             Text(entry.filename).lineLimit(1).truncationMode(.middle)
               .font(.caption).foregroundStyle(.secondary)
             Text(verbatim: "\(size(entry.compressedBytes)) (\(size(entry.rawBytes)))")
@@ -267,7 +279,7 @@ struct RawLogArchiveView: View {
     ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .binary)
   }
 
-  private func confirm(_ ids: Set<String>) {
+  private func confirm(_ ids: Set<String>?) {
     deletion = ids
     confirming = true
   }
@@ -282,11 +294,13 @@ struct RawLogArchiveView: View {
       let snapshot = try await store.perform { engine in
         (engine.storageSummary(), engine.entries.sorted { $0.logDate > $1.logDate })
       }
+      loadFailed = false
       summary = snapshot.0
       entries = snapshot.1
       selection.formIntersection(entries.map(\.id))
       if !devices.contains(device) { device = "" }
     } catch is CancellationError { return } catch {
+      loadFailed = true
       show(L10n.string("raw_archive_error", table: "Settings"))
     }
   }

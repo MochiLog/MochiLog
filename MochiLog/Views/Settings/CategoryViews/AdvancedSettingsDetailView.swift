@@ -132,17 +132,17 @@ struct AdvancedSettingsDetailView: View {
       // MARK: - MagSafe設定
       Section {
         VStack(alignment: .leading, spacing: 8) {
-          Text("iPhone Air / MagSafeバッテリー判定")
+          Text(L10n.string("magsafe_detection_title", table: "Settings"))
           Picker("", selection: $appSettings.autoSelectMagSafeBattery) {
-            Text("自動で区別").tag(true)
-            Text("手動で毎回選ぶ").tag(false)
+            Text(L10n.string("magsafe_detection_automatic", table: "Settings")).tag(true)
+            Text(L10n.string("magsafe_detection_manual", table: "Settings")).tag(false)
           }
           .pickerStyle(.segmented)
         }
         .padding(.vertical, 4)
       } footer: {
         Text(
-          "iPhone Airのログにおいて、MagSafeバッテリー特有の条件に合致した場合、自動的に「iPhone Air MagSafeバッテリー」として登録するか、毎回手動で選ぶかを設定します。"
+          L10n.string("magsafe_detection_description", table: "Settings")
         )
       }
 

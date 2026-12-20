@@ -78,7 +78,15 @@ struct DeviceProfileTests {
       DeviceCapacityVariant(configuration: .esim, capacity: 4288, region: nil),
       DeviceCapacityVariant(configuration: .physicalSIM, capacity: 4056, region: "HK"),
     ]
+    let beforeSave = store.capacityResolver()
     try store.save(simDevice)
+    let resolveCapacity = store.capacityResolver()
+    precondition(beforeSave("iPhone97,1", "ZP/A", "Unknown") == nil)
+    precondition(resolveCapacity("iPhone97,1", "ZP/A", "Unknown") == 4056)
+    precondition(resolveCapacity("iPhone97,1", "J/A", "Unknown") == 4288)
+    precondition(resolveCapacity(nil, "CH/A", simDevice.name) == 4056)
+    precondition(resolveCapacity("iPhone99,1", nil, "Unknown") == 4000)
+    precondition(store.revision == 1)
     precondition(store.capacityVariant(for: simDevice.name, productSku: "ZP/A")?.capacity == 4056)
     precondition(store.capacityVariant(for: simDevice.name, productSku: "CH/A")?.capacity == 4056)
     for sku in ["J/A", "C/A", "", "zp/a"] {

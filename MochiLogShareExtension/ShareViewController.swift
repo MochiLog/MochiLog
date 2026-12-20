@@ -10,9 +10,10 @@ final class ShareViewController: UIViewController {
   private let cancellation = ImportCancellation()
 
   private lazy var stringsBundle: Bundle = {
-    let selection = UserDefaults(suiteName: SharedLogInbox.groupIdentifier)?.string(forKey: "appLanguage")
-    guard let selection, selection != "system",
-      let url = Bundle.main.url(forResource: selection, withExtension: "lproj"),
+    let selection = UserDefaults(suiteName: SharedLogInbox.groupIdentifier)?
+      .string(forKey: L10n.preferenceKey)
+    let language = L10n.resolve(selection: selection, preferredLanguages: Locale.preferredLanguages)
+    guard let url = Bundle.main.url(forResource: language, withExtension: "lproj"),
       let bundle = Bundle(url: url)
     else { return .main }
     return bundle
@@ -119,7 +120,7 @@ final class ShareViewController: UIViewController {
     _ provider: NSItemProvider, index: Int, into batch: URL, remainingBytes: Int
   ) async throws -> Int {
     let cancellation = cancellation
-    // Copy in the provider callback: its temporary URL expires when the callback returns.
+    // 一時 URL はコールバック終了時に無効になるため、その中でコピーする。
     if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
       return try await withCheckedThrowingContinuation {
         (continuation: CheckedContinuation<Int, Error>) in

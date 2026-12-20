@@ -15,6 +15,8 @@ if [[ ! -f "$module_dir/libZIPFoundation.dylib" ]]; then
 fi
 xcrun swiftc -I "$module_dir" -L "$module_dir" -lZIPFoundation -D RAW_LOG_ARCHIVE_TEST \
   -warnings-as-errors -parse-as-library MochiLog/Services/RawLogArchiveStore.swift \
+  Shared/AppGroupConfiguration.swift Shared/SharedLogInbox.swift \
+  MochiLog/Services/SharedImportQueue.swift \
   MochiLog/Models/BatteryRecord.swift MochiLog/Services/LogDateParser.swift \
   MochiLog/Services/LogParser.swift MochiLog/Services/LogReimportRepair.swift \
   MochiLog/Services/RawLogArchiveReanalyzer.swift MochiLog/Services/ExactDuplicateRecords.swift \

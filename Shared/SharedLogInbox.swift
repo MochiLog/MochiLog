@@ -3,7 +3,7 @@ import Foundation
 /// Copies belong to the app group, never to the source provider. A batch only
 /// becomes visible to the app after every attachment has finished loading.
 enum SharedLogInbox {
-  static let groupIdentifier = "group.net.ryuya-dev.MochiLog"
+  static let groupIdentifier = AppGroupConfiguration.identifier
   /// App Group のルートURLはプロセス実行中不変のためキャッシュする
   static let root: URL? = FileManager.default.containerURL(
     forSecurityApplicationGroupIdentifier: groupIdentifier)?

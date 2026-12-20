@@ -19,7 +19,11 @@ struct WidgetDeviceOption: AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "device"
   static let defaultQuery = Query()
   let id: String
-  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(id)") }
+  var displayRepresentation: DisplayRepresentation {
+    let l10n = WidgetL10n()
+    let localizedName = DeviceNameLocalizer.localizedName(for: id, language: l10n.languageCode)
+    return DisplayRepresentation(title: "\(localizedName)")
+  }
 
   struct Query: EntityQuery {
     func suggestedEntities() async throws -> [WidgetDeviceOption] {
@@ -27,8 +31,8 @@ struct WidgetDeviceOption: AppEntity {
     }
 
     func entities(for identifiers: [String]) async throws -> [WidgetDeviceOption] {
-      let names = Set(try await suggestedEntities().map(\.id))
-      return identifiers.filter(names.contains).map(WidgetDeviceOption.init)
+      // 削除・改名された端末も保存済みの識別子を返し、未選択との区別を保つ。
+      identifiers.map(WidgetDeviceOption.init)
     }
   }
 }

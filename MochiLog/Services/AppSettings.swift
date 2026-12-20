@@ -589,9 +589,13 @@ final class AppSettings: ObservableObject {
       }
       .store(in: &cancellables)
 
-    // Persist accent color changes
+    // 初期値も共有し、ギャラリーで選択中の色を使えるようにする。
     $accentColor
       .removeDuplicates()
+      .handleEvents(receiveOutput: { value in
+        UserDefaults(suiteName: AppGroupConfiguration.identifier)?.set(
+          value.rawValue, forKey: Keys.accentColor)
+      })
       .dropFirst()
       .sink { value in
         UserDefaults.standard.set(value.rawValue, forKey: Keys.accentColor)
@@ -773,17 +777,12 @@ final class AppSettings: ObservableObject {
 
   // MARK: - iCloud / Storage helpers
 
-  /// デバイスの空き容量をMBで取得
-  func deviceFreeSpaceMB() -> Double {
-    do {
-      let attrs = try FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())
-      if let free = attrs[.systemFreeSize] as? NSNumber {
-        return free.doubleValue / 1024.0 / 1024.0
-      }
-    } catch {
-      return 0
-    }
-    return 0
+  /// 取得失敗は空き容量不足と区別し、同期の設定を保持する。
+  func deviceFreeSpaceMB() -> Double? {
+    guard let attributes = try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory()),
+      let free = attributes[.systemFreeSize] as? NSNumber
+    else { return nil }
+    return free.doubleValue / 1024.0 / 1024.0
   }
 
   /// iCloud 有効化時の失敗理由
@@ -842,8 +841,7 @@ final class AppSettings: ObservableObject {
   /// iCloud 同期を有効化する前に容量を評価する。
   func canEnableICloudSync() -> Result<Void, ICloudError> {
     guard AppDistribution.supportsICloudSync else { return .failure(.unavailableInSideload) }
-    let freeMB = deviceFreeSpaceMB()
-    if freeMB < iCloudStorageThresholdMB {
+    if let freeMB = deviceFreeSpaceMB(), freeMB < iCloudStorageThresholdMB {
       return .failure(.lowSpace(requiredMB: Int(iCloudStorageThresholdMB)))
     }
     return .success(())

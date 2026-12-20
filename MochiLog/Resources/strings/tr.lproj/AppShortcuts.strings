@@ -1,3 +1,6 @@
-"${applicationName}でバッテリーの状態を確認" = "${applicationName} ile pil durumunu kontrol et";
-"${applicationName}でバッテリーの概要を読み上げて" = "${applicationName} ile pil özetini oku";
-"${applicationName}でタブを開く" = "${applicationName} içinde bir sekme aç";
+"Check battery health in ${applicationName}" = "${applicationName} ile pil sağlığını kontrol et";
+"How is my battery doing in ${applicationName}" = "${applicationName} ile pil durumunu söyle";
+"Read my battery summary in ${applicationName}" = "${applicationName} ile pil özetini oku";
+"Give me a battery summary in ${applicationName}" = "${applicationName} ile pil kayıtlarını özetle";
+"Open ${section} in ${applicationName}" = "${applicationName} içinde ${section} sekmesini aç";
+"Show ${section} in ${applicationName}" = "${applicationName} içinde ${section} sekmesini göster";

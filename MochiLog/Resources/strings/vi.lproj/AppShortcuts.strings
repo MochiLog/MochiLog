@@ -1,3 +1,6 @@
-"${applicationName}でバッテリーの状態を確認" = "Kiểm tra tình trạng pin trong ${applicationName}";
-"${applicationName}でバッテリーの概要を読み上げて" = "Đọc tóm tắt pin trong ${applicationName}";
-"${applicationName}でタブを開く" = "Mở một thẻ trong ${applicationName}";
+"Check battery health in ${applicationName}" = "Kiểm tra tình trạng pin trong ${applicationName}";
+"How is my battery doing in ${applicationName}" = "Cho tôi biết tình trạng pin trong ${applicationName}";
+"Read my battery summary in ${applicationName}" = "Đọc bản tóm tắt về pin trong ${applicationName}";
+"Give me a battery summary in ${applicationName}" = "Tóm tắt dữ liệu pin trong ${applicationName}";
+"Open ${section} in ${applicationName}" = "Mở ${section} trong ${applicationName}";
+"Show ${section} in ${applicationName}" = "Hiển thị ${section} trong ${applicationName}";

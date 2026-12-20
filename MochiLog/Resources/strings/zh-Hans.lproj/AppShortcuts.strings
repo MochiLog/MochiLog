@@ -1,3 +1,6 @@
-"${applicationName}でバッテリーの状態を確認" = "用${applicationName}查看电池状态";
-"${applicationName}でバッテリーの概要を読み上げて" = "用${applicationName}朗读电池摘要";
-"${applicationName}でタブを開く" = "在${applicationName}中打开标签页";
+"Check battery health in ${applicationName}" = "用${applicationName}查看电池健康状况";
+"How is my battery doing in ${applicationName}" = "用${applicationName}告诉我电池状况怎么样";
+"Read my battery summary in ${applicationName}" = "用${applicationName}朗读电池摘要";
+"Give me a battery summary in ${applicationName}" = "用${applicationName}总结电池记录";
+"Open ${section} in ${applicationName}" = "在${applicationName}中打开${section}";
+"Show ${section} in ${applicationName}" = "在${applicationName}中显示${section}";

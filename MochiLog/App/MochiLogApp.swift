@@ -1,12 +1,21 @@
+import AppIntents
 import Combine
 import SwiftUI
 import UIKit
 import WatchConnectivity
 
+#if canImport(WidgetKit)
+  import WidgetKit
+#endif
+
+extension Notification.Name {
+  static let mochiLogDismissPresentedSheets = Notification.Name("MochiLogDismissPresentedSheets")
+}
+
 /// UIKit delegates retain batch URL delivery and collection lifecycle callbacks.
 /// MochiLogApplication owns SwiftUI startup so older saved scenes remain valid.
 final class MochiLogApp: UIResponder, UIApplicationDelegate {
-  private static let appGroupIdentifier = "group.net.ryuya-dev.MochiLog"
+  private static let appGroupIdentifier = AppGroupConfiguration.identifier
 
   func application(
     _ application: UIApplication,
@@ -28,6 +37,7 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
     }
     if #available(iOS 27, *) { LocalDevicePairing.register() }
     WatchConnectivityManager.shared.startSession()
+    MochiLogShortcuts.updateAppShortcutParameters()
     // 承認待ち・中断された寄付トランザクションを起動直後から確実に監視する
     if AppDistribution.supportsInAppPurchases { _ = DonationManager.shared }
     // Share Extension の中断残留 .pending / 古い Review ファイルを定期掃除する
@@ -40,6 +50,10 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
   }
 
   func applicationProtectedDataDidBecomeAvailable(_ application: UIApplication) {
+    #if canImport(WidgetKit)
+      // 初回ロック解除前に共有ファイルを読めなかったウィジェットも更新する。
+      WidgetCenter.shared.reloadAllTimelines()
+    #endif
     if #available(iOS 17, *) { LocalDiagnosticsManager.shared.updateActivity() }
   }
 
@@ -65,7 +79,7 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
           + files.map(\.lastPathComponent).joined(separator: ", "), rawText: nil)
     }
     for url in urls {
-      if url.scheme == "mochilog" {
+      if url.scheme?.lowercased() == "mochilog" {
         handleShortcutCallback(url)
       } else {
         let interactive = AppSettings.shared.openAppAfterShareImport
@@ -105,18 +119,19 @@ final class MochiLogApp: UIResponder, UIApplicationDelegate {
   }
 
   private static func handleShortcutCallback(_ url: URL) {
-    switch url.host {
+    switch url.host?.lowercased() {
     case "open":
       let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
       let tab: MainTabView.AppTab
-      switch components?.queryItems?.first(where: { $0.name == "tab" })?.value {
+      let value = components?.queryItems?.first { $0.name.lowercased() == "tab" }?.value
+      switch value?.lowercased() {
       case "home": tab = .home
       case "analytics": tab = .analytics
       case "settings": tab = .settings
       default: return
       }
       DispatchQueue.main.async {
-        AppSettings.shared.selectedTabIndex = tab.rawValue
+        MainTabView.open(tab)
       }
 
     case "shortcut-success":
@@ -337,6 +352,8 @@ struct MochiLogRootView: View {
           await RawLogArchiveReanalyzer.runIfNeeded(in: dataStore)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+          // 初回ロック解除前のバックグラウンド起動で保存できなかった場合も再試行する。
+          if WidgetSnapshotWriter.needsInitialSync { dataStore.syncWidgetSnapshot() }
           Task { await RawLogArchiveReanalyzer.runIfNeeded(in: dataStore) }
         }
         .onReceive(NotificationCenter.default.publisher(for: LogSourceIdentityStore.changed)) { _ in

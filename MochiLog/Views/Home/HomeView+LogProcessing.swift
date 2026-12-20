@@ -79,12 +79,15 @@ extension HomeView {
       return
     }
     guard let bytes = pendingRawLogData else { return }
-    do {
-      try RawLogArchiveStore.shared.archive(rawData: bytes, filename: pendingRawLogFilename,
-        record: record, source: pendingRawLogSource, physicalDeviceID: pendingSourcePhysicalDeviceID)
-    } catch {
-      rawLogSaveFailed = true
-      RawLogArchiveStore.shared.reportFailure()
+    let write = RawLogArchiveStore.shared.enqueueArchive(
+      rawData: bytes, filename: pendingRawLogFilename, record: record,
+      source: pendingRawLogSource, physicalDeviceID: pendingSourcePhysicalDeviceID)
+    if pendingRawLogSource == "silent" {
+      silentArchive = write
+    } else if let write {
+      Task {
+        do { try await write.value } catch { RawLogArchiveStore.shared.reportFailure() }
+      }
     }
   }
 
@@ -587,9 +590,7 @@ extension HomeView {
         logDate: logDate,
         silent: true
       )
-      if shouldReturn && !rawLogSaveFailed {
-        SettingsRedirectHelper.redirectToPrivacyAnalytics()
-      }
+      if shouldReturn { finishSilentImport() }
       return
     }
 
@@ -601,7 +602,21 @@ extension HomeView {
       logDate: logDate,
       silent: true
     )
-    if !rawLogSaveFailed { SettingsRedirectHelper.redirectToPrivacyAnalytics() }
+    finishSilentImport()
+  }
+
+  private func finishSilentImport() {
+    let write = silentArchive
+    silentArchive = nil
+    guard !rawLogSaveFailed else { return }
+    Task {
+      do {
+        try await write?.value
+        SettingsRedirectHelper.redirectToPrivacyAnalytics()
+      } catch {
+        RawLogArchiveStore.shared.reportFailure()
+      }
+    }
   }
 
   /// 解析結果からレコードを追加する（対話的なフロー用）
@@ -796,8 +811,10 @@ extension HomeView {
               importAllowed: CloudLogSharingState.allowsImport(url))
             if let record = item.archiveRecord {
               do {
-                try RawLogArchiveStore.shared.archive(rawData: original, filename: item.filename,
-                  record: record, source: archiveSource(url), physicalDeviceID: queue.physicalDeviceID(for: url))
+                try await RawLogArchiveStore.shared.enqueueArchive(
+                  rawData: original, filename: item.filename, record: record,
+                  source: archiveSource(url), physicalDeviceID: queue.physicalDeviceID(for: url)
+                )?.value
               } catch {
                 archiveFailed = true
                 item = FileImportResult(id: id, filename: item.filename, parsedDate: record.logDate,
@@ -889,11 +906,16 @@ extension HomeView {
       return (!pending.existingRecordIDs.contains(candidate.id) || candidate.id == expectedID)
         && pending.signature.matches(candidate)
     }) else { return }
+    // 保存中のレコード通知による二重受付を防ぎ、原本の受領確定は保存後に行う。
+    let write: Task<Void, Error>?
     do {
       if AppSettings.shared.rawLogArchiveEnabled {
         let bytes = try pending.original ?? Data(contentsOf: pending.sourceURL)
-        try RawLogArchiveStore.shared.archive(rawData: bytes, filename: pending.sourceURL.lastPathComponent,
-          record: record, source: archiveSource(pending.sourceURL), physicalDeviceID: pending.signature.physicalDeviceID)
+        write = RawLogArchiveStore.shared.enqueueArchive(
+          rawData: bytes, filename: pending.sourceURL.lastPathComponent, record: record,
+          source: archiveSource(pending.sourceURL), physicalDeviceID: pending.signature.physicalDeviceID)
+      } else {
+        write = nil
       }
     } catch {
       rawLogSaveFailed = true
@@ -901,14 +923,28 @@ extension HomeView {
       return
     }
     pendingBatchReview = nil
-    if #available(iOS 17, *), pending.sourceURL.pathComponents.contains("MacTransferInbox") {
-      MacTransferManager.shared.recordImportOutcome(
-        filename: pending.sourceURL.lastPathComponent,
-        status: "success", logDate: pending.signature.logDate, detail: "manual review saved",
-        sourceURL: pending.sourceURL)
+    let sourceURL = pending.sourceURL
+    let logDate = pending.signature.logDate
+    Task {
+      do {
+        try await write?.value
+        acknowledgeReview(sourceURL, logDate: logDate)
+      } catch {
+        SharedImportQueue.shared.releaseForRetry(sourceURL)
+        RawLogArchiveStore.shared.reportFailure()
+      }
     }
-    SharedImportQueue.shared.acknowledge(pending.sourceURL, saved: true)
-    if let index = batchImportResults.firstIndex(where: { $0.sourceURL == pending.sourceURL }) {
+  }
+
+  private func acknowledgeReview(_ sourceURL: URL, logDate: Date) {
+    if #available(iOS 17, *), sourceURL.pathComponents.contains("MacTransferInbox") {
+      MacTransferManager.shared.recordImportOutcome(
+        filename: sourceURL.lastPathComponent,
+        status: "success", logDate: logDate, detail: "manual review saved",
+        sourceURL: sourceURL)
+    }
+    SharedImportQueue.shared.acknowledge(sourceURL, saved: true)
+    if let index = batchImportResults.firstIndex(where: { $0.sourceURL == sourceURL }) {
       let item = batchImportResults[index]
       batchImportResults[index] = FileImportResult(
         id: item.id, filename: item.filename,

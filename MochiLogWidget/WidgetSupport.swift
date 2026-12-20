@@ -4,11 +4,9 @@ import WidgetKit
 typealias WidgetDevice = WidgetBatterySnapshot.DeviceSummary
 
 struct WidgetL10n {
-  private static let supportedLanguages = [
-    "en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de", "pt-BR", "vi", "th", "tr",
-  ]
   private static let englishBundle = localizedBundle(for: "en")
 
+  let languageCode: String
   let locale: Locale
   private let bundle: Bundle?
 
@@ -16,23 +14,17 @@ struct WidgetL10n {
     Bundle.main.url(forResource: language, withExtension: "lproj").flatMap(Bundle.init(url:))
   }
 
-  private static func resolve(_ selection: String?) -> String {
-    if let selection, supportedLanguages.contains(selection) { return selection }
-    // 本体と同じ優先順で、ポルトガル語の各地域をブラジル版にまとめる。
-    let preferences = Locale.preferredLanguages.map { identifier in
-      Locale(identifier: identifier).language.languageCode?.identifier == "pt" ? "pt-BR" : identifier
-    }
-    return Bundle.preferredLocalizations(
-      from: supportedLanguages, forPreferences: preferences
-    ).first ?? "en"
-  }
-
   init(language: String? = nil) {
-    let selected =
-      language
-      ?? UserDefaults(suiteName: WidgetBatterySnapshot.appGroupIdentifier)?
-      .string(forKey: "appLanguage")
-    let resolved = Self.resolve(selected)
+    let selection = language?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let selected: String?
+    if let selection, !selection.isEmpty, selection != "system" {
+      selected = selection
+    } else {
+      selected = UserDefaults(suiteName: AppGroupConfiguration.identifier)?
+        .string(forKey: L10n.preferenceKey)
+    }
+    let resolved = L10n.resolve(selection: selected, preferredLanguages: Locale.preferredLanguages)
+    languageCode = resolved
     bundle = Self.localizedBundle(for: resolved) ?? Self.englishBundle
     locale = Locale(identifier: resolved)
   }
@@ -76,7 +68,9 @@ struct WidgetL10n {
 
 extension WidgetDevice {
   var symbol: String {
-    for name in [modelCode, deviceName].compactMap({ $0?.lowercased() }) {
+    let names = [modelCode, deviceName].compactMap { $0?.lowercased() }
+    if names.contains(where: { $0.contains("magsafe") }) { return "battery.100.bolt" }
+    for name in names {
       if name.contains("watch") { return "applewatch" }
       if name.contains("ipad") { return "ipad" }
       if name.contains("iphone") { return "iphone" }
@@ -113,7 +107,13 @@ struct BatteryEntry: TimelineEntry {
     health < 80 ? .red : health < 85 ? .orange : accent
   }
 
-  static func sample() -> Self { Self(snapshot: .makeSample()) }
+  static func sample() -> Self {
+    let defaults = UserDefaults(suiteName: AppGroupConfiguration.identifier)
+    return Self(
+      snapshot: .makeSample(
+        appLanguage: defaults?.string(forKey: L10n.preferenceKey),
+        accentColor: defaults?.string(forKey: "accentColor")))
+  }
 
   static func current(deviceID: String? = nil) -> Self {
     Self(snapshot: .load(), deviceID: deviceID)
@@ -151,13 +151,28 @@ struct WidgetCardBackgroundModifier: ViewModifier {
   }
 }
 
+extension View {
+  @ViewBuilder func widgetAccentIfAvailable() -> some View {
+    if #available(iOS 18.0, *) {
+      widgetAccentable()
+    } else {
+      self
+    }
+  }
+}
+
 struct DeviceLabel: View {
   let device: WidgetDevice
+  let l10n: WidgetL10n
 
   var body: some View {
     HStack(spacing: 4) {
-      Image(systemName: device.symbol)
-      Text(verbatim: device.deviceName).truncationMode(.tail)
+      Image(systemName: device.symbol).widgetAccentIfAvailable()
+      Text(
+        verbatim: DeviceNameLocalizer.localizedName(
+          for: device.deviceName, language: l10n.languageCode)
+      )
+      .truncationMode(.tail)
     }
     .font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
   }
@@ -186,7 +201,8 @@ struct HealthBar: View {
     GeometryReader { proxy in
       Capsule().fill(Color.secondary.opacity(0.18))
         .overlay(alignment: .leading) {
-          Capsule().fill(color).frame(width: proxy.size.width * min(1, max(0, health / 100)))
+          Capsule().fill(color).widgetAccentIfAvailable()
+            .frame(width: proxy.size.width * min(1, max(0, health / 100)))
         }
     }
     .frame(height: 5)

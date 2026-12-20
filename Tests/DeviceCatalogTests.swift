@@ -118,6 +118,14 @@ struct DeviceCatalogTests {
     defaults.set("legacy", forKey: "deviceCatalog.etag")
     defaults.removeObject(forKey: "deviceCatalog.etagEndpoint")
     await check([nil], message: "catalog_current")
+    requests.removeAll()
+    primaryResponse = {
+      withUnsafeCurrentTask { $0?.cancel() }
+      throw URLError(.cancelled)
+    }
+    let cancelledResult = await updater.check()
+    precondition(!cancelledResult && updater.messageKey == nil && requests == [primary])
+    print("PASS: キャンセル時は失敗を表示せず、次の配信元にも問い合わせない")
     print("PASS: 配信元の切り替え、署名・合成エラー、ETag の分離、全失敗時のキャッシュ保持")
   }
 

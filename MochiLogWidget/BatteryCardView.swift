@@ -27,8 +27,9 @@ struct BatteryCardView: View {
 
   @ViewBuilder private var guide: some View {
     let l10n = entry.l10n
-    let missing = entry.snapshot?.devices.isEmpty != false
-    let title = missing ? l10n.string("no_records") : l10n.string("select_device")
+    let needsImport = entry.snapshot == nil || entry.deviceID == nil
+    let title = needsImport ? l10n.string("no_records") : l10n.string("select_device")
+    let instruction = needsImport ? l10n.string("import_guide") : l10n.string("edit_guide")
     switch family {
     case .accessoryInline:
       Label {
@@ -41,13 +42,20 @@ struct BatteryCardView: View {
         Image(systemName: "battery.0")
         Text(verbatim: title).font(.caption2).minimumScaleFactor(0.65).lineLimit(2)
       }.multilineTextAlignment(.center)
+    case .accessoryRectangular:
+      VStack(alignment: .leading, spacing: 2) {
+        Text(verbatim: title).font(.caption.bold()).lineLimit(1)
+        Text(verbatim: instruction).font(.caption2).lineLimit(2)
+      }
+      .minimumScaleFactor(0.7).padding(.vertical, 1)
     default:
       VStack(spacing: 5) {
         if card != .lock {
           Image(systemName: "battery.0").font(.title).foregroundStyle(entry.accent)
+            .widgetAccentIfAvailable()
         }
         Text(verbatim: title).font(.headline)
-        Text(verbatim: missing ? l10n.string("import_guide") : l10n.string("edit_guide"))
+        Text(verbatim: instruction)
           .font(.caption).foregroundStyle(.secondary)
       }
       .multilineTextAlignment(.center).minimumScaleFactor(0.75)
@@ -60,16 +68,20 @@ struct BatteryReading {
   let device: WidgetDevice
   let l10n: WidgetL10n
 
-  var health: Double { device.displayedHealthPercent(for: entry.source) }
+  var health: Double {
+    let value = device.displayedHealthPercent(for: entry.source)
+    return value.isFinite ? value : 0
+  }
   var percent: String { l10n.percent(health) }
   var color: Color { entry.tint(health) }
   var capacity: String {
     let current = device.displayedCapacity(for: entry.source)
+    guard device.designCapacity > 0 else { return "\(l10n.number(current)) mAh" }
     return "\(l10n.number(current)) / \(l10n.number(device.designCapacity)) mAh"
   }
 
   @ViewBuilder var delta: some View {
-    if let difference = device.healthDeltaPercent(for: entry.source) {
+    if let difference = device.healthDeltaPercent(for: entry.source), difference.isFinite {
       Text(verbatim: l10n.percent(difference, signed: true))
         .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
         .accessibilityLabel(Text(verbatim: l10n.string("change")))
@@ -88,7 +100,7 @@ private struct StatusView: View {
     Group {
       if small {
         VStack(spacing: 5) {
-          DeviceLabel(device: device)
+          DeviceLabel(device: device, l10n: l10n)
           ring
           HStack {
             CycleLabel(count: device.cycleCount, l10n: l10n)
@@ -100,7 +112,7 @@ private struct StatusView: View {
         HStack(spacing: 16) {
           ring
           VStack(alignment: .leading, spacing: 5) {
-            DeviceLabel(device: device)
+            DeviceLabel(device: device, l10n: l10n)
             if let os = device.displayOSVersion {
               Text(verbatim: os).foregroundStyle(.secondary)
             }
@@ -110,10 +122,14 @@ private struct StatusView: View {
             } icon: {
               Image(systemName: "battery.100")
             }
-            HStack {
-              CycleLabel(count: device.cycleCount, l10n: l10n)
-              Text(verbatim: l10n.string("cycles"))
+            Label {
+              Text(verbatim: "\(l10n.number(device.cycleCount)) \(l10n.string("cycles"))")
+            } icon: {
+              Image(systemName: "arrow.triangle.2.circlepath")
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: l10n.string("cycles")))
+            .accessibilityValue(Text(verbatim: l10n.number(device.cycleCount)))
             Label {
               Text(verbatim: l10n.date(device.logDate, year: true))
             } icon: {
@@ -135,11 +151,15 @@ private struct StatusView: View {
       Circle().trim(from: 0, to: min(1, max(0, reading.health / 100)))
         .stroke(reading.color.gradient, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
         .rotationEffect(.degrees(-90))
+        .widgetAccentIfAvailable()
       VStack(spacing: 0) {
         Text(verbatim: reading.percent)
           .font(.system(size: small ? 20 : 29, weight: .bold, design: .rounded))
         reading.delta
-      }.padding(.horizontal, stroke)
+      }
+      .minimumScaleFactor(small ? 0.55 : 0.7)
+      .dynamicTypeSize(...(small ? DynamicTypeSize.large : .accessibility5))
+      .padding(.horizontal, stroke)
     }
     .padding(stroke / 2).aspectRatio(1, contentMode: .fit)
   }
@@ -160,21 +180,23 @@ private struct DevicesView: View {
         HealthBar(health: reading.health, color: reading.color)
       }
     } else {
-      VStack(spacing: large ? 10 : 5) {
+      let compact = large && devices.count == 5
+      VStack(spacing: compact ? 4 : (large ? 10 : 5)) {
         if large || devices.count == 1 {
           HStack {
             Text(verbatim: l10n.string("devices_title")).font(.headline)
             Spacer()
             Image(systemName: "battery.100").foregroundStyle(entry.accent)
+              .widgetAccentIfAvailable()
           }
           Divider()
         }
         ForEach(devices) { device in
           let health = device.displayedHealthPercent(for: entry.source)
           let color = entry.tint(health)
-          VStack(alignment: .leading, spacing: 4) {
+          VStack(alignment: .leading, spacing: compact ? 2 : 4) {
             HStack(spacing: 8) {
-              DeviceLabel(device: device)
+              DeviceLabel(device: device, l10n: l10n)
               Spacer(minLength: 0)
               CycleLabel(count: device.cycleCount, l10n: l10n)
                 .font(.caption).foregroundStyle(.secondary).layoutPriority(1)
@@ -193,7 +215,9 @@ private struct DevicesView: View {
             }
           }.frame(maxHeight: devices.count == 1 ? nil : .infinity)
         }
-      }.lineLimit(1).minimumScaleFactor(0.75)
+      }
+      .lineLimit(1).minimumScaleFactor(0.75)
+      .dynamicTypeSize(...(compact ? DynamicTypeSize.large : .accessibility5))
     }
   }
 }
@@ -213,16 +237,18 @@ private struct LockView: View {
         Text(verbatim: reading.percent).minimumScaleFactor(0.5).lineLimit(1)
       }.gaugeStyle(.accessoryCircular)
     case .accessoryInline:
+      let localizedName = DeviceNameLocalizer.localizedName(
+        for: device.deviceName, language: l10n.languageCode)
       Label {
         Text(
-          verbatim: "\(device.deviceName) · \(reading.percent) · ↻\(l10n.number(device.cycleCount))"
+          verbatim: "\(reading.percent) · ↻\(l10n.number(device.cycleCount)) · \(localizedName)"
         )
       } icon: {
         Image(systemName: "battery.100")
       }
     default:
       VStack(alignment: .leading, spacing: 3) {
-        DeviceLabel(device: device)
+        DeviceLabel(device: device, l10n: l10n)
         HStack(spacing: 5) {
           Text(verbatim: reading.percent).bold()
           CycleLabel(count: device.cycleCount, l10n: l10n)

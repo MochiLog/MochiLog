@@ -4,11 +4,13 @@ import ast
 import collections
 import json
 from pathlib import Path
+import plistlib
 import re
 import sys
 
 root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
-languages = {"en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de", "pt-BR", "vi", "th", "tr"}
+language_order = ["en", "ja", "zh-Hans", "zh-Hant", "ko", "es", "fr", "de", "pt-BR", "vi", "th", "tr"]
+languages = set(language_order)
 pattern = re.compile(
     r"%(?:(\d+)\$)?(?:[-+#0]*)(?:\d+)?(?:\.\d+)?(hh|ll|h|l|z|j|t|L)?([@diuoxXfFeEgGaAcCsSp%])"
 )
@@ -72,16 +74,22 @@ def check_app_shortcuts():
 
     source = (root / "MochiLog/Intents/MochiLogShortcuts.swift").read_text(encoding="utf-8")
     token = "${applicationName}"
+    # Swift のパラメータのキーパスをメタデータ抽出時の表記に合わせる。
+    parameter = re.compile(r"\\\(\\\.\$(\w+)\)")
     keys = {
-        phrase.replace(r"\(.applicationName)", token)
+        parameter.sub(r"${\1}", phrase.replace(r"\(.applicationName)", token))
         for phrases in re.findall(r"\bphrases:\s*\[(.*?)\]", source, re.S)
         for phrase in re.findall(r'"((?:\\.|[^"\\])*)"', phrases)
     }
-    if not keys or any(key.count(token) != 1 for key in keys):
+    if not keys or any(key.count(token) != 1 or r"\(" in key for key in keys):
         errors.append("MochiLogShortcuts.swift: missing phrases or invalid applicationName")
+    for title in re.findall(r'\bshortTitle:\s*"([^"]+)"', source):
+        if title not in catalogs[directory / "Localizable.xcstrings"]:
+            errors.append(f"MochiLogShortcuts.swift: missing short title {title}")
 
     # 1 行 1 組の形式を読み取り、辞書に変換すると失われる重複キーも検出する。
     pair = re.compile(r'("(?:\\.|[^"\\])*")\s*=\s*("(?:\\.|[^"\\])*")\s*;')
+    tokens = re.compile(r"\$\{[^}]*\}")
     checked = 0
     for language in sorted(languages):
         path = directory / f"{language}.lproj/AppShortcuts.strings"
@@ -107,7 +115,9 @@ def check_app_shortcuts():
             seen.add(key)
             if not value.strip():
                 errors.append(f"{path}:{line}: empty translation for {key}")
-            elif re.findall(r"\$\{[^}]*\}", value) != [token]:
+            elif language == "en" and value != key:
+                errors.append(f"{path}:{line}: English phrase differs from source {key}")
+            elif sorted(tokens.findall(value)) != sorted(tokens.findall(key)):
                 errors.append(f"{path}:{line}: placeholder mismatch for {key}")
             checked += 1
         if seen != keys:
@@ -115,6 +125,27 @@ def check_app_shortcuts():
     return checked
 
 
+def check_bundle_resources():
+    for relative in ("Info.plist", "MochiLog Watch App/Info.plist"):
+        declared = plistlib.loads((root / relative).read_bytes()).get("CFBundleLocalizations", [])
+        if declared != language_order:
+            errors.append(f"{relative}: invalid CFBundleLocalizations {declared}")
+
+    for language in sorted(languages):
+        # 日本語だけは規約・ポリシーの読み込み側と同じく接尾辞を付けない。
+        suffix = "" if language == "ja" else f"_{language}"
+        for document in ("TermsOfUse", "PrivacyPolicy"):
+            path = root / f"MochiLog/Resources/{document}{suffix}.md"
+            if not path.is_file() or not path.read_text(encoding="utf-8").strip():
+                errors.append(f"{path}: missing or empty document")
+        path = root / f"MochiLogShareExtension/{language}.lproj/InfoPlist.strings"
+        if not path.is_file() or not re.search(
+            r'^"CFBundleDisplayName"\s*=\s*"[^"]+?"\s*;', path.read_text(encoding="utf-8"), re.M
+        ):
+            errors.append(f"{path}: missing CFBundleDisplayName")
+
+
+check_bundle_resources()
 checked_shortcuts = check_app_shortcuts()
 
 # 翻訳の有無だけでは見つからない、アプリ側の参照キーの誤記を検出する。
@@ -249,6 +280,6 @@ if errors:
     raise SystemExit(f"FAIL: {len(errors)} errors")
 print(
     f"PASS: {count} strings across {len(paths)} catalogs, all {len(languages)} languages "
-    f"and placeholders checked; {checked_calls} literal lookups verified; "
+    f"including bundle declarations, legal documents, Share names and placeholders checked; {checked_calls} literal lookups verified; "
     f"{checked_shortcuts} AppShortcuts translations and {checked_labels} UI labels verified"
 )

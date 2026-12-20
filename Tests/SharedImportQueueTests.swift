@@ -18,6 +18,24 @@ struct SharedImportQueueTests {
     let first = URL(fileURLWithPath: "/tmp/first.ips")
     let second = URL(fileURLWithPath: "/tmp/second.ips")
     let third = URL(fileURLWithPath: "/tmp/third.ips")
+    for tab in [1, 2] {
+      let imports = SharedImportQueue(now: { now })
+      AppSettings.shared.selectedTabIndex = tab
+      imports.preserveExternalTab(tab)
+      imports.enqueue(first)
+      assert(AppSettings.shared.selectedTabIndex == tab, "単件受信で外部遷移を上書きしない")
+      imports.enqueueBatch([(second, nil)])
+      assert(AppSettings.shared.selectedTabIndex == tab, "一括受信で外部遷移を上書きしない")
+      assert(imports.revision == 2 && imports.begin() && imports.takeNext() == [first, second])
+      imports.acknowledge(first)
+      imports.acknowledge(second)
+      imports.finish()
+      now = now.addingTimeInterval(3)
+      imports.enqueueBatch([(third, nil)])
+      assert(AppSettings.shared.selectedTabIndex == 0, "後から届いた共有では通常どおりホームに戻る")
+      imports.acknowledge(third)
+    }
+    AppSettings.shared.selectedTabIndex = 2
     assert(!queue.begin())
     queue.enqueue(URL(string: "https://example.com/log.ips")!)
     assert(!queue.begin(), "Non-file URLs must be ignored")

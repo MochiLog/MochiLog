@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>MochiLogAppGroupIdentifier</key>
+	<string>group.net.ryuya-dev.MochiLog</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>CFBundleLocalizations</key>
@@ -14,6 +16,10 @@
 		<string>es</string>
 		<string>fr</string>
 		<string>de</string>
+		<string>pt-BR</string>
+		<string>vi</string>
+		<string>th</string>
+		<string>tr</string>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

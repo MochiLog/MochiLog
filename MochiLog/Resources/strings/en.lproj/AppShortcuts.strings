@@ -1,3 +1,6 @@
-"${applicationName}でバッテリーの状態を確認" = "Check battery health in ${applicationName}";
-"${applicationName}でバッテリーの概要を読み上げて" = "Read my battery summary in ${applicationName}";
-"${applicationName}でタブを開く" = "Open a tab in ${applicationName}";
+"Check battery health in ${applicationName}" = "Check battery health in ${applicationName}";
+"How is my battery doing in ${applicationName}" = "How is my battery doing in ${applicationName}";
+"Read my battery summary in ${applicationName}" = "Read my battery summary in ${applicationName}";
+"Give me a battery summary in ${applicationName}" = "Give me a battery summary in ${applicationName}";
+"Open ${section} in ${applicationName}" = "Open ${section} in ${applicationName}";
+"Show ${section} in ${applicationName}" = "Show ${section} in ${applicationName}";

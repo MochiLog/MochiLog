@@ -1,3 +1,4 @@
+import AppIntents
 import Foundation
 
 #if canImport(WidgetKit)
@@ -6,8 +7,12 @@ import Foundation
 
 @MainActor
 enum WidgetSnapshotWriter {
-  // 起動後の初回だけ前回の保存内容を読み、以後は書き込み成功時に更新する。
-  private static var lastSnapshot = WidgetBatterySnapshot.load()
+  private static var pendingSync: Task<Void, Never>?
+  private static var currentWrite: Task<Void, Never>?
+  // 初回は既存ファイルにも保護属性を適用し、保存に成功するまで再試行できるようにする。
+  private static var lastSnapshot: WidgetBatterySnapshot?
+
+  static var needsInitialSync: Bool { lastSnapshot == nil && !isTestRun }
 
   private static let isTestRun: Bool = {
     let environment = ProcessInfo.processInfo.environment
@@ -21,7 +26,25 @@ enum WidgetSnapshotWriter {
   ) {
     guard !isTestRun else { return }
 
-    // 既定値はメインアクター上で設定の最新値から取得する。
+    pendingSync?.cancel()
+    pendingSync = Task {
+      do {
+        try await Task.sleep(for: .milliseconds(250))
+      } catch { return }
+      // 開始済みの保存は中断せず、完了後に最新の要求だけを処理する。
+      await currentWrite?.value
+      guard !Task.isCancelled else { return }
+      pendingSync = nil
+      currentWrite = Task {
+        await write(records: records, settings: settings, language: language)
+      }
+    }
+  }
+
+  private static func write(
+    records: [BatteryRecord], settings: AppSettings?, language: String?
+  ) async {
+    // 参照型の記録と設定はメインアクター上で値に変換する。
     let settings = settings ?? .shared
     let language = language ?? LanguageSettings.shared.selection.rawValue
     // 分析画面と同じ異常記録を、前回値と推移の集計前に除く。
@@ -35,22 +58,29 @@ enum WidgetSnapshotWriter {
         $0.healthPercent, $0.settingsDisplayPercent
       )
     }
-    let snapshot = WidgetBatterySnapshot.build(
-      from: entries, analysisDataSource: settings.analysisDataSource.rawValue,
-      accentColor: settings.accentColor.rawValue, appLanguage: language)
-    if let lastSnapshot,
-      lastSnapshot.schemaVersion == snapshot.schemaVersion,
-      lastSnapshot.analysisDataSource == snapshot.analysisDataSource,
-      lastSnapshot.accentColor == snapshot.accentColor,
-      lastSnapshot.appLanguage == snapshot.appLanguage,
-      lastSnapshot.devices == snapshot.devices
-    {
-      return
-    }
-
+    let source = settings.analysisDataSource.rawValue
+    let accent = settings.accentColor.rawValue
+    let previous = lastSnapshot
     do {
-      try WidgetBatterySnapshot.save(snapshot)
-      lastSnapshot = snapshot
+      let saved = try await Task.detached(priority: .utility) { () -> WidgetBatterySnapshot? in
+        let snapshot = WidgetBatterySnapshot.build(
+          from: entries, analysisDataSource: source, accentColor: accent, appLanguage: language)
+        // 更新日時だけが異なる場合、初回のリロード後は書き込みも通知も省く。
+        if let previous,
+          previous.schemaVersion == snapshot.schemaVersion,
+          previous.analysisDataSource == snapshot.analysisDataSource,
+          previous.accentColor == snapshot.accentColor,
+          previous.appLanguage == snapshot.appLanguage,
+          previous.devices == snapshot.devices
+        {
+          return nil
+        }
+        try WidgetBatterySnapshot.save(snapshot)
+        return snapshot
+      }.value
+      guard let saved else { return }
+      lastSnapshot = saved
+      MochiLogShortcuts.updateAppShortcutParameters()
       #if canImport(WidgetKit)
         WidgetCenter.shared.reloadAllTimelines()
       #endif

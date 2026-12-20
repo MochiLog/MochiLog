@@ -20,6 +20,7 @@ struct LanguageTests {
     assert(L10n.resolve(selection: "de", preferredLanguages: ["ja-JP"]) == "de")
     assert(L10n.resolve(selection: nil, preferredLanguages: ["pt-PT", "fr"]) == "pt-BR")
     assert(L10n.resolve(selection: nil, preferredLanguages: ["fr", "pt-PT"]) == "fr")
+    assert(L10n.resolve(selection: "pt-PT", preferredLanguages: ["en"]) == "pt-BR")
     assert(AppLanguage.portugueseBrazil.name == "Português (Brasil)")
     assert(AppLanguage.vietnamese.name == "Tiếng Việt")
     assert(AppLanguage.thai.name == "ไทย")

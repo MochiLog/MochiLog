@@ -36,36 +36,19 @@ struct HealthTrendView: View {
     #endif
 
     return VStack(alignment: .leading, spacing: 14) {
-      HStack(alignment: .center, spacing: 10) {
-        MochiIconBadge(
-          systemName: "chart.line.uptrend.xyaxis",
-          tint: accentColor.color,
-          size: 30,
-          iconFont: .caption.weight(.semibold)
-        )
-        Text(
-          L10n.string(
-            analysisDataSource == .nominal
-              ? "health_trend_nominal" : "health_trend_actual",
-            table: "Analytics")
-        )
-        .font(.headline)
-      }
+      TrendChartTitle(
+        systemName: "chart.line.uptrend.xyaxis", tint: accentColor.color,
+        title: L10n.string(
+          analysisDataSource == .nominal ? "health_trend_nominal" : "health_trend_actual",
+          table: "Analytics"))
 
       chartControls
       if !isChartReady {
         Color.clear.frame(height: chartHeight)
       } else if axisMode == .cycles {
         cycleComparison
-      } else if visibleRecords.isEmpty {
-        emptyMessage
       } else {
-        let chartRecords = ChartAxisHelper.downsampledRecords(
-          visibleRecords, startDay: startDay, endDay: endDay)
-        let series = TrendChartSeries(
-          visibleNames: Set(chartRecords.map(\.deviceName)), allNames: allDeviceNames)
-        healthChartView(chartRecords: chartRecords, series: series)
-        AccessibleChartLegend(names: series.names, colors: series.colors)
+        healthChartView
       }
     }
     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -95,20 +78,40 @@ struct HealthTrendView: View {
     HealthChartXAxisMode(rawValue: xAxisModeRaw) ?? .date
   }
 
+  private var axisPicker: some View {
+    Picker(L10n.string("health_axis_mode", table: "Analytics"), selection: $xAxisModeRaw) {
+      Text(L10n.string("date", table: "Common")).tag(HealthChartXAxisMode.date.rawValue)
+      Text(L10n.string("health_axis_cycles", table: "Analytics"))
+        .tag(HealthChartXAxisMode.cycles.rawValue)
+    }
+    .pickerStyle(.segmented)
+    .accessibilityIdentifier("analytics.health.axisMode")
+  }
+
+  private var updateToggle: some View {
+    OSUpdateToggle(isOn: $showOSUpdateMarkers)
+      .accessibilityIdentifier("analytics.health.osMarkers")
+  }
+
   private var chartControls: some View {
     VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 8) {
-        Picker(L10n.string("health_axis_mode", table: "Analytics"), selection: $xAxisModeRaw) {
-          Text(L10n.string("date", table: "Common")).tag(HealthChartXAxisMode.date.rawValue)
-          Text(L10n.string("health_axis_cycles", table: "Analytics"))
-            .tag(HealthChartXAxisMode.cycles.rawValue)
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("analytics.health.axisMode")
-
-        if axisMode == .date {
-          OSUpdateToggle(isOn: $showOSUpdateMarkers)
-            .accessibilityIdentifier("analytics.health.osMarkers")
+      if axisMode == .cycles {
+        axisPicker
+      } else if dynamicTypeSize.isAccessibilitySize
+        || (horizontalSizeClass == .compact && dynamicTypeSize >= .xxLarge)
+      {
+        axisPicker
+        updateToggle
+      } else {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 8) {
+            axisPicker.frame(minWidth: 200)
+            updateToggle.fixedSize()
+          }
+          VStack(alignment: .leading, spacing: 8) {
+            axisPicker
+            updateToggle
+          }
         }
       }
 
@@ -143,7 +146,7 @@ struct HealthTrendView: View {
       lower = min(lower, value - 3)
       upper = max(upper, value + 3)
     }
-    return lower...upper
+    return max(0, lower)...upper
   }
 
   @ViewBuilder
@@ -195,9 +198,15 @@ struct HealthTrendView: View {
     .chartForegroundStyleScale(domain: series.names, range: series.colors)
     .chartLegend(.hidden)
     .chartXScale(domain: ChartAnalyticsEnhancements.cycleXDomain(for: points))
-    .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) }
+    .chartXAxis {
+      AxisMarks(values: .automatic(desiredCount: dynamicTypeSize >= .xxLarge ? 3 : 5)) { _ in
+        AxisGridLine().foregroundStyle(Color.primary.opacity(0.06))
+        AxisValueLabel(collisionResolution: .greedy(minimumSpacing: 6))
+      }
+    }
     .chartYScale(domain: healthDomain(points.lazy.map(\.healthPercent)))
     .chartYAxis { healthAxis }
+    .padding(.trailing, 12)
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     .mochiChartRendering()
     .frame(height: chartHeight)
@@ -217,32 +226,47 @@ struct HealthTrendView: View {
 
   // MARK: - チャートビュー（bodyから分離してコンパイラの型チェック負荷を軽減）
   @ViewBuilder
-  private func healthChartView(
-    chartRecords: [BatteryRecord], series: TrendChartSeries
+  private var healthChartView: some View {
+    let useNominal = analysisDataSource == .nominal
+    let finiteRecords = visibleRecords.filter {
+      (useNominal ? $0.nominalHealthPercent : $0.healthPercent).isFinite
+    }
+    if finiteRecords.isEmpty {
+      emptyMessage
+    } else {
+      let series = TrendChartSeries(
+        visibleNames: Set(finiteRecords.map(\.deviceName)), allNames: allDeviceNames)
+      let chartRecords = ChartAxisHelper.downsampledRecords(
+        finiteRecords, startDay: startDay, endDay: endDay)
+      let domain = healthDomain(
+        finiteRecords.lazy.map { useNominal ? $0.nominalHealthPercent : $0.healthPercent })
+      dateChart(chartRecords: chartRecords, series: series, domain: domain)
+      AccessibleChartLegend(names: series.names, colors: series.colors)
+    }
+  }
+
+  private func dateChart(
+    chartRecords: [BatteryRecord], series: TrendChartSeries, domain: ClosedRange<Double>
   ) -> some View {
     let dateLabel = L10n.string("date", table: "Common")
     let capacityLabel = L10n.string(
       analysisDataSource == .nominal ? "nominal_capacity" : "real_capacity", table: "Analytics")
     let deviceNameLabel = L10n.string("device_name", table: "Common")
     let useNominal = analysisDataSource == .nominal
-    let domain = healthDomain(
-      visibleRecords.lazy.map { useNominal ? $0.nominalHealthPercent : $0.healthPercent })
-    let finiteRecords = chartRecords.filter {
-      (useNominal ? $0.nominalHealthPercent : $0.healthPercent).isFinite
-    }
-    let symbols = series.symbolPoints(finiteRecords, by: \.deviceName)
+    let symbols = series.symbolPoints(chartRecords, by: \.deviceName)
     let singleDeviceColor =
-      (series.names.count == 1 && finiteRecords.count >= 2)
+      (series.names.count == 1 && chartRecords.count >= 2)
       ? series.colors.first : nil
 
     let updates = OSUpdateMarks(
       records: allFilteredRecords ?? visibleRecords, startDay: startDay, endDay: endDay,
-      isEnabled: showOSUpdateMarkers, plotWidth: plotWidth)
+      isEnabled: showOSUpdateMarkers, plotWidth: plotWidth,
+      deviceColors: Dictionary(uniqueKeysWithValues: zip(series.names, series.colors)))
 
-    Chart {
+    return Chart {
       updates
       if let areaColor = singleDeviceColor {
-        ForEach(finiteRecords) { record in
+        ForEach(chartRecords) { record in
           AreaMark(
             x: .value(dateLabel, record.logDate),
             yStart: .value(capacityLabel, domain.lowerBound),
@@ -261,7 +285,7 @@ struct HealthTrendView: View {
         }
       }
 
-      ForEach(finiteRecords) { record in
+      ForEach(chartRecords) { record in
         LineMark(
           x: .value(dateLabel, record.logDate),
           y: .value(
@@ -300,7 +324,7 @@ struct HealthTrendView: View {
         AxisGridLine()
           .foregroundStyle(Color.primary.opacity(0.06))
 
-        AxisValueLabel {
+        AxisValueLabel(collisionResolution: .greedy(minimumSpacing: 6)) {
           if let date = value.as(Date.self) {
             switch labelFormat {
             case .monthDay:
@@ -314,9 +338,7 @@ struct HealthTrendView: View {
         }
       }
     }
-    .chartXScale(
-      domain: startDay...(Calendar.current.date(byAdding: .day, value: 1, to: endDay) ?? endDay)
-    )
+    .chartXScale(domain: updates.dateDomain)
     .chartYAxis { healthAxis }
     .trendPlotStyle(width: $plotWidth, hasMarkers: !updates.isEmpty)
     // 数値軸だけ文字サイズの上限を設け、凡例と統計には利用者の設定を反映する。

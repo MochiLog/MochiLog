@@ -148,6 +148,41 @@ struct CycleTrendView: View {
     )
   }
 
+  private var chartTitle: some View {
+    TrendChartTitle(
+      systemName: "arrow.triangle.2.circlepath", tint: accentColor.color,
+      title: L10n.string("cycle_trend", table: "Analytics"))
+  }
+
+  private var updateToggle: some View {
+    OSUpdateToggle(isOn: $showOSUpdateMarkers)
+      .accessibilityIdentifier("analytics.cycle.osMarkers")
+  }
+
+  private var stackedHeader: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      chartTitle
+      updateToggle
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  @ViewBuilder
+  private var chartHeader: some View {
+    if dynamicTypeSize.isAccessibilitySize {
+      stackedHeader
+    } else {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 10) {
+          chartTitle
+          Spacer(minLength: 0)
+          updateToggle
+        }
+        stackedHeader
+      }
+    }
+  }
+
   var body: some View {
     let range = selectedRange
     let end = windowEnd
@@ -212,19 +247,7 @@ struct CycleTrendView: View {
     #endif
 
     return VStack(alignment: .leading, spacing: 14) {
-      HStack(alignment: .center, spacing: 10) {
-        MochiIconBadge(
-          systemName: "arrow.triangle.2.circlepath",
-          tint: accentColor.color,
-          size: 30,
-          iconFont: .caption.weight(.semibold)
-        )
-        Text(L10n.string("cycle_trend", table: "Analytics"))
-          .font(.headline)
-        Spacer(minLength: 0)
-        OSUpdateToggle(isOn: $showOSUpdateMarkers)
-          .accessibilityIdentifier("analytics.cycle.osMarkers")
-      }
+      chartHeader
 
       if allRecords.isEmpty {
         Text(L10n.string("no_records_for_device", table: "Analytics"))
@@ -354,14 +377,15 @@ struct CycleTrendView: View {
     let dateLabel = L10n.string("date", table: "Common")
     let cycleCountLabel = L10n.string("cycle_count", table: "Analytics")
     let deviceNameLabel = L10n.string("device_name", table: "Common")
-    let symbols = series.symbolPoints(chartRecords, by: \.deviceName, includeLast: false)
+    let symbols = series.symbolPoints(chartRecords, by: \.deviceName, includeLast: true)
     let singleDeviceColor =
       (series.names.count == 1 && chartRecords.count >= 2)
       ? series.colors.first : nil
 
     let updates = OSUpdateMarks(
       records: allRecords, startDay: startDay, endDay: endDay,
-      isEnabled: showOSUpdateMarkers, plotWidth: plotWidth)
+      isEnabled: showOSUpdateMarkers, plotWidth: plotWidth,
+      deviceColors: Dictionary(uniqueKeysWithValues: zip(series.names, series.colors)))
 
     Chart {
       updates
@@ -419,7 +443,7 @@ struct CycleTrendView: View {
         AxisGridLine()
           .foregroundStyle(Color.primary.opacity(0.06))
 
-        AxisValueLabel {
+        AxisValueLabel(collisionResolution: .greedy(minimumSpacing: 6)) {
           if let date = value.as(Date.self) {
             switch labelFormat {
             case .monthDay:
@@ -443,9 +467,7 @@ struct CycleTrendView: View {
         AxisValueLabel()
       }
     }
-    .chartXScale(
-      domain: startDay...(Calendar.current.date(byAdding: .day, value: 1, to: endDay) ?? endDay)
-    )
+    .chartXScale(domain: updates.dateDomain)
     .trendPlotStyle(width: $plotWidth, hasMarkers: !updates.isEmpty)
     // 数値軸だけ文字サイズの上限を設け、凡例と統計には利用者の設定を反映する。
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

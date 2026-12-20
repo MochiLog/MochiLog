@@ -6,13 +6,32 @@ test_dir="$(mktemp -d "${TMPDIR:-/tmp}/mochilog-widget.XXXXXX")"
 trap 'rm -rf "$test_dir"' EXIT
 
 # 実ユーザーのコンテナを参照せず、一時ディレクトリ内だけで検証する。
-cat Shared/WidgetBatterySnapshot.swift > "$test_dir/main.swift"
-cat >> "$test_dir/main.swift" <<'SWIFT'
+cat > "$test_dir/main.swift" <<'SWIFT'
+import Foundation
 
 typealias Snapshot = WidgetBatterySnapshot
 func check(_ condition: @autoclosure () -> Bool, _ message: String, line: UInt = #line) {
   guard condition() else { fatalError("行 \(line) で失敗: \(message)") }
 }
+
+let defaultGroup = "group.net.ryuya-dev.MochiLog"
+let expectedGroup = CommandLine.arguments[2]
+check(Snapshot.appGroupIdentifier == expectedGroup && SharedLogInbox.groupIdentifier == expectedGroup,
+  "本体・ウィジェット・共有受信箱が同じグループを参照")
+check(AppGroupConfiguration.resolve(nil) == defaultGroup
+  && AppGroupConfiguration.resolve("") == defaultGroup
+  && AppGroupConfiguration.resolve("  ") == defaultGroup, "未設定時の既定値")
+let canonicalName = "iPhone SE (第3世代)"
+check(DeviceNameLocalizer.localizedName(for: canonicalName, language: "ja") == canonicalName,
+  "日本語の正規名")
+check(DeviceNameLocalizer.localizedName(for: canonicalName, language: "en") == "iPhone SE (3rd generation)"
+  && DeviceNameLocalizer.localizedName(for: canonicalName, language: "fr") == "iPhone SE (3e génération)",
+  "明示した表示言語で世代を翻訳")
+check(DeviceNameLocalizer.localizedName(for: canonicalName, language: nil)
+  == DeviceNameLocalizer.localizedName(for: canonicalName, language: L10n.language),
+  "言語省略時は本体の設定を使用")
+check(DeviceNameLocalizer.localizedName(for: "iPhone Air MagSafeバッテリー", language: "en")
+  == "iPhone Air MagSafe Battery", "バッテリーの表示名")
 
 let now = Date(timeIntervalSince1970: 1_780_000_000.125)
 func entry(_ name: String, _ day: Int) -> Snapshot.Entry {
@@ -43,6 +62,8 @@ check(displayOS("Watch OS 26.6.1 (23U95)") == "watchOS 26.6.1", "時計の実ロ
 check(displayOS("iOS 18.5") == "iOS 18.5", "既存の表記を維持")
 check(displayOS(" watchOS 11.5 (22T572) ") == "watchOS 11.5", "空白とビルド番号を除去")
 check(displayOS(nil) == nil && displayOS(" (24B156)") == nil, "バージョンが欠損")
+check(displayOS("iPhone OS ") == nil && displayOS("iPad OS  (24B156)") == nil
+  && displayOS("Watch OS ") == nil, "番号のないシステム名は表示しない")
 
 let records = [entry("B", 2), entry("C", 4), entry("C", 1), entry("A", 2),
                entry("C", 3), entry("C", 2)]
@@ -75,11 +96,43 @@ check(noTrend.recentNominalPoints.isEmpty && noTrend.previousNominalHealthPercen
   "推移なしでも前回値を保持")
 check(build([]).devices.isEmpty, "全削除後の空のスナップショット")
 
+// 日付が等しいとき、各優先項目が後続の項目より優先されることを確認する。
+var fewerCycles = entry(canonicalName, 0)
+var smallerNominal = fewerCycles
+smallerNominal.cycleCount = 1
+smallerNominal.nominalCapacity = 800
+var smallerRaw = smallerNominal
+smallerRaw.nominalCapacity = 900
+smallerRaw.rawCapacity = 500
+var winner = smallerRaw
+winner.rawCapacity = 600
+let ties = [fewerCycles, smallerNominal, smallerRaw, winner]
+let ordered = build(ties)
+check(ordered == build(ties.reversed()), "同日時の入力順に依存しない")
+check(ordered.devices[0].id == canonicalName && ordered.devices[0].cycleCount == 1
+  && ordered.devices[0].nominalCapacity == 900 && ordered.devices[0].rawCapacity == 600,
+  "正規名の維持とサイクル数、公称容量、実測容量の降順")
+
+winner.nominalHealthPercent = .nan
+winner.actualHealthPercent = .infinity
+smallerRaw.nominalHealthPercent = -.infinity
+smallerRaw.actualHealthPercent = .nan
+let sanitized = build([winner, smallerRaw, fewerCycles])
+let clean = sanitized.devices[0]
+check(clean.nominalHealthPercent == 0 && clean.actualHealthPercent == 0
+  && clean.previousNominalHealthPercent == 0 && clean.previousActualHealthPercent == 0,
+  "最新値と前回値の非有限値を除去")
+check(clean.recentNominalPoints.map(\.healthPercent) == [100, 0, 0]
+  && clean.recentActualPoints.map(\.healthPercent) == [70, 0, 0], "推移の非有限値を除去")
+let encoded = try JSONEncoder().encode(sanitized)
+let decoded = try JSONDecoder().decode(Snapshot.self, from: encoded)
+check(decoded == sanitized, "非有限値を含む元データを保存可能")
+
 let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 final class TestFileManager: FileManager {
   var groupURL: URL?
   override func containerURL(forSecurityApplicationGroupIdentifier identifier: String) -> URL? {
-    check(identifier == "group.net.ryuya-dev.MochiLog", "共有グループ識別子")
+    check(identifier == expectedGroup, "共有グループ識別子")
     return groupURL
   }
 }
@@ -100,7 +153,10 @@ for version in [0, Snapshot.currentSchemaVersion + 1] {
 }
 try Data("{".utf8).write(to: file)
 check(Snapshot.load(from: directory) == nil, "破損したファイル")
+let custom = Snapshot.makeSample(now: now, appLanguage: "ko", accentColor: "purple")
+check(custom.appLanguage == "ko" && custom.accentColor == "purple", "ギャラリーの表示設定")
 let sample = Snapshot.makeSample(now: now)
+check(sample.appLanguage == "system" && sample.accentColor == "green", "サンプルの既定値")
 check(sample.updatedAt == now && sample.devices.map(\.deviceName) ==
   ["iPhone 15 Pro", "iPhone 14", "Apple Watch Series 9"], "サンプル端末")
 for device in sample.devices {
@@ -114,7 +170,19 @@ for device in sample.devices {
 }
 try Snapshot.save(sample, to: directory)
 check(Snapshot.load(from: directory) == sample, "破損後の再保存")
-print("PASS: ウィジェットの集計、保存、読み込み、サンプル")
+print("PASS: ウィジェットの集計、保存、読み込み、言語、サンプル、共有グループ \(expectedGroup)")
 SWIFT
 
-xcrun swift "$test_dir/main.swift" "$test_dir/Library/Application Support"
+# 一時バンドルで再署名後の設定も実際に Bundle.main から読み込む。
+contents="$test_dir/WidgetTest.app/Contents"
+mkdir -p "$contents/MacOS"
+plist="$contents/Info.plist"
+binary="$contents/MacOS/WidgetTest"
+plutil -create xml1 "$plist"
+plutil -insert CFBundleExecutable -string WidgetTest "$plist"
+xcrun swiftc -warnings-as-errors Shared/AppGroupConfiguration.swift Shared/LanguageResolution.swift \
+  Shared/DeviceNameLocalizer.swift Shared/WidgetBatterySnapshot.swift Shared/SharedLogInbox.swift \
+  "$test_dir/main.swift" -o "$binary"
+"$binary" "$test_dir/default/Library/Application Support" "group.net.ryuya-dev.MochiLog"
+plutil -insert MochiLogAppGroupIdentifier -string group.example.resigned "$plist"
+"$binary" "$test_dir/resigned/Library/Application Support" "group.example.resigned"

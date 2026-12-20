@@ -5,6 +5,7 @@ struct BatteryRecord {
   let id = UUID()
   let logDate: Date
   var deviceName = "iPhone"
+  var osVersion: String?
   var cycleCount = 100
   var healthPercent = 95.0
   var nominalHealthPercent = 96.0

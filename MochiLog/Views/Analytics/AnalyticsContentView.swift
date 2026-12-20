@@ -203,6 +203,7 @@ struct AnalyticsContentView: View {
       #endif
     }
     .onChange(of: dataRevision) { _ in
+      cachedAllDeviceNames = cachedDeviceNames
       prepareFilteredRecordsIfNeeded()
     }
     .onChange(of: selectedDevice) { _ in

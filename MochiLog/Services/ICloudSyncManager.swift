@@ -533,6 +533,7 @@ final class ICloudSyncManager: ObservableObject {
   /// SwiftData/CoreDataの保存エラーから競合を抽出し、管理リストに追加する
   @MainActor
   func handleSaveError(_ error: Error) {
+    guard AppDistribution.supportsICloudSync else { return }
     let nsError = error as NSError
     // NSManagedObjectMergeError
     if nsError.domain == NSCocoaErrorDomain, nsError.code == NSManagedObjectMergeError {

@@ -11,16 +11,15 @@ enum RawLogArchiveReanalyzer {
     var failed = 0
   }
 
-  #if canImport(UIKit)
+  #if canImport(UIKit) || RAW_LOG_ARCHIVE_TEST
     static func runIfNeeded(in dataStore: DataStore) async {
       guard AppSettings.shared.lastCompletedRawArchiveRepairVersion < currentRepairVersion,
         !running
       else { return }
       do {
-        let report = try await run(in: dataStore)
-        if report.failed == 0 {
-          AppSettings.shared.lastCompletedRawArchiveRepairVersion = currentRepairVersion
-        }
+        // 解析不能な原本も試行済みとする。読み出し・保存の失敗や中断時は次回再試行する。
+        _ = try await run(in: dataStore)
+        AppSettings.shared.lastCompletedRawArchiveRepairVersion = currentRepairVersion
       } catch is CancellationError {
         return
       } catch {
@@ -36,31 +35,35 @@ enum RawLogArchiveReanalyzer {
       running = true
       defer { running = false }
       let store = RawLogArchiveStore.shared
-      let all = try store.engine().entries.filter { ids?.contains($0.id) ?? true }
+      let all = try await store.perform { engine in
+        engine.entries.filter { ids?.contains($0.id) ?? true }
+      }
       let buckets = Dictionary(grouping: all, by: \.bucketKey)
+      let resolveCapacity = DeviceProfileStore.shared.capacityResolver()
       var report = Report()
       progress(0, all.count)
       for key in buckets.keys.sorted() {
         try Task.checkCancellation()
         let bucket = buckets[key]!
         let selected = Set(bucket.map(\.id))
-        let capacities = Dictionary(
-          uniqueKeysWithValues: bucket.compactMap { entry -> (String, Int)? in
-            guard let capacity = DeviceLibrary.getCapacity(for: entry.deviceName) else {
-              return nil
-            }
-            return (entry.id, capacity)
-          })
         let parsed = try await store.perform { engine in
           var results: [(RawLogArchiveEntry, LogParser.ParseResult)] = []
           try engine.forEachEntryByBucket(ids: selected, shouldCancel: { Task.isCancelled }) {
             entry, bytes in
-            let text = try LogTextReader.decode(bytes)
-            let result = LogParser.parse(text: text, enableValidation: false, saveErrorLog: false) {
-              _, _ in
-              capacities[entry.id]
+            try autoreleasepool {
+              try Task.checkCancellation()
+              do {
+                let text = try LogTextReader.decode(bytes)
+                let result = LogParser.parse(
+                  text: text, enableValidation: false, saveErrorLog: false
+                ) { identifier, productSku in
+                  resolveCapacity(identifier ?? entry.deviceModelCode, productSku, entry.deviceName)
+                }
+                results.append((entry, result))
+              } catch CocoaError.fileReadInapplicableStringEncoding {
+                results.append((entry, LogParser.ParseResult()))
+              }
             }
-            results.append((entry, result))
           }
           return results
         }
@@ -148,10 +151,13 @@ enum RawLogArchiveReanalyzer {
       (record.lowRateCapacity ?? 0) > 0
       ? record.lowRateCapacity
       : (result.lowRateCapacity ?? 0) > 0 ? result.lowRateCapacity : record.lowRateCapacity
+    let model = result.deviceModelCode ?? entry.deviceModelCode
+    let name = model.flatMap { DeviceLibrary.getDeviceName(for: $0) } ?? entry.deviceName
+    let designCapacity = result.designCapacity ?? DeviceLibrary.getCapacity(for: name)
     let updated = BatteryRecord(
       id: record.id, logDate: removed ? date : record.logDate,
       deviceName: record.deviceName,
-      deviceModelCode: record.deviceModelCode ?? entry.deviceModelCode,
+      deviceModelCode: record.deviceModelCode ?? model,
       osVersion: record.osVersion ?? result.osVersion,
       productSku: record.productSku ?? result.productSku,
       physicalDeviceID: record.physicalDeviceID, storage: record.storage ?? result.storage,
@@ -159,7 +165,7 @@ enum RawLogArchiveReanalyzer {
       firstUseDate: record.firstUseDate ?? result.firstUseDate,
       cycleCount: replaceCore ? cycle : record.cycleCount,
       designCapacity: record.designCapacity > 0
-        ? record.designCapacity : result.designCapacity ?? 0,
+        ? record.designCapacity : designCapacity ?? 0,
       nominalCapacity: replaceCore ? nominal : record.nominalCapacity,
       rawCapacity: replaceCore ? raw : record.rawCapacity,
       lowRateCapacity: replaceCore ? result.lowRateCapacity ?? lowRate : lowRate,

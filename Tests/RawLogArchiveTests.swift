@@ -2,6 +2,45 @@ import CryptoKit
 import Foundation
 import ZIPFoundation
 
+// macOS 上でも本体の保存待ち・全削除・再解析を一時領域で実行する。
+extension RawLogArchiveStore {
+  static let shared = RawLogArchiveStore(parent: RawLogArchiveTests.root)
+}
+
+@MainActor
+final class RawArchiveBackgroundTask {
+  let expired = false
+  init(onExpiration: @escaping () -> Void = {}) {}
+  func end() {}
+}
+
+struct FileImportResult {}
+
+extension DeviceLibrary {
+  static func getIdentifierForDeviceName(_ name: String) -> String? { nil }
+}
+
+extension DeviceProfileStoreStub {
+  func capacityResolver() -> @Sendable (String?, String?, String) -> Int? {
+    { _, _, name in DeviceLibrary.getCapacity(for: name) }
+  }
+}
+
+extension AppSettings {
+  var rawLogArchiveEnabled: Bool { true }
+  var rawLogArchiveRetentionMonths: Int { 0 }
+  var rawLogArchiveLimitMB: Int { 0 }
+  var selectedTabIndex: Int {
+    get { 0 }
+    set {}
+  }
+  private static var repairVersion = 0
+  var lastCompletedRawArchiveRepairVersion: Int {
+    get { Self.repairVersion }
+    set { Self.repairVersion = newValue }
+  }
+}
+
 @main
 struct RawLogArchiveTests {
   static let root = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -111,7 +150,53 @@ struct RawLogArchiveTests {
   }
 
   @MainActor
-  static func main() throws {
+  static func checkRecovery() async throws {
+    let directory = root.appendingPathComponent("RawLogArchive")
+    let index = directory.appendingPathComponent("index.json")
+    try files.createDirectory(at: directory, withIntermediateDirectories: true)
+    let sibling = root.appendingPathComponent("preserve.txt")
+    try Data([1]).write(to: sibling)
+    let orphan = directory.appendingPathComponent("orphan")
+    try Data([2]).write(to: orphan)
+    try Data("{broken".utf8).write(to: index)
+    let store = RawLogArchiveStore.shared
+    fails { _ = try store.engine() }
+    check(files.fileExists(atPath: orphan.path))
+    try await store.deleteAll()
+    check(!files.fileExists(atPath: orphan.path) && files.fileExists(atPath: sibling.path))
+    try check(try RawLogArchiveEngine(root: directory).entries.isEmpty)
+    let record = BatteryRecord(
+      logDate: date, deviceName: "iPhone Duo", cycleCount: 1, designCapacity: 4883,
+      nominalCapacity: 4883, rawCapacity: 4883)
+    let original = Data("invalid analytics".utf8)
+    let first = store.enqueueArchive(
+      rawData: original, filename: "first.ips", record: record, source: "manual")
+    let second = store.enqueueArchive(
+      rawData: original, filename: "second.ips", record: record, source: "manual")
+    let entries = try await store.perform { $0.entries }
+    try await first?.value
+    try await second?.value
+    check(entries.count == 1 && entries.first?.filename == "first.ips")
+    let dataStore = DataStore([record])
+    let report = try await RawLogArchiveReanalyzer.run(in: dataStore)
+    check(report.failed == 1 && report.completed == 1)
+    dataStore.failSave = true
+    await RawLogArchiveReanalyzer.runIfNeeded(in: dataStore)
+    check(AppSettings.shared.lastCompletedRawArchiveRepairVersion == 0)
+    dataStore.failSave = false
+    await RawLogArchiveReanalyzer.runIfNeeded(in: dataStore)
+    check(AppSettings.shared.lastCompletedRawArchiveRepairVersion
+      == RawLogArchiveReanalyzer.currentRepairVersion)
+    let pending = store.enqueueArchive(
+      rawData: bytes(9), filename: "pending.ips", record: record, source: "manual")
+    try await store.deleteAll()
+    try await pending?.value
+    try check(try store.engine().entries.isEmpty)
+    print("PASS: 索引破損からの全削除と再作成、原本保存の順序、解析不能ログの試行済み記録")
+  }
+
+  @MainActor
+  static func main() async throws {
     var engine = try RawLogArchiveEngine(root: root)
     if CommandLine.arguments.count > 2 {
       engine.checkpoint = { if $0 == CommandLine.arguments[2] { kill(getpid(), SIGKILL) } }
@@ -142,7 +227,13 @@ struct RawLogArchiveTests {
     check(
       engine.entries.count == 1 && updated.physicalDeviceID == device && updated.recordID == device)
     check(updated.deviceModelCode == "iPhone19,4" && updated.bucketKey == "12345678_2025-01")
+    var checkedDuringCompression = false
+    engine.checkpoint = { [engine] point in
+      if point == "compress" { checkedDuringCompression = engine.contains(one.id) }
+    }
     let two = try add(engine, 1)
+    engine.checkpoint = nil
+    check(checkedDuringCompression)
     let three = try add(engine, 2)
     let before = engine.storageSummary()
     check(before.stagedCount == 3 && before.reductionPercent > 0)
@@ -204,7 +295,11 @@ struct RawLogArchiveTests {
       extracted.insert(data)
     }
     check(extracted == Set([bytes(0), bytes(1), bytes(2)]))
+    let generation = engine.entries.first { $0.id == two.id }!.generation!
+    let rollback = pack.appendingPathExtension("rollback." + generation.uuidString)
+    try Data([1]).write(to: rollback)
     try engine.deleteEntries(ids: [two.id])
+    check(!files.fileExists(atPath: rollback.path))
     fails { _ = try engine.readRawData(for: two.id) }
     try check(try Data(contentsOf: pack) != good)
     try check(try engine.readRawData(for: three.id) == bytes(2))
@@ -218,10 +313,16 @@ struct RawLogArchiveTests {
     try add(engine, 5, origin: nil, name: "Watch/Series")
     try engine.compactEligibleBuckets()
     check(Set(engine.entries.map(\.bucketKey)).count == 3)
+    let countBeforeCancellation = engine.entries.count
+    fails { try engine.deleteEntries(forDeviceName: "iPhone Duo", shouldCancel: { true }) }
+    check(engine.entries.count == countBeforeCancellation)
     try engine.deleteEntries(forDeviceName: "iPhone Duo")
     check(!files.fileExists(atPath: pack.path) && engine.entries.count == 1)
     try engine.deleteAll()
     let random = Data((0..<640000).map { _ in UInt8.random(in: 0...255) })
+    let unicode = try add(engine, 4, origin: nil, name: String(repeating: "端", count: 50))
+    check(unicode.bucketKey == String(repeating: "端", count: 42) + "_2025-01")
+    try engine.deleteAll()
     try add(engine, 0, data: random)
     let latest = try add(engine, 1, data: Data(random.reversed()))
     try engine.compactEligibleBuckets(forceAllMultiEntry: true)
@@ -229,6 +330,17 @@ struct RawLogArchiveTests {
     try engine.prune(retentionMonths: 0, limitMB: 1)
     check(engine.entries.map(\.id) == [latest.id])
     try check(try engine.readRawData(for: latest.id) == Data(random.reversed()))
+    try add(engine, 0, data: random)
+    try add(engine, -1, data: Data(random.map { $0 ^ 0x55 }))
+    try engine.compactEligibleBuckets(forceAllMultiEntry: true)
+    var replacements = 0
+    engine.checkpoint = { if $0 == "pack" { replacements += 1 } }
+    try engine.prune(retentionMonths: 0, limitMB: 1)
+    engine.checkpoint = nil
+    check(replacements == 1 && engine.entries.map(\.id) == [latest.id])
+    check(engine.storageSummary().compressedBytes <= 1_048_576)
+    try check(try engine.readRawData(for: latest.id) == Data(random.reversed()))
+    print("PASS: 容量制限で古い原本を複数削除しても月別パックの置換は一度だけ")
     try engine.deleteAll()
     check(engine.storageSummary().count == 0)
     let current = Date()
@@ -246,6 +358,7 @@ struct RawLogArchiveTests {
     check(safe.allSatisfy { !$0.path.contains("..") && !$0.path.hasPrefix("/") })
     try engine.deleteAll()
     try checkRepair(engine)
+    try await checkRecovery()
     print("PASS: 原本照合、重複補完、月別圧縮、強制終了と復旧、破損検出、削除、剪定、ZIP")
   }
 }

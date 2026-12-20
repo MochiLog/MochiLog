@@ -3,7 +3,7 @@ import Foundation
 /// アプリ、ウィジェット、ショートカットが共有する読み取り用の記録。
 nonisolated struct WidgetBatterySnapshot: Codable, Equatable, Sendable {
   static let currentSchemaVersion = 1
-  static let appGroupIdentifier = "group.net.ryuya-dev.MochiLog"
+  static let appGroupIdentifier = AppGroupConfiguration.identifier
   static let filename = "widget-battery-snapshot.json"
 
   let schemaVersion: Int
@@ -43,8 +43,10 @@ nonisolated struct WidgetBatterySnapshot: Codable, Equatable, Sendable {
       let version = osVersion.prefix { $0 != "(" }.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !version.isEmpty else { return nil }
       let lowercased = version.lowercased()
-      for prefix in ["iphone os ", "ipad os ", "watch os "] where lowercased.hasPrefix(prefix) {
+      for prefix in ["iphone os ", "ipad os ", "watch os "]
+      where lowercased == prefix.dropLast() || lowercased.hasPrefix(prefix) {
         let number = version.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+        guard !number.isEmpty else { return nil }
         if prefix == "watch os " { return "watchOS " + number }
         let isPad = prefix == "ipad os " || modelCode?.lowercased().hasPrefix("ipad") == true
           || deviceName.lowercased().contains("ipad")
@@ -100,8 +102,12 @@ nonisolated struct WidgetBatterySnapshot: Codable, Equatable, Sendable {
   {
     guard let directoryURL else { throw CocoaError(.fileNoSuchFile) }
     try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+    var options: Data.WritingOptions = .atomic
+    #if os(iOS)
+      options.insert(.completeFileProtectionUntilFirstUserAuthentication)
+    #endif
     try JSONEncoder().encode(snapshot).write(
-      to: directoryURL.appendingPathComponent(filename), options: .atomic)
+      to: directoryURL.appendingPathComponent(filename), options: options)
   }
 
   typealias Entry = (
@@ -117,8 +123,13 @@ nonisolated struct WidgetBatterySnapshot: Codable, Equatable, Sendable {
     let limit = min(14, max(0, maxTrendPoints))
     let groups = Dictionary(grouping: entries, by: { $0.deviceName })
     let devices = groups.values.compactMap { records -> DeviceSummary? in
-      let sorted = records.sorted { $0.logDate > $1.logDate }
+      let sorted = records.sorted {
+        ($0.logDate, $0.cycleCount, $0.nominalCapacity, $0.rawCapacity)
+          > ($1.logDate, $1.cycleCount, $1.nominalCapacity, $1.rawCapacity)
+      }
       guard let latest = sorted.first else { return nil }
+      // 最新値、前回値、グラフの全経路で非有限値を除く。
+      func finite(_ value: Double) -> Double { value.isFinite ? value : 0 }
       let previous = sorted.dropFirst().first
       let recent = sorted.prefix(limit).reversed()
       return DeviceSummary(
@@ -126,18 +137,20 @@ nonisolated struct WidgetBatterySnapshot: Codable, Equatable, Sendable {
         logDate: latest.logDate, cycleCount: latest.cycleCount,
         designCapacity: latest.designCapacity,
         nominalCapacity: latest.nominalCapacity, rawCapacity: latest.rawCapacity,
-        nominalHealthPercent: latest.nominalHealthPercent,
-        actualHealthPercent: latest.actualHealthPercent,
+        nominalHealthPercent: finite(latest.nominalHealthPercent),
+        actualHealthPercent: finite(latest.actualHealthPercent),
         settingsDisplayPercent: latest.settingsDisplayPercent,
-        previousNominalHealthPercent: previous?.nominalHealthPercent,
-        previousActualHealthPercent: previous?.actualHealthPercent,
+        previousNominalHealthPercent: previous.map { finite($0.nominalHealthPercent) },
+        previousActualHealthPercent: previous.map { finite($0.actualHealthPercent) },
         recentNominalPoints: recent.map {
           TrendPoint(
-            logDate: $0.logDate, healthPercent: $0.nominalHealthPercent, cycleCount: $0.cycleCount)
+            logDate: $0.logDate, healthPercent: finite($0.nominalHealthPercent),
+            cycleCount: $0.cycleCount)
         },
         recentActualPoints: recent.map {
           TrendPoint(
-            logDate: $0.logDate, healthPercent: $0.actualHealthPercent, cycleCount: $0.cycleCount)
+            logDate: $0.logDate, healthPercent: finite($0.actualHealthPercent),
+            cycleCount: $0.cycleCount)
         })
     }.sorted {
       $0.logDate == $1.logDate ? $0.deviceName < $1.deviceName : $0.logDate > $1.logDate
@@ -149,7 +162,9 @@ nonisolated struct WidgetBatterySnapshot: Codable, Equatable, Sendable {
   }
 
   /// ギャラリーの表示例も実データと同じ手順で集計する。
-  static func makeSample(now: Date = Date()) -> WidgetBatterySnapshot {
+  static func makeSample(
+    now: Date = Date(), appLanguage: String? = nil, accentColor: String? = nil
+  ) -> WidgetBatterySnapshot {
     var entries: [Entry] = []
     let models = [
       ("iPhone 15 Pro", "iPhone16,1", "iOS 18.5", 3274, 215, 96),
@@ -171,7 +186,7 @@ nonisolated struct WidgetBatterySnapshot: Codable, Equatable, Sendable {
       }
     }
     return build(
-      from: entries, analysisDataSource: "nominal", accentColor: "green", appLanguage: "system",
-      updatedAt: now)
+      from: entries, analysisDataSource: "nominal", accentColor: accentColor ?? "green",
+      appLanguage: appLanguage ?? "system", updatedAt: now)
   }
 }

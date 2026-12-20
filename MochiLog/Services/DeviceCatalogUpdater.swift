@@ -129,7 +129,7 @@ final class DeviceCatalogUpdater: ObservableObject {
     Self.logger.info("Check started, revision=\(self.dataRevision)")
     let previous = current
     for url in sources {
-      if Task.isCancelled { break }
+      if Task.isCancelled { return false }
       do {
         try await update(from: url)
         lastChecked = attempt
@@ -139,11 +139,13 @@ final class DeviceCatalogUpdater: ObservableObject {
         Self.logger.info("Check succeeded, revision=\(self.dataRevision), changed=\(updated)")
         return updated
       } catch {
+        if Task.isCancelled || error is CancellationError { return false }
         Self.logger.error(
           "Catalog unavailable at \(url.host ?? "", privacy: .public): \(String(describing: error), privacy: .public)"
         )
       }
     }
+    guard !Task.isCancelled else { return false }
     Self.logger.error("Catalog check failed, retained revision=\(self.dataRevision)")
     messageKey = "catalog_failed"
     return false

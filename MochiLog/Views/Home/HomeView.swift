@@ -19,6 +19,8 @@ struct MainTabView: View {
   @State private var showingStaleCarryover = false
   @State private var staleCarryoverExtraCount = 0
   @State private var selectedTab: AppTab
+  @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
+  @State private var prefersDetail = false
   @State private var accentColor: AppSettings.ThemeColor
   @State private var liveBatteryEnabled: Bool
   @State private var allowDuplicateRecords: Bool
@@ -60,6 +62,29 @@ struct MainTabView: View {
       case .settings: return "gearshape.fill"
       case .liveBattery: return "battery.100percent"
       }
+    }
+  }
+
+  // 起動直後でまだ通知を購読していない場合は、初回表示時に処理する。
+  private static var pendingExternalNavigation = false
+
+  static func open(_ tab: AppTab) {
+    pendingExternalNavigation = true
+    SharedImportQueue.shared.preserveExternalTab(tab.rawValue)
+    NotificationCenter.default.post(name: .mochiLogDismissPresentedSheets, object: nil)
+    AppSettings.shared.selectedTabIndex = tab.rawValue
+  }
+
+  private func dismissPresentedSheets() {
+    Self.pendingExternalNavigation = false
+    showingTutorial = false
+    showingExactDuplicates = false
+    showingStaleCarryover = false
+    showingProfileConflicts = false
+    showingDiscordAnnouncement = false
+    if horizontalSizeClass == .compact {
+      columnVisibility = .detailOnly
+      prefersDetail = true
     }
   }
 
@@ -204,6 +229,10 @@ struct MainTabView: View {
         print("[Performance] MainTabView.body構築完了: \(String(format: "%.2f", elapsed))ms")
       #endif
 
+      if Self.pendingExternalNavigation {
+        dismissPresentedSheets()
+        return
+      }
       // 初回起動時にチュートリアルを表示（データがない場合のみ）
       let hasRecords = !dataStore.recordsDescending.isEmpty
 
@@ -248,6 +277,9 @@ struct MainTabView: View {
     }
     .sheet(isPresented: $showingDiscordAnnouncement) {
       DiscordAnnouncementView()
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .mochiLogDismissPresentedSheets)) { _ in
+      dismissPresentedSheets()
     }
     // AppSettings.selectedTabIndexの変更を監視してselectedTabに反映
     .onReceive(appSettings.$selectedTabIndex.removeDuplicates()) { newValue in
@@ -312,33 +344,57 @@ struct MainTabView: View {
   }
 
   private var legacySplitView: some View {
-    NavigationSplitView {
-      // List(selection:) を使って NavigationSplitView と正しく連携する
-      // onTapGesture だと NavigationSplitView の内部選択状態と乖離し、
-      // 設定画面訪問後に detail が切り替わらなくなる問題が発生する
-      List(selection: sidebarSelection) {
-        ForEach(AppTab.allCases.filter { $0 != .liveBattery || showsLiveBattery }) { tab in
-          Label(tab.title, systemImage: tab.icon)
-            .tag(tab)
+    Group {
+      if #available(iOS 17, *) {
+        let column = Binding<NavigationSplitViewColumn>(
+          get: { prefersDetail ? .detail : .sidebar },
+          set: { prefersDetail = $0 == .detail })
+        NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: column) {
+          legacySidebar
+        } detail: {
+          legacyDetail
         }
-      }
-      .navigationTitle("MochiLog")
-      .listStyle(.sidebar)
-    } detail: {
-      Group {
-        switch selectedTab {
-        case .home:
-          HomeView()
-        case .analytics:
-          AnalyticsView()
-        case .settings:
-          SettingsView()
-        case .liveBattery:
-          if #available(iOS 17, *), showsLiveBattery { LiveBatteryView() } else { HomeView() }
+      } else {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+          legacySidebar
+        } detail: {
+          legacyDetail
         }
       }
     }
+    .onChange(of: horizontalSizeClass) { size in
+      if size == .regular { columnVisibility = .automatic }
+    }
     .tint(accentColor.color)
+  }
+
+  private var legacySidebar: some View {
+    // List(selection:) を使って NavigationSplitView と正しく連携する
+    // onTapGesture だと NavigationSplitView の内部選択状態と乖離し、
+    // 設定画面訪問後に detail が切り替わらなくなる問題が発生する
+    List(selection: sidebarSelection) {
+      ForEach(AppTab.allCases.filter { $0 != .liveBattery || showsLiveBattery }) { tab in
+        Label(tab.title, systemImage: tab.icon)
+          .tag(tab)
+      }
+    }
+    .navigationTitle("MochiLog")
+    .listStyle(.sidebar)
+  }
+
+  private var legacyDetail: some View {
+    Group {
+      switch selectedTab {
+      case .home:
+        HomeView()
+      case .analytics:
+        AnalyticsView()
+      case .settings:
+        SettingsView()
+      case .liveBattery:
+        if #available(iOS 17, *), showsLiveBattery { LiveBatteryView() } else { HomeView() }
+      }
+    }
   }
 
   // MARK: - iOS 17以下 iPhone用 TabView
@@ -672,6 +728,7 @@ struct HomeView: View {
   @State var pendingRawLogFilename = ""
   @State var pendingRawLogSource = ""
   @State var rawLogSaveFailed = false
+  @State var silentArchive: Task<Void, Error>?
   @State var pendingParseResult: LogParser.ParseResult?
   @State var pendingSourcePhysicalDeviceID: UUID?
   @State var showingWatchSelection = false
@@ -889,6 +946,9 @@ struct HomeView: View {
         if let record = navigatingRecord {
           RecordDetailView(record: record)
         }
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .mochiLogDismissPresentedSheets)) { _ in
+        dismissPresentedSheets()
       }
       .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ProcessSharedLog")))
       {
@@ -1266,6 +1326,30 @@ struct HomeView: View {
     } else {
       noDataView
     }
+  }
+
+  private func dismissPresentedSheets() {
+    selectedRecord = nil
+    navigatingRecord = nil
+    showingBatchResults = false
+    showingReorderSheet = false
+    showingDebugLogsSheet = false
+    showingTutorial = false
+    showingFilePicker = false
+    showingWatchSelection = false
+    showingManualDevicePicker = false
+    showingDeviceSelectionFromRegistered = false
+    showingDeviceSelectionFullList = false
+    if showingMismatchAlert || showingMagSafeSelection {
+      clearPendingImportState()
+    }
+    showingMismatchAlert = false
+    showingMagSafeSelection = false
+    showingRegisterWatchAlert = false
+    showingParseErrorSavedAlert = false
+    showingErrorAlert = false
+    showingRecordDeletionResult = false
+    endRecordSelection()
   }
 
   private func endRecordSelection() {

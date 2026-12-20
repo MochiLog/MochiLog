@@ -29,7 +29,7 @@ enum AutoRepairIdleTimerGuard {
   }
 }
 
-/// Owns incoming URLs until a visible HomeView can consume them. No transient notifications.
+/// ホーム画面で取り込めるようになるまで受信したファイルを保持する。
 @MainActor
 final class SharedImportQueue: ObservableObject {
   /// バッチ取り込み・自動修復のリアルタイム進捗
@@ -49,6 +49,7 @@ final class SharedImportQueue: ObservableObject {
   private var scopes: [URL: [URL]] = [:]
   private var sourceDeviceIDs: [URL: UUID] = [:]
   private var recentlyCompleted: [URL: Date] = [:]
+  private var externalTab: (index: Int, openedAt: Date)?
   private var pendingAutomaticRepair = false
   private(set) var isConsuming = false
   private(set) var shouldPresentResults = false
@@ -68,6 +69,23 @@ final class SharedImportQueue: ObservableObject {
 
   init(now: @escaping () -> Date = Date.init) { self.now = now }
 
+  func preserveExternalTab(_ index: Int) {
+    externalTab = index == 0 ? nil : (index, now())
+  }
+
+  private func notifyPendingImports() {
+    // 起動直後に共有受信箱の読み込みが完了しても、外部から指定されたタブを優先する。
+    defer { revision += 1 }
+    let selected = AppSettings.shared.selectedTabIndex
+    if let externalTab, selected == externalTab.index,
+      (0..<2).contains(now().timeIntervalSince(externalTab.openedAt))
+    {
+      return
+    }
+    externalTab = nil
+    if selected != 0 { AppSettings.shared.selectedTabIndex = 0 }
+  }
+
   private func pruneRecentlyCompleted() {
     guard !recentlyCompleted.isEmpty else { return }
     let current = now()
@@ -86,13 +104,10 @@ final class SharedImportQueue: ObservableObject {
     shouldPresentResults = shouldPresentResults || presentsResults
     shouldOpenDetail = shouldOpenDetail || opensDetail
     pending.append(url)
-    if AppSettings.shared.selectedTabIndex != 0 {
-      AppSettings.shared.selectedTabIndex = 0
-    }
-    revision += 1
+    notifyPendingImports()
   }
 
-  /// Publish a completed Mac transfer as one import batch and one result sheet.
+  /// 完了した Mac 転送をまとめて取り込み、結果を一つのシートに表示する。
   func enqueueBatch(
     _ items: [(url: URL, physicalDeviceID: UUID?)],
     isAutomaticRepair: Bool = false
@@ -119,10 +134,7 @@ final class SharedImportQueue: ObservableObject {
       AutoRepairIdleTimerGuard.setImportActive(true)
     }
     shouldPresentResults = true
-    if AppSettings.shared.selectedTabIndex != 0 {
-      AppSettings.shared.selectedTabIndex = 0
-    }
-    revision += 1
+    notifyPendingImports()
   }
 
   /// 取り込み・自動修復バッチの進捗を更新する
@@ -220,7 +232,7 @@ final class SharedImportQueue: ObservableObject {
     sourceDeviceIDs.removeValue(forKey: url)
     known.remove(url)
     recentlyCompleted[url] = now()
-    // Failed/review inputs and provider originals remain available for retry.
+    // 失敗・要確認の入力と提供元の原本は再試行用に残す。
   }
 }
 

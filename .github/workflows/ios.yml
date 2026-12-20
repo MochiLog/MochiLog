@@ -1,12 +1,11 @@
 name: iOS Build
 
 on:
-  # Build once by dispatch, then publish the verified commit/artifact. A source
-  # release tag must not silently upload a different build to App Store Connect.
+  # 検証したコミットの成果物だけを手動で公開し、タグ作成時の二重アップロードを防ぐ。
   workflow_dispatch:
     inputs:
       build_number:
-        description: 'ビルド番号（空欄の場合は自動採番）'
+        description: 'ビルド番号（空欄の場合は本体の Release 設定を使用）'
         required: false
         type: string
       upload_to_testflight:
@@ -92,18 +91,19 @@ jobs:
             gem install fastlane --no-document
           fi
 
+      - name: Resolve version and build number
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: bash scripts/resolve-ios-version.sh >> "$GITHUB_ENV"
+
       - name: Build IPA
         env:
           MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-          BUILD_NUMBER: ${{ github.event.inputs.build_number }}
-        run: |
-          export BUILD_NUMBER="${BUILD_NUMBER:-$((1000 + GITHUB_RUN_NUMBER))}"
-          echo "RESOLVED_BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
-          fastlane build_appstore
+        run: BUILD_NUMBER="$RESOLVED_BUILD_NUMBER" fastlane build_appstore
 
       - name: Upload to TestFlight
-        if: github.event_name == 'push' || github.event.inputs.upload_to_testflight == 'true'
+        if: inputs.upload_to_testflight
         env:
           APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
@@ -127,8 +127,6 @@ jobs:
           set -euo pipefail
           gem list -i jwt >/dev/null 2>&1 || gem install jwt --no-document
           ruby scripts/test-testflight-groups.rb
-          MARKETING_VERSION="$(awk -F' = ' '/MARKETING_VERSION = /{gsub(/;/,"",$2); print $2; exit}' MochiLog.xcodeproj/project.pbxproj)"
-          test -n "$MARKETING_VERSION"
           echo "Publishing TestFlight $MARKETING_VERSION ($RESOLVED_BUILD_NUMBER)"
           ruby scripts/testflight-release.rb publish "$MARKETING_VERSION" "$RESOLVED_BUILD_NUMBER"
 
@@ -136,7 +134,7 @@ jobs:
   # 署名なしIPA（開発・配布用）
   # ============================================
   build-unsigned:
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.upload_to_testflight != 'true' || github.event.inputs.publish_github_release == 'true'
+    if: ${{ !inputs.upload_to_testflight || inputs.publish_github_release }}
     permissions:
       contents: write
     name: Build Unsigned IPA
@@ -190,25 +188,10 @@ jobs:
       - name: Check bundled third-party licenses
         run: python3 scripts/check-third-party-licenses.py
 
-      - name: Resolve unsigned version and build number
+      - name: Resolve version and build number
         env:
-          BUILD_NUMBER: ${{ github.event.inputs.build_number }}
-        run: |
-          set -euo pipefail
-          # Watch や拡張ターゲットの設定順に依存せず、本体の Release 設定を読む。
-          plutil -convert json -o - MochiLog.xcodeproj/project.pbxproj | ruby -rjson -e '
-            objects = JSON.parse(STDIN.read).fetch("objects")
-            app = objects.values.find { |o| o["isa"] == "PBXNativeTarget" && o["name"] == "MochiLog" }
-            configs = objects.fetch(app.fetch("buildConfigurationList")).fetch("buildConfigurations")
-            settings = configs.map { |id| objects.fetch(id) }.find { |c| c["name"] == "Release" }.fetch("buildSettings")
-            version = settings.fetch("MARKETING_VERSION")
-            build = ENV["BUILD_NUMBER"].to_s
-            build = settings.fetch("CURRENT_PROJECT_VERSION").to_s if build.empty?
-            abort "Invalid version" unless version.match?(/\A\d+\.\d+\.\d+\z/)
-            abort "Invalid build number" unless build.match?(/\A\d+(\.\d+){0,2}\z/)
-            puts "MARKETING_VERSION=#{version}"
-            puts "RESOLVED_BUILD_NUMBER=#{build}"
-          ' >> "$GITHUB_ENV"
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: bash scripts/resolve-ios-version.sh >> "$GITHUB_ENV"
 
       - name: Build App (Archive without signing)
         run: |
@@ -230,24 +213,34 @@ jobs:
         run: |
           set -euo pipefail
           app="build/MochiLog.xcarchive/Products/Applications/MochiLog.app"
-          test "$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")" = "$MARKETING_VERSION"
-          test "$(plutil -extract CFBundleVersion raw "$app/Info.plist")" = "$RESOLVED_BUILD_NUMBER"
-          otool -l "$app/MochiLog" | awk '
-            $1 == "cmd" {
-              if (pending) bad = 1
-              pending = ($2 == "LC_ENCRYPTION_INFO_64" || $2 == "LC_ENCRYPTION_INFO")
-              commands++
-            }
-            pending && $1 == "cryptid" {
-              if ($2 !~ /^0$/) bad = 1
-              pending = 0
-            }
-            END {
-              if (!commands || pending || bad) {
-                print "Encrypted executable or invalid load commands" > "/dev/stderr"
-                exit 1
+          for executable in \
+            "MochiLog" \
+            "PlugIns/MochiLogWidget.appex/MochiLogWidget" \
+            "PlugIns/MochiLogShareExtension.appex/MochiLogShareExtension" \
+            "Watch/MochiLog Watch App.app/MochiLog Watch App"; do
+            binary="$app/$executable"
+            plist="${binary%/*}/Info.plist"
+            echo "Checking $executable"
+            test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$MARKETING_VERSION"
+            test "$(plutil -extract CFBundleVersion raw "$plist")" = "$RESOLVED_BUILD_NUMBER"
+            test "$(plutil -extract CFBundleExecutable raw "$plist")" = "${binary##*/}"
+            otool -arch all -l "$binary" | awk '
+              $1 == "cmd" {
+                if (pending) bad = 1
+                pending = ($2 == "LC_ENCRYPTION_INFO_64" || $2 == "LC_ENCRYPTION_INFO")
               }
-            }'
+              pending && $1 == "cryptid" {
+                if ($2 !~ /^0$/) bad = 1
+                checked++
+                pending = 0
+              }
+              END {
+                if (!checked || pending || bad) {
+                  print "Encrypted executable or invalid load commands" > "/dev/stderr"
+                  exit 1
+                }
+              }'
+          done
 
       - name: Create Unsigned IPA
         run: |
@@ -260,8 +253,18 @@ jobs:
           ipa="MochiLog-${MARKETING_VERSION}-unsigned.ipa"
           (cd "$stage" && zip -qry "$ipa" Payload)
           mv "$stage/$ipa" "$ipa"
-          cp "$ipa" MochiLog-Unsigned.ipa
-          shasum -a 256 "$ipa" > SHA256SUMS.txt
+          standalone="MochiLog-${MARKETING_VERSION}-unsigned-standalone.ipa"
+          app="$stage/Payload/MochiLog.app"
+          rm -rf "$app/PlugIns" "$app/Watch"
+          find "$app" -name _CodeSignature -prune -exec rm -rf {} +
+          (cd "$stage" && zip -qry "$standalone" Payload)
+          # 最終的に配布する ZIP 内のパスも検査する。
+          unzip -Z1 "$stage/$standalone" | awk '
+            /(^|\/)(PlugIns|Watch|_CodeSignature)(\/|$)/ { bad = 1 }
+            $0 == "Payload/MochiLog.app/MochiLog" { found = 1 }
+            END { if (bad || !found) exit 1 }'
+          mv "$stage/$standalone" "$standalone"
+          shasum -a 256 "$ipa" "$standalone" > SHA256SUMS.txt
 
       - name: Upload Unsigned IPA Artifact
         uses: actions/upload-artifact@v4
@@ -270,7 +273,7 @@ jobs:
           if-no-files-found: error
           path: |
             build/MochiLog-${{ env.MARKETING_VERSION }}-unsigned.ipa
-            build/MochiLog-Unsigned.ipa
+            build/MochiLog-${{ env.MARKETING_VERSION }}-unsigned-standalone.ipa
             build/SHA256SUMS.txt
 
       - name: Publish unsigned IPA to GitHub Releases
@@ -299,38 +302,39 @@ jobs:
 
           cd build
           ipa="MochiLog-${MARKETING_VERSION}-unsigned.ipa"
+          standalone="MochiLog-${MARKETING_VERSION}-unsigned-standalone.ipa"
           shasum -a 256 -c SHA256SUMS.txt
-          hash="$(awk 'NR == 1 {print $1}' SHA256SUMS.txt)"
           cat > release-notes.md <<'NOTES'
           ## 日本語
-          この IPA は未署名・未暗号化です。AltStore、SideStore、Sideloadly、TrollStore などの対応ツールを使うか、ご自身の証明書で署名してインストールしてください。
+          - **単体版** `MochiLog-*-unsigned-standalone.ipa` は本体のみで、必要な App ID は 1 個です。無料 Apple ID で 3 個の上限がある場合におすすめです。
+          - **フル版** `MochiLog-*-unsigned.ipa` は共有拡張・ウィジェット・Watch アプリを同梱しています。TrollStore や有料開発者アカウント向けです。署名環境により App Group や拡張の機能が制限される場合があります。
 
-          サイドロード版では **iCloud 同期とアプリ内課金（寄付）は無効** です。ローカル自動収集、PC 連携、圧縮ログ保管、ZIP・YAML 書き出し、全 12 言語は引き続き利用できます。
-
-          この未署名 IPA の公式配布元は本リポジトリの GitHub Releases のみです。署名前に `SHA256SUMS.txt` または下記の SHA-256 値と照合してください。
+          どちらも未署名・未暗号化で、iCloud 同期とアプリ内課金（寄付）は無効です。このリポジトリの GitHub Releases から入手し、署名前に SHA-256 を確認してください。
 
           ## English
-          This IPA is unsigned and unencrypted. Use a compatible tool such as AltStore, SideStore, Sideloadly, or TrollStore to install it, or sign it with your own certificate before installation.
+          - **Standalone** `MochiLog-*-unsigned-standalone.ipa` includes only the main app and uses one App ID. Recommended for free Apple IDs subject to the three-App-ID limit.
+          - **Full** `MochiLog-*-unsigned.ipa` includes the Share extension, widget and Watch app. Intended for TrollStore or paid developer accounts. Your signing setup may limit App Group access or extension functionality.
 
-          **iCloud sync and in-app purchases (donations) are disabled** in the sideloaded version. Automatic local collection, PC connectivity, compressed log storage, ZIP and YAML exports, and all 12 languages remain available.
-
-          GitHub Releases in this repository is the only official source for this unsigned IPA. Before signing, verify the download against `SHA256SUMS.txt` or the SHA-256 hash below.
+          Both IPAs are unsigned and unencrypted. iCloud sync and in-app purchases (tips) are disabled. Download from this repository’s GitHub Releases and verify the SHA-256 before signing.
 
           ## 简体中文
-          此 IPA 未签名、未加密。请使用 AltStore、SideStore、Sideloadly 或 TrollStore 等兼容工具安装，或使用自己的证书签名后再安装。
+          - **独立版** `MochiLog-*-unsigned-standalone.ipa` 仅包含主应用，只需 1 个 App ID。免费 Apple ID 受 3 个 App ID 上限约束时，建议选择此版本。
+          - **完整版** `MochiLog-*-unsigned.ipa` 包含共享扩展、小组件和 Watch 应用，适合使用 TrollStore 或付费开发者账号的用户。签名环境可能会限制 App Group 访问权限或扩展功能。
 
-          侧载版已禁用 **iCloud 同步和应用内购买（捐赠）**。本地自动采集、电脑连接、日志压缩存储、ZIP 和 YAML 导出以及全部 12 种语言仍可使用。
+          两个版本均未签名、未加密，且已禁用 iCloud 同步和应用内购买（捐赠）。请从本仓库的 GitHub Releases 下载，并在签名前核对 SHA-256。
 
-          本仓库的 GitHub Releases 是此未签名 IPA 的唯一官方发布渠道。请在签名前使用 `SHA256SUMS.txt` 或下方的 SHA-256 值校验下载的文件。
+          ## SHA-256
           NOTES
-          printf '\n## SHA-256\n\n`%s  %s`\n' "$hash" "$ipa" >> release-notes.md
+          while read -r hash filename; do
+            printf '\n`%s  %s`\n' "$hash" "$filename" >> release-notes.md
+          done < SHA256SUMS.txt
 
           title="MochiLog $MARKETING_VERSION ($RESOLVED_BUILD_NUMBER) — Unsigned IPA"
-          if gh release view "$tag" > /dev/null; then
-            gh release upload "$tag" "$ipa" SHA256SUMS.txt --clobber
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$ipa" "$standalone" SHA256SUMS.txt --clobber
             gh release edit "$tag" --title "$title" --notes-file release-notes.md --prerelease="$PRERELEASE" --draft=false
           else
             args=(--target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md)
             if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
-            gh release create "$tag" "$ipa" SHA256SUMS.txt "${args[@]}"
+            gh release create "$tag" "$ipa" "$standalone" SHA256SUMS.txt "${args[@]}"
           fi

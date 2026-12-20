@@ -8,10 +8,12 @@ struct TrendView: View {
   var body: some View {
     let device = reading.device
     let l10n = reading.l10n
-    let points = Array(device.recentPoints(for: reading.entry.source).suffix(14))
+    let points = Array(
+      device.recentPoints(for: reading.entry.source)
+        .filter { $0.healthPercent.isFinite }.suffix(14))
     VStack(alignment: .leading, spacing: large ? 12 : 6) {
       HStack {
-        DeviceLabel(device: device)
+        DeviceLabel(device: device, l10n: l10n)
         Spacer(minLength: 0)
         CycleLabel(count: device.cycleCount, l10n: l10n).font(.caption).foregroundStyle(.secondary)
         if !large { percentage }
@@ -46,14 +48,23 @@ struct TrendView: View {
       .layoutPriority(1)
   }
 
+  private static func healthDomain(_ values: [Double], fallback: Double) -> ClosedRange<Double> {
+    let minValue = values.min() ?? fallback
+    let maxValue = values.max() ?? fallback
+    let padding = max(0.5, (maxValue - minValue) * 0.15)
+    let base = max(0, minValue - padding)
+    let upper = min(maxValue <= 100 ? 100 : Double.greatestFiniteMagnitude, maxValue + padding)
+    // 負値だけの記録や丸めで上下限が一致した場合にも描画範囲を確保する。
+    guard upper > 0 else { return 0...1 }
+    guard base < upper else { return max(0, min(upper - 1, upper.nextDown))...upper }
+    return base...upper
+  }
+
   private func sparkline(points: [WidgetBatterySnapshot.TrendPoint]) -> some View {
-    let values = points.map(\.healthPercent)
+    let domain = Self.healthDomain(points.map(\.healthPercent), fallback: reading.health)
     let last = points.last?.logDate ?? reading.device.logDate
     let first = points.first?.logDate ?? last
-    let minValue = values.min() ?? reading.health
-    let maxValue = values.max() ?? reading.health
-    let padding = max(0.5, (maxValue - minValue) * 0.15)
-    let base = minValue - padding
+    let dates = Calendar.current.isDate(first, inSameDayAs: last) ? [last] : [first, last]
     let color = reading.color
     let l10n = reading.l10n
     // 1 件だけの場合や全件が同時刻の場合にも描画幅を確保する。
@@ -65,7 +76,7 @@ struct TrendView: View {
         ForEach(points.indices, id: \.self) { index in
           let point = points[index]
           AreaMark(
-            x: .value(dateLabel, point.logDate), yStart: .value(healthLabel, base),
+            x: .value(dateLabel, point.logDate), yStart: .value(healthLabel, domain.lowerBound),
             yEnd: .value(healthLabel, point.healthPercent)
           )
           .foregroundStyle(
@@ -84,7 +95,7 @@ struct TrendView: View {
         .foregroundStyle(color).symbolSize(64)
     }
     .chartXScale(domain: start...last, range: .plotDimension(padding: 5))
-    .chartYScale(domain: base...(maxValue + padding))
+    .chartYScale(domain: domain)
     .chartYAxis {
       if large {
         AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
@@ -96,11 +107,11 @@ struct TrendView: View {
       }
     }
     .chartXAxis {
-      if large && first < last {
-        AxisMarks(values: [first, last]) { value in
+      if large {
+        AxisMarks(values: dates) { value in
           AxisGridLine()
           if let date = value.as(Date.self) {
-            AxisValueLabel(anchor: date == first ? .topLeading : .topTrailing) {
+            AxisValueLabel(anchor: date == last ? .topTrailing : .topLeading) {
               Text(verbatim: l10n.date(date))
             }
           }

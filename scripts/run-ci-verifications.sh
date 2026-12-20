@@ -23,6 +23,10 @@ run_group() {
 }
 
 # ios.yml の全検証項目を漏れなく並列投入する
+run_group "audit-localizations" python3 scripts/audit-localizations.py
+if [[ -f scripts/test-app-intents.sh ]]; then
+  run_group "app-intents" bash scripts/test-app-intents.sh
+fi
 run_group "app-distribution" bash scripts/test-app-distribution.sh
 run_group "cloud-sharing-and-identity" bash -c '
   set -euo pipefail

@@ -22,6 +22,10 @@
 		<string>es</string>
 		<string>fr</string>
 		<string>de</string>
+		<string>pt-BR</string>
+		<string>vi</string>
+		<string>th</string>
+		<string>tr</string>
 	</array>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>

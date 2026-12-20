@@ -1,30 +1,33 @@
 import AppIntents
 import Foundation
 
-struct BatteryDeviceEntity: AppEntity {
+nonisolated struct BatteryDeviceEntity: AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "registered_device"
   static let defaultQuery = BatteryDeviceEntityQuery()
 
   let deviceName: String
   var id: String { deviceName }
+  var localizedName: String { DeviceNameLocalizer.localizedName(for: deviceName) }
+
   var displayRepresentation: DisplayRepresentation {
-    DisplayRepresentation(title: "\(deviceName)")
+    DisplayRepresentation(title: "\(localizedName)")
   }
 }
 
-struct BatteryDeviceEntityQuery: EntityQuery {
+nonisolated struct BatteryDeviceEntityQuery: EntityQuery {
   func entities(for identifiers: [String]) async throws -> [BatteryDeviceEntity] {
-    let names = Set(WidgetBatterySnapshot.load()?.devices.map(\.id) ?? [])
-    return identifiers.filter(names.contains).map { BatteryDeviceEntity(deviceName: $0) }
+    // 削除済みの識別子も復元し、端末の指定なしと区別する。
+    identifiers.map { BatteryDeviceEntity(deviceName: $0) }
   }
 
   func suggestedEntities() async throws -> [BatteryDeviceEntity] {
-    WidgetBatterySnapshot.load()?.devices.map { BatteryDeviceEntity(deviceName: $0.deviceName) }
+    WidgetBatterySnapshot.load()?.devices.map { BatteryDeviceEntity(deviceName: $0.id) }
       ?? []
   }
 }
 
-struct BatteryStatusEntity: AppEntity {
+// プロパティラッパーの可変ストレージに影響しないよう、準拠側で非隔離を指定する。
+struct BatteryStatusEntity: nonisolated AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "intent_battery_status"
   static let defaultQuery = BatteryStatusEntityQuery()
 
@@ -37,10 +40,11 @@ struct BatteryStatusEntity: AppEntity {
   @Property(title: "intent_os_version") var osVersion: String
   @Property(title: "log_date") var recordedAt: Date
 
-  init(device: WidgetBatterySnapshot.DeviceSummary, dataSource: String) {
+  nonisolated init(device: WidgetBatterySnapshot.DeviceSummary, dataSource: String) {
     id = device.id
-    deviceName = device.deviceName
-    healthPercent = (device.displayedHealthPercent(for: dataSource) * 10).rounded() / 10
+    deviceName = DeviceNameLocalizer.localizedName(for: device.deviceName)
+    let health = device.displayedHealthPercent(for: dataSource)
+    healthPercent = health.isFinite ? health : 0
     capacityMAh = device.displayedCapacity(for: dataSource)
     designCapacityMAh = device.designCapacity
     cycleCount = device.cycleCount
@@ -53,15 +57,27 @@ struct BatteryStatusEntity: AppEntity {
   }
 
   private var formattedHealth: String {
-    (healthPercent / 100).formatted(.percent.precision(.fractionLength(1)).locale(L10n.locale))
+    (healthPercent / 100).formatted(
+      .percent.precision(.fractionLength(1)).rounded(rule: .toNearestOrEven).locale(L10n.locale))
   }
 
   var summary: String {
     let locale = L10n.locale
     let date = recordedAt.formatted(.dateTime.year().month().day().hour().minute().locale(locale))
+    guard designCapacityMAh > 0 else {
+      return String(
+        format: L10n.string("intent_summary_format_no_design"), locale: locale,
+        deviceName, formattedHealth, capacityMAh, cycleCount, date)
+    }
     return String(
       format: L10n.string("intent_summary_format"), locale: locale,
       deviceName, formattedHealth, capacityMAh, designCapacityMAh, cycleCount, date)
+  }
+
+  static func missingRecordsMessage(for device: BatteryDeviceEntity?) -> String {
+    guard let device else { return L10n.string("intent_no_records") }
+    return String(
+      format: L10n.string("intent_device_not_found"), locale: L10n.locale, device.localizedName)
   }
 
   static func latest(for device: BatteryDeviceEntity?) -> BatteryStatusEntity? {
@@ -72,7 +88,7 @@ struct BatteryStatusEntity: AppEntity {
   }
 }
 
-struct BatteryStatusEntityQuery: EntityQuery {
+nonisolated struct BatteryStatusEntityQuery: EntityQuery {
   func entities(for identifiers: [String]) async throws -> [BatteryStatusEntity] {
     guard let snapshot = WidgetBatterySnapshot.load() else { return [] }
     return identifiers.compactMap { id in
@@ -80,9 +96,16 @@ struct BatteryStatusEntityQuery: EntityQuery {
       return BatteryStatusEntity(device: device, dataSource: snapshot.analysisDataSource)
     }
   }
+
+  func suggestedEntities() async throws -> [BatteryStatusEntity] {
+    guard let snapshot = WidgetBatterySnapshot.load() else { return [] }
+    return snapshot.devices.map {
+      BatteryStatusEntity(device: $0, dataSource: snapshot.analysisDataSource)
+    }
+  }
 }
 
-enum MochiLogSectionOption: String, AppEnum {
+nonisolated enum MochiLogSectionOption: String, AppEnum {
   case home, analytics, settings
 
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "intent_section"
@@ -91,39 +114,46 @@ enum MochiLogSectionOption: String, AppEnum {
   ]
 }
 
-struct GetLatestBatteryStatusIntent: AppIntent {
+struct GetLatestBatteryStatusIntent: nonisolated AppIntent {
   static let title: LocalizedStringResource = "intent_latest_title"
   static let description = IntentDescription("intent_latest_description")
 
   @Parameter(title: "device_name") var device: BatteryDeviceEntity?
 
-  func perform() async throws -> some IntentResult & ReturnsValue<BatteryStatusEntity?>
+  nonisolated func perform() async throws -> some IntentResult & ReturnsValue<BatteryStatusEntity?>
     & ProvidesDialog
   {
     let status = BatteryStatusEntity.latest(for: device)
-    let text = status?.summary ?? L10n.string("intent_no_records")
+    let text = status?.summary ?? BatteryStatusEntity.missingRecordsMessage(for: device)
     return .result(value: status, dialog: "\(text)")
   }
 }
 
-struct GetBatterySummaryTextIntent: AppIntent {
+struct GetBatterySummaryTextIntent: nonisolated AppIntent {
   static let title: LocalizedStringResource = "intent_summary_title"
   static let description = IntentDescription("intent_summary_description")
 
   @Parameter(title: "device_name") var device: BatteryDeviceEntity?
 
-  func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-    let text = BatteryStatusEntity.latest(for: device)?.summary ?? L10n.string("intent_no_records")
+  nonisolated func perform() async throws -> some IntentResult & ReturnsValue<String>
+    & ProvidesDialog
+  {
+    let text =
+      BatteryStatusEntity.latest(for: device)?.summary
+      ?? BatteryStatusEntity.missingRecordsMessage(for: device)
     return .result(value: text, dialog: "\(text)")
   }
 }
 
-struct ListRegisteredDevicesIntent: AppIntent {
+nonisolated struct ListRegisteredDevicesIntent: AppIntent {
   static let title: LocalizedStringResource = "intent_devices_title"
   static let description = IntentDescription("intent_devices_description")
 
   func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog {
-    let names = WidgetBatterySnapshot.load()?.devices.map(\.deviceName) ?? []
+    let names =
+      WidgetBatterySnapshot.load()?.devices.map {
+        DeviceNameLocalizer.localizedName(for: $0.deviceName)
+      } ?? []
     let text =
       names.isEmpty
       ? L10n.string("intent_no_records")
@@ -137,6 +167,9 @@ struct OpenMochiLogSectionIntent: AppIntent {
   static let description = IntentDescription("intent_open_description")
   static let openAppWhenRun = true
 
+  @available(iOS 26.0, *)
+  static var supportedModes: IntentModes { .foreground(.immediate) }
+
   @Parameter(title: "intent_section") var section: MochiLogSectionOption
 
   @MainActor
@@ -147,7 +180,7 @@ struct OpenMochiLogSectionIntent: AppIntent {
     case .analytics: tab = .analytics
     case .settings: tab = .settings
     }
-    AppSettings.shared.selectedTabIndex = tab.rawValue
+    MainTabView.open(tab)
     return .result()
   }
 }
@@ -156,12 +189,24 @@ struct MochiLogShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
       intent: GetLatestBatteryStatusIntent(),
-      phrases: ["\(.applicationName)でバッテリーの状態を確認"])
+      phrases: [
+        "Check battery health in \(.applicationName)",
+        "How is my battery doing in \(.applicationName)",
+      ],
+      shortTitle: "intent_latest_short_title", systemImageName: "battery.100percent")
     AppShortcut(
       intent: GetBatterySummaryTextIntent(),
-      phrases: ["\(.applicationName)でバッテリーの概要を読み上げて"])
+      phrases: [
+        "Read my battery summary in \(.applicationName)",
+        "Give me a battery summary in \(.applicationName)",
+      ],
+      shortTitle: "intent_summary_short_title", systemImageName: "text.bubble")
     AppShortcut(
       intent: OpenMochiLogSectionIntent(),
-      phrases: ["\(.applicationName)でタブを開く"])
+      phrases: [
+        "Open \(\.$section) in \(.applicationName)",
+        "Show \(\.$section) in \(.applicationName)",
+      ],
+      shortTitle: "intent_open_short_title", systemImageName: "rectangle.on.rectangle")
   }
 }
