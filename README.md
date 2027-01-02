@@ -1,5 +1,9 @@
 # MochiLog
 
+[![GitHub stars](https://img.shields.io/github/stars/MochiLog/MochiLog?style=flat-square&color=e0a500)](https://github.com/MochiLog/MochiLog/stargazers)
+[![GitHub release downloads](https://img.shields.io/github/downloads/MochiLog/MochiLog/total?style=flat-square&color=007ec6)](https://github.com/MochiLog/MochiLog/releases)
+[![GitHub release](https://img.shields.io/github/v/release/MochiLog/MochiLog?style=flat-square&color=2da44e)](https://github.com/MochiLog/MochiLog/releases/latest)
+
 **今日のバッテリー。その先の変化も。**
 
 iPhone・iPadの解析ログからバッテリー容量と充放電回数を記録し、履歴をグラフで振り返るアプリです。スマホ単体でログを取り込めます。任意のiCloud同期や、Apple Watchでの記録の閲覧にも対応します。
